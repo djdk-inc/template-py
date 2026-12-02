@@ -61,18 +61,18 @@ name = "semgrep"
 run = ".venv/bin/semgrep scan --config tools/semgrep.yml --error --metrics=off --disable-version-check --quiet {push_files}"
 env = { SEMGREP_SETTINGS_FILE = "work/semgrep/settings.yml", SEMGREP_LOG_FILE = "work/semgrep/semgrep.log", SEMGREP_VERSION_CACHE_PATH = "work/semgrep/version" }
 
-# Gate: runs only when the push changes uv.lock or pyproject.toml.
-# The leading ! inverts the grep: no lockfile change in the push diff = pass
-# without auditing; a change = pip-audit's exit code is the job's result.
+# Gates: lefthook runs these only when the pushed files match the glob.
+# Its own push-file list works on a branch's first push, where `@{push}`
+# doesn't resolve and a `git diff @{push}` guard silently skips the gate.
 [[pre-push.jobs]]
 name = "pip-audit-lockfile"
-run = "! git diff --name-only @{push} HEAD -- uv.lock pyproject.toml | grep -q . || .venv/bin/python scripts/audit.py"
+glob = ["uv.lock", "pyproject.toml"]
+run = ".venv/bin/python scripts/audit.py"
 
-# Gate (not advisory): runs only when the push changes workflow files, and
-# zizmor's exit code decides. No || true.
 [[pre-push.jobs]]
 name = "zizmor-workflows"
-run = "! git diff --name-only @{push} HEAD -- .github/workflows | grep -q . || .venv/bin/zizmor .github/workflows"
+glob = ".github/workflows/*"
+run = ".venv/bin/zizmor .github/workflows"
 
 [post-merge]
 [[post-merge.jobs]]
