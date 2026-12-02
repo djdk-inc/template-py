@@ -1,0 +1,85 @@
+# lefthook.toml — local shift-left, fast only (Harness template, 2026-11-30)
+# The ONE hook file: all hook wiring and the zero-config tools' flags live here.
+# Copy to a repo root as lefthook.toml, then: lefthook install
+# Budgets: pre-commit <5s on staged files, pre-push <60s on the push diff.
+# No model judge, no network, no uv sync in pre-commit.
+# Semgrep rules are ONE vendored file in the repo at tools/semgrep.yml
+# (template: templates/semgrep.yml) — never a registry pull (--config p/...).
+# External binaries (everything else installs via `uv sync` from pyproject.toml):
+#   lefthook: uv tool install lefthook
+#   gitleaks: GitHub release — https://github.com/gitleaks/gitleaks/releases (one binary, put on PATH)
+#   trivy:    GitHub release — https://github.com/aquasecurity/trivy/releases (one binary, put on PATH)
+#:schema https://lefthook.dev/schema.json
+
+[pre-commit]
+# Sequential, not parallel: ruff-check and ruff-format both edit and re-stage
+# the same files, so running them in parallel loses one fix (proven in fresh
+# zero-setup validation, 2026-11-30). Jobs run in the order listed below.
+parallel = false
+
+[[pre-commit.jobs]]
+name = "ruff-check"
+glob = "*.py"
+run = ".venv/bin/ruff check --fix {staged_files}"
+stage_fixed = true
+
+[[pre-commit.jobs]]
+name = "ruff-format"
+glob = "*.py"
+run = ".venv/bin/ruff format {staged_files}"
+stage_fixed = true
+
+[[pre-commit.jobs]]
+name = "ast-grep-staged"
+glob = "*.py"
+run = ".venv/bin/ast-grep scan {staged_files}"
+
+[[pre-commit.jobs]]
+name = "gitleaks"
+run = "gitleaks git --pre-commit --staged --redact"
+
+[pre-push]
+parallel = true
+
+[[pre-push.jobs]]
+name = "pyright"
+run = ".venv/bin/pyright"
+
+[[pre-push.jobs]]
+name = "ast-grep-push"
+run = ".venv/bin/ast-grep scan {push_files}"
+
+[[pre-push.jobs]]
+name = "uv-lock-check"
+run = "uv lock --check"
+
+[[pre-push.jobs]]
+name = "pytest"
+run = ".venv/bin/pytest -x -q -n auto"
+
+[[pre-push.jobs]]
+name = "semgrep"
+run = ".venv/bin/semgrep scan --config tools/semgrep.yml --error --metrics=off --disable-version-check --quiet {push_files}"
+
+# Gate: runs only when the push changes uv.lock or pyproject.toml.
+# The leading ! inverts the grep: no lockfile change in the push diff = pass
+# without running trivy; a change = trivy's exit code is the job's result.
+[[pre-push.jobs]]
+name = "trivy-lockfile"
+run = "! git diff --name-only @{push} HEAD -- uv.lock pyproject.toml | grep -q . || trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --skip-dirs .git,.venv ."
+
+# Gate (not advisory): runs only when the push changes workflow files, and
+# zizmor's exit code decides. No || true.
+[[pre-push.jobs]]
+name = "zizmor-workflows"
+run = "! git diff --name-only @{push} HEAD -- .github/workflows | grep -q . || .venv/bin/zizmor .github/workflows"
+
+[post-merge]
+[[post-merge.jobs]]
+name = "uv-sync-if-lock-changed"
+run = "git diff --name-only HEAD@{1} HEAD -- pyproject.toml uv.lock | grep -q . && uv sync --locked || true"
+
+[post-checkout]
+[[post-checkout.jobs]]
+name = "uv-sync-if-lock-changed"
+run = "git diff --name-only HEAD@{1} HEAD -- pyproject.toml uv.lock | grep -q . && uv sync --locked || true"
