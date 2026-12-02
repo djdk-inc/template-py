@@ -21,6 +21,8 @@ dev = [
     "ast-grep-cli",
     "semgrep",
     "zizmor",
+    "lefthook",
+    "pip-audit",
 ]
 
 [tool.uv]

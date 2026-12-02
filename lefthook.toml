@@ -5,10 +5,9 @@
 # No model judge, no network, no uv sync in pre-commit.
 # Semgrep rules are ONE vendored file in the repo at tools/semgrep.yml
 # (template: templates/semgrep.yml) — never a registry pull (--config p/...).
-# External binaries (everything else installs via `uv sync` from pyproject.toml):
-#   lefthook: uv tool install lefthook
-#   gitleaks: GitHub release — https://github.com/gitleaks/gitleaks/releases (one binary, put on PATH)
-#   trivy:    GitHub release — https://github.com/aquasecurity/trivy/releases (one binary, put on PATH)
+# Every tool lives in .venv/bin: `uv sync` installs the Python ones and lefthook;
+# `uv run python scripts/setup.py` adds gitleaks (pinned in tools/binaries.toml)
+# and runs `lefthook install`. Nothing is installed globally.
 #:schema https://lefthook.dev/schema.json
 
 [pre-commit]
@@ -36,7 +35,7 @@ run = ".venv/bin/ast-grep scan {staged_files}"
 
 [[pre-commit.jobs]]
 name = "gitleaks"
-run = "gitleaks git --pre-commit --staged --redact"
+run = ".venv/bin/gitleaks git --pre-commit --staged --redact --no-banner"
 
 [pre-push]
 parallel = true
@@ -60,13 +59,14 @@ run = ".venv/bin/pytest -x -q -n auto"
 [[pre-push.jobs]]
 name = "semgrep"
 run = ".venv/bin/semgrep scan --config tools/semgrep.yml --error --metrics=off --disable-version-check --quiet {push_files}"
+env = { SEMGREP_SETTINGS_FILE = "work/semgrep/settings.yml", SEMGREP_LOG_FILE = "work/semgrep/semgrep.log", SEMGREP_VERSION_CACHE_PATH = "work/semgrep/version" }
 
 # Gate: runs only when the push changes uv.lock or pyproject.toml.
 # The leading ! inverts the grep: no lockfile change in the push diff = pass
-# without running trivy; a change = trivy's exit code is the job's result.
+# without auditing; a change = pip-audit's exit code is the job's result.
 [[pre-push.jobs]]
-name = "trivy-lockfile"
-run = "! git diff --name-only @{push} HEAD -- uv.lock pyproject.toml | grep -q . || trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --skip-dirs .git,.venv ."
+name = "pip-audit-lockfile"
+run = "! git diff --name-only @{push} HEAD -- uv.lock pyproject.toml | grep -q . || .venv/bin/python scripts/audit.py"
 
 # Gate (not advisory): runs only when the push changes workflow files, and
 # zizmor's exit code decides. No || true.
