@@ -1,0 +1,55 @@
+{
+  "env": {
+    "SEMGREP_SETTINGS_FILE": "work/semgrep/settings.yml",
+    "SEMGREP_LOG_FILE": "work/semgrep/semgrep.log",
+    "SEMGREP_VERSION_CACHE_PATH": "work/semgrep/version"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(uv *)",
+      "Bash(.venv/bin/*)",
+      "Bash(git *)",
+      "Bash(gh pr *)",
+      "Bash(gh run *)",
+      "Bash(gh repo view *)",
+      "Bash(gh release view *)",
+      "Bash(gh api repos/*/actions/*)",
+      "Bash(gh auth status *)"
+    ],
+    "deny": [
+      "Bash(git push origin main *)",
+      "Bash(git push origin HEAD:main *)",
+      "Bash(git push --force origin main *)",
+      "Bash(gh repo delete *)"
+    ]
+  },
+  "sandbox": {
+    "excludedCommands": [
+      "gh *"
+    ],
+    "network": {
+      "allowLocalBinding": true,
+      "allowedDomains": [
+        "github.com",
+        "api.github.com",
+        "*.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org"
+      ]
+    }
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv sync --locked --quiet && uv run --locked python scripts/setup.py --hook",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
