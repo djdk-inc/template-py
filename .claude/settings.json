@@ -12,7 +12,7 @@
       "Bash(gh pr *)",
       "Bash(gh run *)",
       "Bash(gh repo view *)",
-      "Bash(gh release view *)",
+      "Bash(gh release *)",
       "Bash(gh api repos/*/actions/*)",
       "Bash(gh auth status *)"
     ],

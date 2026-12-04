@@ -2,6 +2,9 @@
 # Copy to .github/workflows/ci.yml in the target repo and mark the job a
 # required status check in branch protection. CI adds no new tools: it
 # re-runs the same commands as the local lefthook hooks, on the PR.
+# Optional mirror only: releases never depend on CI — they are cut locally
+# by scripts/release.py (see AGENTS.md, Releases). Deleting this file
+# changes nothing about how releases ship.
 name: ci
 
 on:

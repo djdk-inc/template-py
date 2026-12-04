@@ -18,6 +18,26 @@ HOW TO USE THIS FILE
 - <The decision, and the reason for it.>
 - <What the alternative was, and what it cost or broke.>
 
+## Isolated parallel execution
+
+`scripts/worktree.py`, `scripts/land.py`
+
+- Development directive 16, written after a day of parallel Stylist work ran in one shared tree (2026-12-03): a PRODUCT.md register row was clobbered, a merge-conflict marker was committed, FR numbers collided, agents staged each other's files, and one workstream's uncommitted changes broke another's test runs.
+- Each workstream gets its own session, branch (`work/<name>`), and worktree (`../<repo>-worktrees/<name>`). Landing is one sequential step: lock, rebase onto `main`, fast-forward, gate once on the merged result, push only on green. FR numbers are allocated by the landing step from an `FR-NNN` placeholder, so a number exists exactly once.
+
+## Local releases
+
+`scripts/release.py`, `.github/workflows/ci.yml`
+
+- A release path that depends on a single external CI is a single point of failure: on 2026-12-03 a GitHub billing flag froze a full day of finished Stylist work at the old build. Releases are therefore cut locally — bump, build, gate, tag, push, `gh release create` — and CI is kept only as a mirror that re-runs the gate.
+
+## Per-run test scratch and hostile fixtures
+
+`tests/conftest.py`, `tests/rendering/hostile_media.py`, `tests/rendering/test_hostile_media.py`
+
+- The same 2026-12-03 run filled the shared 512 MB `/tmp` until test failures were disk failures, not code failures. Every pytest run now gets its own `work/test-tmp/<run>` as `TMPDIR`, removed at session end.
+- The hostile fixtures exist because the day's visible defects passed every structural test: the tests asserted boxes, never that media paints or fails the way real media fails. They live in an optional module (`tests/rendering/`, marker `rendering`) because not every Python project renders a surface; projects that do keep them, projects that don't delete the folder and the marker.
+
 ## Zero-prompt environment
 
 `.claude/settings.json`, `scripts/setup.py`, `scripts/audit.py`, `tools/binaries.toml`, `lefthook.toml`, `.github/workflows/ci.yml`
