@@ -2,24 +2,15 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-
-GATE: list[list[str]] = [
-    ["uv", "run", "python", "scripts/check.py"],
-    ["uv", "run", "ruff", "check", "."],
-    ["uv", "run", "ruff", "format", "--check", "."],
-    ["uv", "run", "pyright"],
-    ["uv", "run", "ast-grep", "scan"],
-    ["uv", "run", "pytest", "-x", "-q", "-n", "auto"],
-    ["uv", "run", "python", "evals/run.py"],
-]
 
 
 @dataclass
 class Options:
     register: str | None = None
     remove: bool = False
+    batch: list[str] = field(default_factory=list[str])
 
 
 def git(args: list[str], cwd: Path) -> str:
@@ -29,10 +20,19 @@ def git(args: list[str], cwd: Path) -> str:
     return result.stdout.strip()
 
 
-def run(command: list[str], cwd: Path) -> None:
-    result = subprocess.run(command, cwd=cwd, check=False)
+def run_gate(cwd: Path, base: str) -> None:
+    result = subprocess.run(["uv", "run", "python", "scripts/gate.py", "--base", base], cwd=cwd, check=False)
     if result.returncode != 0:
-        raise SystemExit(f"{' '.join(command)} exited {result.returncode}")
+        raise SystemExit(f"gate failed on the merged tree (scripts/gate.py --base {base} exited {result.returncode})")
+
+
+def push_verified(main_root: Path) -> None:
+    git(["push", "origin", "main"], main_root)
+    remote_parts = git(["ls-remote", "origin", "refs/heads/main"], main_root).split()
+    remote = remote_parts[0] if remote_parts else "(none)"
+    local = git(["rev-parse", "HEAD"], main_root)
+    if remote != local:
+        raise SystemExit(f"push did not land: remote main is {remote}, local is {local}")
 
 
 def parse_args(argv: list[str]) -> Options:
@@ -48,6 +48,11 @@ def parse_args(argv: list[str]) -> Options:
         elif arg == "--remove":
             options.remove = True
             index += 1
+        elif arg == "--batch":
+            options.batch = argv[index + 1 :]
+            if not options.batch:
+                raise SystemExit("--batch needs one or more branches")
+            break
         else:
             raise SystemExit(f"unknown argument: {arg}")
     return options
@@ -81,8 +86,69 @@ def insert_register(main_root: Path, register_path: str) -> None:
     sys.stdout.write(f"registered {label} in PRODUCT.md\n")
 
 
+def common_dir(root: Path) -> Path:
+    raw = Path(git(["rev-parse", "--git-common-dir"], root))
+    return raw if raw.is_absolute() else (root / raw).resolve()
+
+
+def stack(main_root: Path, branch: str) -> None:
+    commits = git(
+        ["rev-list", "--reverse", "--no-merges", "--cherry-pick", "--right-only", f"HEAD...{branch}"], main_root
+    ).split()
+    sys.stdout.write(f"stacking {branch}: {len(commits)} commits\n")
+    if not commits:
+        return
+    pick = subprocess.run(["git", "cherry-pick", *commits], cwd=main_root, capture_output=True, text=True, check=False)
+    if pick.returncode != 0:
+        conflicts = git(["diff", "--name-only", "--diff-filter=U"], main_root).replace("\n", ", ")
+        subprocess.run(["git", "cherry-pick", "--abort"], cwd=main_root, capture_output=True, check=False)
+        raise SystemExit(
+            f"{branch} conflicts with the batch in {conflicts or 'an empty pick'}; "
+            "land the rest, or resolve on the merged tree"
+        )
+
+
+def land_batch(branches: list[str]) -> None:
+    main_root = Path(git(["rev-parse", "--show-toplevel"], Path.cwd()))
+    common = common_dir(main_root)
+    if common.parent != main_root:
+        raise SystemExit("--batch runs from the main worktree")
+    if git(["status", "--porcelain"], main_root):
+        raise SystemExit("the main worktree is dirty: landing needs it clean")
+    lock_dir = common / "land.lock"
+    if lock_dir.exists():
+        raise SystemExit(f"another landing holds {lock_dir}; if it is stale, remove it and retry")
+    lock_dir.mkdir()
+    try:
+        has_origin = "origin" in git(["remote"], main_root).splitlines()
+        if has_origin:
+            git(["fetch", "origin"], main_root)
+        git(["checkout", "main"], main_root)
+        if has_origin:
+            git(["merge", "--ff-only", "origin/main"], main_root)
+        before = git(["rev-parse", "HEAD"], main_root)
+        try:
+            for branch in branches:
+                stack(main_root, branch)
+            run_gate(main_root, before)
+        except SystemExit:
+            git(["reset", "--hard", before], main_root)
+            raise
+        if has_origin:
+            push_verified(main_root)
+        verified = " (push verified by read-back)" if has_origin else ""
+        sys.stdout.write(f"landed {len(branches)} branches as one batch{verified}\n")
+    finally:
+        shutil.rmtree(lock_dir, ignore_errors=True)
+
+
 def main() -> None:
     options = parse_args(sys.argv[1:])
+    if options.batch:
+        if options.register is not None or options.remove:
+            raise SystemExit("--batch takes no --register or --remove")
+        land_batch(options.batch)
+        return
     work_root = Path(git(["rev-parse", "--show-toplevel"], Path.cwd()))
     branch = git(["branch", "--show-current"], work_root)
     if not branch.startswith("work/"):
@@ -121,18 +187,12 @@ def main() -> None:
         try:
             if options.register is not None:
                 insert_register(main_root, options.register)
-            for command in GATE:
-                run(command, main_root)
+            run_gate(main_root, before)
         except SystemExit:
             git(["reset", "--hard", before], main_root)
             raise
         if has_origin:
-            git(["push", "origin", "main"], main_root)
-            remote_parts = git(["ls-remote", "origin", "refs/heads/main"], main_root).split()
-            remote = remote_parts[0] if remote_parts else "(none)"
-            local = git(["rev-parse", "HEAD"], main_root)
-            if remote != local:
-                raise SystemExit(f"push did not land: remote main is {remote}, local is {local}")
+            push_verified(main_root)
         sys.stdout.write(f"landed {branch} on main{' (push verified by read-back)' if has_origin else ''}\n")
         if options.remove:
             git(["worktree", "remove", str(work_root)], main_root)

@@ -49,10 +49,10 @@ The owner publishes feature requests here and sticks an agent on them. This sect
 
 ### Format
 
-Copy this block for each request. Give it the next free number.
+Copy this block for each request. Write `FR-NNN` in place of the number: the landing step (`scripts/land.py --register`) allocates the next free number, so no two workstreams claim the same one (development directive 16).
 
 ```md
-### FR-000: <short title>
+### FR-NNN: <short title>
 
 - **Outcome:** <the user-visible result, in one sentence>
 - **Why:** <the problem it solves, with the evidence or report that raised it>
@@ -70,7 +70,7 @@ An agent picking up a feature request:
 1. Read this file, `AGENTS.md`, and `HISTORY.md` first.
 2. Take the lowest-numbered request with status `proposed`, unless the owner names one.
 3. Set its status to `in progress` in the same change that starts the work.
-4. Build it end to end: code, tests or evals that fail before and pass after, and the numbered section above updated to describe the shipped behavior.
+4. Build it end to end: code, tests or evals that fail before and pass after and name the FR (`tests/conformance/test_fr_coverage.py` fails a `done` FR no test or eval names), and the numbered section above updated to describe the shipped behavior.
 5. On completion, set the status to `done`, and add the reasoning to `HISTORY.md` — the code carries no comments, so the reasons live there.
 6. A request you cannot finish stays `in progress` with one line under it saying what blocks it. Never silently drop one; `dropped` needs the owner's word and a reason.
 

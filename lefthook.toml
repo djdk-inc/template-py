@@ -1,7 +1,7 @@
 # lefthook.toml — local shift-left, fast only (Harness template, 2026-11-30)
 # The ONE hook file: all hook wiring and the zero-config tools' flags live here.
 # Copy to a repo root as lefthook.toml, then: lefthook install
-# Budgets: pre-commit <5s on staged files, pre-push <60s on the push diff.
+# Budgets: pre-commit <5s on staged files, pre-push <60s on the push diff (budgets.toml).
 # No model judge, no network, no uv sync in pre-commit.
 # Semgrep rules are ONE vendored file in the repo at tools/semgrep.yml
 # (template: templates/semgrep.yml) — never a registry pull (--config p/...).
@@ -40,21 +40,15 @@ run = ".venv/bin/gitleaks git --pre-commit --staged --redact --no-banner"
 [pre-push]
 parallel = true
 
+# The gate runs what the push touches (development directive 23): documents only run
+# nothing, a test file runs that file, anything else runs the full parallel gate.
 [[pre-push.jobs]]
-name = "pyright"
-run = ".venv/bin/pyright"
-
-[[pre-push.jobs]]
-name = "ast-grep-push"
-run = ".venv/bin/ast-grep scan {push_files}"
+name = "gate"
+run = ".venv/bin/python scripts/gate.py --base origin/main"
 
 [[pre-push.jobs]]
 name = "uv-lock-check"
 run = "uv lock --check"
-
-[[pre-push.jobs]]
-name = "pytest"
-run = ".venv/bin/pytest -x -q -n auto"
 
 [[pre-push.jobs]]
 name = "semgrep"

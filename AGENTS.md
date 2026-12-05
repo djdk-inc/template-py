@@ -21,7 +21,7 @@ in `HISTORY.md`.>
 - Human-edited config is TOML; machine data tables are JSONL; single structured documents stay JSON.
 - A change that changes user-visible behavior updates `PRODUCT.md` in the same change.
 - Feature requests live in the Feature requests section of `PRODUCT.md`. Pick one up by its number, build it end to end, and mark it done there.
-- Version: the version lives only in `pyproject.toml` (`[project] version`). Bump it on every distributable build — patch fixes, minor features, major breaks. Docs- or test-only changes do not bump it.
+- Version: the version lives only in `pyproject.toml` (`[project] version`). It moves only at release, through `scripts/release.py` (development directive 14): `--bump minor` (`y`) when the release carries a feature, `--bump patch` (`z`) when it is only fixes. An agent never bumps `x` or names a release; the release script refuses it. Docs- or test-only changes do not bump it.
 - Backup is a git commit only, and it counts only when the landing is verified: push, then read the remote HEAD back and confirm it equals the local commit. Never create `.bak` files, `backups/` folders, or archive copies in the working tree.
 
 ## Parallel workstreams
@@ -34,9 +34,10 @@ uv run python scripts/worktree.py <name>   # branch work/<name> + worktree ../<r
 uv run python scripts/land.py              # from the worktree: land the branch on main
 uv run python scripts/land.py --register <file>   # also insert the workstream's register row into PRODUCT.md
 uv run python scripts/land.py --remove            # also remove the worktree and branch after landing
+uv run python scripts/land.py --batch work/a work/b   # from the main worktree: stack ready branches, one gate, one push
 ```
 
-- Landing is sequential, through `scripts/land.py` only: it holds a lock in the shared git dir, rebases the branch onto current `main`, fast-forwards `main`, runs the gate (check, ruff, format check, pyright, ast-grep, pytest, evals) once on the merged result, and pushes only on green, verified by reading the remote HEAD back. A gate failure resets `main` to where it was. A rebase conflict goes back to the owning workstream — never resolve it by taking another workstream's files.
+- Landing goes through `scripts/land.py` only: it holds a lock in the shared git dir, rebases the branch (or, with `--batch`, stacks every listed branch) onto current `main`, fast-forwards `main`, runs the gate once on the merged result with the landing's own diff, and pushes only on green, verified by reading the remote HEAD back. A red or conflicting batch leaves `main` where it was and names the branch to bisect. A gate failure resets `main` to where it was. A rebase conflict goes back to the owning workstream — never resolve it by taking another workstream's files.
 - FR numbers and version bumps are allocated at landing, never claimed mid-flight. The workstream carries its register row in a file with `FR-NNN` where the number goes; the landing step assigns the next number and inserts the row under `### Queue` in `PRODUCT.md`.
 - The `.claude/settings.json` deny on direct pushes to `main` stays: the landing helper is the sanctioned path to `main`, run deliberately.
 
@@ -51,20 +52,33 @@ A Claude Code session here runs with no permission prompts. That holds when:
 
 ## Testing
 
-The gate below is done. Done means it passes, in this order:
+`scripts/gate.py` is the gate. Done means it passes.
 
 ```sh
 uv sync
 uv run python scripts/setup.py
-uv run python scripts/check.py
-uv run ruff check .
-uv run ruff format --check .
-uv run pyright
-uv run ast-grep scan
-uv run pytest -x -q -n auto
-uv run python evals/run.py
-uv run python scripts/audit.py
+uv run python scripts/gate.py --full      # everything, every independent step at once
+uv run python scripts/gate.py             # only what the diff vs origin/main touches (--base REF, --dry-run)
+uv run python scripts/audit.py            # runtime dependency CVEs (also in CI and pre-push on lockfile change)
 ```
+
+The gate is fast by construction (development directive 23):
+
+- Steps run concurrently: check, lint, pyright, ast-grep, the conformance suite, the tests and the evals. Test files run across one xdist worker per core (`--dist loadfile`), slowest first from `work/test-timings.json`; files named `perf` or `budget` run alone after, because they measure the machine.
+- Test servers bind port 0 or take `free_port()` (`tests/support/ports.py`); a fixed port or a random window fails `tests/conformance/test_ports.py`.
+- The gate runs what the diff touches: documents only run nothing; a changed test file runs that file; `evals/` runs the evals; anything else, including any path no rule names, runs everything (fails closed, directive 19). Every run prints `selection: none | partial | full`.
+- A full run over `gate.full_seconds` in `budgets.toml` is red, named, never averaged away (directives 13, 20).
+
+## Enforcement
+
+The directives in [djdk-inc/development](https://github.com/djdk-inc/development) are enforced by code wherever code can check them. `enforcement.toml` is the one map from each directive to the hook, rule, script or test that enforces it, or to the reason it is still prose. `tests/conformance/test_enforcement.py` fails the gate when a directive has no entry, a mechanism path is missing, or a prose-only entry gives no reason.
+
+- Claude Code hooks (`.claude/settings.json`, code in `scripts/hooks/`):
+  - PreToolUse `guard.py`: denies skipping the git hooks (`--no-verify`, `LEFTHOOK=0`, `core.hooksPath`), pushing or force-pushing `main` outside `scripts/land.py`, edits on the `main` branch, and edits to a frozen goal checker. Its Bash rules live in `enforcement.toml` under `[[guard.bash]]`. If it cannot read its rules it denies (fails closed).
+  - PostToolUse `after_edit.py`: ruff-fixes and formats each edited Python file and runs ast-grep on it; what is left comes back to the session at once.
+  - Stop `stop_gate.py`: a turn cannot end with the gate red on the tree's diff, or with the goal named in `work/goal` red or tampered. It holds one round; a second stop is let through so a blocked session can say what it lacks.
+- Goals (development directive 01): `uv run python scripts/goal.py new <name> --outcome '<command>'...` writes a self-contained checker from `goals/check.template.py` to `~/workspace/goal-checks/<name>-<time>/`, records its sha256, and runs it to prove it red first. Besides the stated outcomes it checks the definition of done: tree clean, everything pushed, the work branch landed and deleted, and the full gate green on a fresh clone of `main`. Hold the session to it with `/goal`, and `echo <dir> > work/goal` so the Stop hook runs it too.
+- Conformance suite (`tests/conformance/`): the enforcement map, the hooks' decisions, gate selection, every ast-grep rule rejecting a canary, every shipped FR named by a test or eval, every budget read by a check, one home for the version, budgets and directive map, OS-assigned ports, and a release refusing an `x` bump.
 
 - End-to-end tests that mirror actual user behavior are the tests kept long-term. Unit tests cover non-obvious pure logic only; delete tests that restate config, constants, or library behavior.
 - Evals (`evals/`) drive the built project as a user would. Expected values describe correct behavior, so known gaps stay visible in `evals/baseline.json`. A case that regresses fails CI; when a case starts passing, update the baseline in the same change.
