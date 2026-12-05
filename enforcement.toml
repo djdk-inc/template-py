@@ -1,0 +1,125 @@
+# enforcement.toml — the one map from development directives to the code that enforces them
+# Source of the directives: https://github.com/djdk-inc/development (AGENTS.md index).
+# tests/conformance/test_enforcement.py fails closed: a directive with no entry, a mechanism
+# path that does not exist, or a prose-only entry with no reason fails the gate.
+# When the directives repo adds a directive, raise directives_through and map it here.
+
+directives_through = 24
+
+[directive.1]
+name = "Outcome and definition of done"
+enforced_by = ["scripts/goal.py", "goals/check.template.py", "scripts/hooks/stop_gate.py"]
+
+[directive.2]
+name = "Process"
+prose_reason = "the order of work (prose, then solution, then edge cases) is how a session works, not a property of the tree"
+
+[directive.3]
+name = "Code style"
+enforced_by = ["rules/no-comments.yml", "rules/no-debug-print.yml", "scripts/check.py", "pyproject.toml", "scripts/hooks/after_edit.py"]
+
+[directive.4]
+name = "Testing, evals and traces"
+enforced_by = ["tests/conformance/test_fr_coverage.py", "tests/conftest.py", "evals/run.py"]
+
+[directive.5]
+name = "Git and toolchain"
+enforced_by = ["lefthook.toml", "scripts/hooks/guard.py", ".claude/settings.json"]
+
+[directive.6]
+name = "Reliability and determinism"
+enforced_by = ["scripts/land.py", "scripts/release.py"]
+
+[directive.7]
+name = "Sources and extraction map"
+prose_reason = "a provenance map of the directives repo itself; a project has nothing to check against it"
+
+[directive.8]
+name = "Agentic engineering heuristics"
+enforced_by = ["rules/no-debug-print.yml", "pyproject.toml"]
+
+[directive.9]
+name = "Permissioning"
+prose_reason = "applies to an installed application's consent flow; the template ships no application entry point"
+
+[directive.10]
+name = "Parallelism"
+enforced_by = ["scripts/gate.py", "tests/conftest.py"]
+
+[directive.11]
+name = "Single entry points"
+enforced_by = ["tests/conformance/test_single_entry_points.py", "enforcement.toml", "budgets.toml"]
+
+[directive.12]
+name = "Small-subset iteration"
+prose_reason = "a property of an iteration task's plan, checked in that task's goal checker, not of the repo"
+
+[directive.13]
+name = "Performance budgets"
+enforced_by = ["budgets.toml", "scripts/gate.py"]
+
+[directive.14]
+name = "Versioning"
+enforced_by = ["scripts/release.py", "tests/conformance/test_versioning.py"]
+
+[directive.15]
+name = "Clean separation"
+enforced_by = ["lefthook.toml", ".gitignore", "scripts/hooks/guard.py"]
+
+[directive.16]
+name = "Isolated parallel execution"
+enforced_by = ["scripts/worktree.py", "scripts/land.py", "tests/conftest.py", "scripts/hooks/guard.py"]
+
+[directive.17]
+name = "Local releases"
+enforced_by = ["scripts/release.py"]
+
+[directive.18]
+name = "Tests see the real surface"
+enforced_by = ["tests/rendering/test_hostile_media.py"]
+
+[directive.19]
+name = "Absence is not a pass"
+enforced_by = ["tests/conformance/test_enforcement.py", "tests/conformance/test_gate_selection.py", "tests/conformance/test_canaries.py"]
+
+[directive.20]
+name = "Budgets are tests"
+enforced_by = ["budgets.toml", "tests/conformance/test_budgets.py", "scripts/gate.py"]
+
+[directive.21]
+name = "One task, one VM"
+prose_reason = "a dispatch property of the frontend agent's sessions, not checkable inside one repo"
+
+[directive.22]
+name = "Frontend owns the queue and landing"
+enforced_by = ["scripts/land.py", ".claude/settings.json", "scripts/hooks/guard.py"]
+
+[directive.23]
+name = "Fast gate"
+enforced_by = ["scripts/gate.py", "scripts/land.py", "tests/support/ports.py", "tests/conformance/test_gate_selection.py", "tests/conformance/test_ports.py"]
+
+[directive.24]
+name = "In-flight board"
+prose_reason = "the board lives in the claude.ai artifact store, outside any repo"
+
+# Rules the PreToolUse guard applies (scripts/hooks/guard.py). Each is a regular expression
+# matched against a Bash command, with the reason shown to the agent when it is denied.
+[[guard.bash]]
+pattern = '(^|\s)git\s+\S+\b.*\s--no-verify\b|(^|\s)git\s+commit\b.*\s-[a-zA-Z]*n[a-zA-Z]*(\s|$)'
+reason = "the git hooks are the local gate; skipping them is a defect (directives 05, 19)"
+
+[[guard.bash]]
+pattern = '(^|\s)git\s+push\b.*(\s--force(-with-lease)?\b|\s-f\b|\s\+).*\bmain\b'
+reason = "main is never force-pushed (directive 05)"
+
+[[guard.bash]]
+pattern = '(^|\s)git\s+push\b[^|;&]*[\s:](refs/heads/)?main(\s|$)'
+reason = "main moves only through scripts/land.py, which gates the merged tree first (directives 16, 22, 23)"
+
+[[guard.bash]]
+pattern = '(^|\s)git\s+config\b.*core\.hooksPath'
+reason = "core.hooksPath is lefthook's; pointing it elsewhere turns the local gate off (directive 19)"
+
+[[guard.bash]]
+pattern = '(^|\s)LEFTHOOK(_EXCLUDE)?='
+reason = "turning lefthook off skips the local gate (directive 19)"

@@ -37,7 +37,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.pyright]
 typeCheckingMode = "strict"
-include = ["src", "tests", "evals", "scripts"]
+include = ["src", "tests", "evals", "scripts", "goals"]
 extraPaths = ["src/python", ".", "evals"]
 
 [tool.pytest.ini_options]
