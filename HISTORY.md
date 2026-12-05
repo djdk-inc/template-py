@@ -61,3 +61,4 @@ HOW TO USE THIS FILE
 - Landing is batched: ready branches stack on `main` and one gate runs on the merged tree, because a branch's own green run proves it only against the `main` it was cut from (directive 23).
 - The hooks live in the project, not in Harness, because they call this project's own gate and rules; Harness keeps the cross-project loops (scorecard, steward). The guard fails closed: a guard that cannot read its rules denies the call instead of letting it through.
 - Goal checkers are written as self-contained files with their configuration embedded, so freezing the file freezes everything it checks; a checker that imported a library from the repo could change under it.
+- The pre-push zizmor job runs `--offline`: hooks make no network calls (Harness shift-left rule), and the online audits failed with a 401 in a proxied session, blocking every push that touched a workflow. CI keeps the online audit.
