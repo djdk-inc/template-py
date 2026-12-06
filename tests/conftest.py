@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import time
 from collections import defaultdict
@@ -38,7 +39,14 @@ def is_controller(config: pytest.Config) -> bool:
     return not hasattr(config, "workerinput")
 
 
+def clear_git_repository_environment() -> None:
+    names = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True, check=True).stdout
+    for name in names.split():
+        os.environ.pop(name, None)
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    clear_git_repository_environment()
     base = ROOT / "work" / "test-tmp"
     base.mkdir(parents=True, exist_ok=True)
     run_dir = Path(tempfile.mkdtemp(prefix=f"{os.getpid()}-", dir=base))

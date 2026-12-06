@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -86,6 +87,45 @@ def test_stop_gate_blocks_on_a_tampered_goal(tmp_path: Path) -> None:
     result = hook("stop_gate.py", {"stop_hook_active": False, "cwd": str(tmp_path)}, cwd=tmp_path)
     assert '"block"' in result.stdout
     assert "sha256" in result.stdout
+
+
+def git_out(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_tests_ignore_the_git_environment_of_the_hook_running_them(tmp_path: Path) -> None:
+    pushed = tmp_path / "pushed"
+    pushed.mkdir()
+    init_repo(pushed, "trunk")
+    linked = tmp_path / "linked"
+    subprocess.run(["git", "worktree", "add", "-q", "-b", "work/pushed", str(linked)], cwd=pushed, check=True)
+    head = git_out(linked, "rev-parse", "HEAD")
+    hook_env = {
+        **os.environ,
+        "GIT_DIR": git_out(linked, "rev-parse", "--absolute-git-dir"),
+        "GIT_WORK_TREE": str(linked),
+        "GIT_INDEX_FILE": git_out(linked, "rev-parse", "--path-format=absolute", "--git-path", "index"),
+    }
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            f"{Path(__file__).relative_to(ROOT)}::test_stop_gate_lets_a_clean_tree_stop",
+            f"{Path(__file__).relative_to(ROOT)}::test_stop_gate_blocks_on_a_tampered_goal",
+        ],
+        cwd=ROOT,
+        env=hook_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout[-2000:]
+    assert git_out(linked, "rev-parse", "HEAD") == head
+    assert git_out(pushed, "config", "--bool", "core.bare") == "false"
 
 
 def test_after_edit_reports_a_comment(tmp_path: Path) -> None:
