@@ -62,3 +62,11 @@ HOW TO USE THIS FILE
 - The hooks live in the project, not in Harness, because they call this project's own gate and rules; Harness keeps the cross-project loops (scorecard, steward). The guard fails closed: a guard that cannot read its rules denies the call instead of letting it through.
 - Goal checkers are written as self-contained files with their configuration embedded, so freezing the file freezes everything it checks; a checker that imported a library from the repo could change under it.
 - The pre-push zizmor job runs `--offline`: hooks make no network calls (Harness shift-left rule), and the online audits failed with a 401 in a proxied session, blocking every push that touched a workflow. CI keeps the online audit.
+
+## Tests drop git's repository environment
+
+`tests/conftest.py`, `tests/conformance/test_hooks.py`
+
+- Git runs hooks with repository variables set: a `git push` from a linked worktree exports `GIT_DIR=<repo>/.git/worktrees/<name>` to pre-push, and commit hooks also get `GIT_INDEX_FILE`. The gate inherits them, and so does every test. Tests that `git init` a temporary repo then re-initialised the real repository instead (2026-12-05): `core.bare` became `true` in the shared config, every test commit (`start`) landed on the branch being pushed, and `.git/info/exclude` was missing from the temporary repo, so three hook tests failed only under `git push`. The same gate run by hand was green, and the branch was pushed with `--no-verify`, carrying nine empty commits.
+- `tests/conftest.py` removes every name `git rev-parse --local-env-vars` prints before any test runs: git's own list of variables that point at one repository (the set it clears when it enters a submodule). A hand-kept list would miss variables that newer git versions add. Clearing them in the gate instead would leave `pytest` run from any other hook exposed.
+- `test_tests_ignore_the_git_environment_of_the_hook_running_them` runs the hook tests in a child pytest with a linked worktree's variables set, then checks that worktree's branch and `core.bare` are untouched.
