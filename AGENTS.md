@@ -97,5 +97,5 @@ uv run python scripts/release.py --dry-run      # print the plan, change nothing
 ```
 
 - `scripts/release.py` refuses a dirty tree, a non-`main` branch, or a HEAD that differs from `origin/main`. It bumps the version in `pyproject.toml` (development directive 14: `y` for a feature, `z` for fixes; an agent never bumps `x` or names a release), builds, runs the gate, zips `dist/` into `release/`, commits the bump, tags `v<x.y.z>`, pushes, and publishes the GitHub Release with `gh release create` (`--notes <file>` for notes, generated notes otherwise). The push is verified by reading the remote HEAD back, and the release by reading it back.
-- `.github/workflows/ci.yml` is an optional mirror: it re-runs the same commands as the local hooks. Deleting it changes nothing about how releases ship.
+- `.github/workflows/ci.yml` is an optional mirror, off by default (manual runs only: `gh workflow run ci`): it re-runs the same commands as the local hooks. Deleting it changes nothing about how releases ship.
 - Never replace a published release artifact.
