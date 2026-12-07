@@ -91,3 +91,11 @@ HOW TO USE THIS FILE
 `.gitattributes`
 
 - Every change appends a section here, so whenever one in-flight branch landed, the next conflicted in this file and `land` ejected it; force push is denied, so the fix was a rebase under a new branch name. `HISTORY.md merge=union` keeps both sides' lines (development directive 25); two sections appended at once may lose the blank line between them.
+
+## Sessions settle questions instead of asking (2026-12-07)
+
+`.claude/settings.json`, `enforcement.toml`, `tests/conformance/test_autonomy_hooks.py`
+
+- Development directive 26 came from mining every session transcript on the Mac (2026-11-10 to 2026-12-07). There were 754 interrupts over 1,431 human turns. 129 turns ended "Should I push / merge / land?" for work already requested. 31 of 41 questions with a "(Recommended)" option were answered by taking it or moving on.
+- The hooks call the shared `autonomy` tool from djdk-inc/development, not a copy in this repo. The weekly miner updates the settled answers there, and every repo reads the same ledger.
+- SessionStart installs `land` and `autonomy` with `uv tool install` when either is missing. Before this, `land` was named as the path to `main` here but was not on PATH on the Mac.
