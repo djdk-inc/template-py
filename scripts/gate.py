@@ -242,21 +242,64 @@ def run_gate(plan: Plan) -> bool:
     return green
 
 
-def ranges_for(argv: list[str]) -> list[tuple[str, str]] | None:
+def pushed_branches(stdin: str) -> tuple[list[str], int]:
+    """The pre-push lines that carry a branch's code, and how many lines there were.
+
+    Deletes, notes and tags carry no code to gate. A malformed line is kept, so the gate fails closed on it.
+    """
+    every = lines(stdin)
+    kept: list[str] = []
+    for line in every:
+        parts = line.split()
+        if len(parts) == 4 and (NULL_SHA.match(parts[1]) or not parts[2].startswith("refs/heads/")):
+            continue
+        kept.append(line)
+    return kept, len(every)
+
+
+def ranges_for(argv: list[str], stdin: str | None = None) -> list[tuple[str, str]] | None:
     default = default_base()
     if "--pre-push" in argv:
-        stdin = "" if sys.stdin.isatty() else sys.stdin.read()
-        return pushed_ranges(stdin, default) if stdin.strip() else [(default, "HEAD")]
+        text = stdin if stdin is not None else ("" if sys.stdin.isatty() else sys.stdin.read())
+        return pushed_ranges(text, default) if text.strip() else [(default, "HEAD")]
     base = argv[argv.index("--base") + 1] if "--base" in argv else os.environ.get("GATE_BASE", default)
     return [(base, "HEAD")]
 
 
+def record(branches: list[str]) -> None:
+    """Write the gate record land --auto reads: <git common dir>/land/gate/<sha>, for each pushed sha that is HEAD.
+
+    Only a clean HEAD: with uncommitted changes the gate tested the working tree, not a commit.
+    """
+    if git(["status", "--porcelain"]).strip():
+        return
+    head = git(["rev-parse", "HEAD"]).strip()
+    common = Path(git(["rev-parse", "--git-common-dir"]).strip())
+    records = (common if common.is_absolute() else ROOT / common) / "land" / "gate"
+    for line in branches:
+        parts = line.split()
+        if len(parts) == 4 and parts[1] == head:
+            records.mkdir(parents=True, exist_ok=True)
+            (records / head).write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ\n", time.gmtime()), encoding="utf-8")
+
+
 def main(argv: list[str]) -> int:
-    plan = plan_for(changed_files(ranges_for(argv)), "--full" in argv)
+    """Run the gate. With --pre-push, a push of only deletes, notes or tags is not gated (no input at all is)."""
+    branches: list[str] | None = None
+    if "--pre-push" in argv:
+        stdin = "" if sys.stdin.isatty() else sys.stdin.read()
+        branches, refs = pushed_branches(stdin)
+        if refs and not branches:
+            return 0
+    pushed = None if branches is None else "\n".join(branches)
+    plan = plan_for(changed_files(ranges_for(argv, pushed)), "--full" in argv)
     if "--dry-run" in argv:
         describe(plan)
         return 0
-    return 0 if run_gate(plan) else 1
+    green = run_gate(plan)
+    if green and branches is not None:
+        record(branches)
+    return 0 if green else 1
 
 
 if __name__ == "__main__":

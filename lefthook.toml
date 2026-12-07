@@ -45,7 +45,9 @@ run = ".venv/bin/gitleaks git --pre-commit --staged --redact --no-banner"
 # (directive 23: documents only run nothing, a test file runs that file, anything else
 # runs everything), and runs every independent step at once. Everything the manual
 # ci.yml mirror lists is a step in it: sync, setup, the gate, uv lock --check,
-# gitleaks, semgrep, scripts/audit.py and zizmor.
+# gitleaks, semgrep, scripts/audit.py and zizmor. A push of only deletes, notes or tags
+# exits 0 without gating; a green gate on a clean HEAD writes <git common dir>/land/gate/<sha>
+# for each pushed branch sha equal to HEAD, which `land --auto` reads.
 # The unset drops git's repository variables (GIT_DIR, GIT_INDEX_FILE, ...), which
 # would otherwise point every git call in the tests at this repository.
 [[pre-push.jobs]]

@@ -16,6 +16,8 @@ in `HISTORY.md`.>
 - Never skip it. The guard denies `--no-verify`, `LEFTHOOK=0`, `core.hooksPath` and force pushes; a skipped gate is a defect.
 - `main` moves only through `land <branch...>`, the shared tool from [djdk-inc/development](https://github.com/djdk-inc/development). Never push `main`.
 - A pushed, green branch is ready to land.
+- A push of only deletes, notes or tags skips the gate. A green push of a clean HEAD writes the gate record
+  `<git common dir>/land/gate/<sha>` that `land --auto` reads.
 
 ## Rules
 

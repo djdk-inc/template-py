@@ -1,4 +1,4 @@
-from scripts.gate import plan_for, pushed_ranges
+from scripts.gate import plan_for, pushed_branches, pushed_ranges
 
 NULL = "0" * 40
 
@@ -62,3 +62,17 @@ def test_a_deleted_branch_has_nothing_to_gate() -> None:
 def test_unreadable_stdin_fails_closed() -> None:
     assert pushed_ranges("garbage\n", "origin/main") is None
     assert names(None)[0] == "full"
+
+
+def test_a_push_of_only_deletes_notes_or_tags_is_not_gated() -> None:
+    pushes = (
+        f"(delete) {NULL} refs/heads/work/x {'b' * 40}\n"
+        f"refs/notes/commits {'a' * 40} refs/notes/commits {NULL}\n"
+        f"refs/tags/v1 {'a' * 40} refs/tags/v1 {NULL}\n"
+    )
+    assert pushed_branches(pushes) == ([], 3)
+
+
+def test_a_branch_among_tags_is_gated() -> None:
+    branch = f"refs/heads/work/x {'a' * 40} refs/heads/work/x {NULL}"
+    assert pushed_branches(f"refs/tags/v1 {'a' * 40} refs/tags/v1 {NULL}\n{branch}\n") == ([branch], 2)
