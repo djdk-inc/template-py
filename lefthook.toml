@@ -59,9 +59,9 @@ run = "unset $(git rev-parse --local-env-vars); scripts/pre-push"
 [post-merge]
 [[post-merge.jobs]]
 name = "uv-sync-if-lock-changed"
-run = "git diff --name-only HEAD@{1} HEAD -- pyproject.toml uv.lock | grep -q . && uv sync --locked || true"
+run = "git diff --name-only ORIG_HEAD HEAD -- pyproject.toml uv.lock | grep -q . && uv sync --locked || true"
 
 [post-checkout]
 [[post-checkout.jobs]]
 name = "uv-sync-if-lock-changed"
-run = "git diff --name-only HEAD@{1} HEAD -- pyproject.toml uv.lock | grep -q . && uv sync --locked || true"
+run = "git diff --name-only {1} {2} -- pyproject.toml uv.lock | grep -q . && uv sync --locked || true"
