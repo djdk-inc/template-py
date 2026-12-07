@@ -104,7 +104,7 @@ prose_reason = "the board lives in the claude.ai artifact store, outside any rep
 
 [directive.25]
 name = "No CI: the pre-push gate is the merge gate"
-enforced_by = ["lefthook.toml", "scripts/gate.py", "scripts/setup.py", ".claude/settings.json", "scripts/hooks/guard.py", "tests/conformance/test_no_ci.py"]
+enforced_by = ["lefthook.toml", "scripts/pre-push", "scripts/gate", "scripts/gate.py", "scripts/setup.py", ".claude/settings.json", "scripts/hooks/guard.py", "tests/conformance/test_no_ci.py"]
 
 # Rules the PreToolUse guard applies (scripts/hooks/guard.py). Each is a regular expression
 # matched against a Bash command, with the reason shown to the agent when it is denied.

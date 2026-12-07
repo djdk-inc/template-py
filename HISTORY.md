@@ -73,7 +73,7 @@ HOW TO USE THIS FILE
 
 ## No CI: the pre-push hook is the merge gate
 
-`lefthook.toml`, `scripts/gate.py`, `scripts/setup.py`, `enforcement.toml`, `.claude/settings.json`, `.github/workflows/ci.yml`, `tests/conformance/test_no_ci.py`
+`lefthook.toml`, `scripts/pre-push`, `scripts/gate`, `scripts/gate.py`, `scripts/setup.py`, `enforcement.toml`, `.claude/settings.json`, `.github/workflows/ci.yml`, `tests/conformance/test_no_ci.py`
 
 - Development directive 25 (2026-12-06): there is one environment, and every tool runs on the Mac or a session VM, so a remote CI run only repeated a check the pusher had already run. The pre-push hook is the gate; a pushed branch has passed it, and `main` moves only through the shared `land`, which runs the same hook on the combined tree with main's ref on stdin.
 - The hook is one lefthook job that runs `scripts/gate.py --pre-push`, not one job per tool. Selection (directive 23) is then one decision over the pushed diff, read from the hook's stdin: the remote sha, or `origin/<default>` for a new branch. Every step the manual `ci.yml` lists (sync, setup, gate, `uv lock --check`, gitleaks, semgrep, `scripts/audit.py`, zizmor) is a step of the full plan, and the steps run concurrently, so the last line names a failing step.
@@ -82,4 +82,5 @@ HOW TO USE THIS FILE
 - The conformance suite now runs across xdist workers too: 7.1 s serial, 3.6 s with `-n auto`, and it is the longest step after semgrep.
 - gitleaks scans the full history on every full run (0.6 s here), as CI did. zizmor stays `--offline`: the online audits returned 401 through the sandbox's proxy, so they are not run at all now.
 - The settings deny list duplicated the guard's rules; the guard (`enforcement.toml`) is now the one list, and it adds what directive 25 asks: `--no-verify` anywhere, `core.hookspath` in any case, and any force push.
+- The lefthook job runs `scripts/pre-push`, the shared wrapper that is byte-identical in every repo, and it runs `scripts/gate` (`scripts/gate.py --pre-push`). The wrapper, not the gate, passes a push of only deletes, notes or tags without gating, and on green over a clean HEAD writes `<git common dir>/land/gate/<sha>`, the record `land --auto` reads. An earlier draft did both inside `gate.py`; one shared wrapper keeps the record format the same across repos.
 - `scripts/land.py` stays for its `--register` step until the shared `land` takes it over; it still pushes `main` from inside its own process, and the pre-push gate runs on that push instead of refusing it.

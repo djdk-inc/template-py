@@ -12,12 +12,12 @@ in `HISTORY.md`.>
 ## Gate
 
 - There is no CI (development directive 25). The pre-push hook is the merge gate.
-- `git push` runs `uv run python scripts/gate.py --pre-push` through lefthook's pre-push hook. Every independent step runs at once, over what the push touches.
+- `git push` runs `scripts/gate` (`scripts/gate.py --pre-push`) through lefthook's pre-push hook and the shared wrapper `scripts/pre-push`. Every independent step runs at once, over what the push touches.
 - Never skip it. The guard denies `--no-verify`, `LEFTHOOK=0`, `core.hooksPath` and force pushes; a skipped gate is a defect.
 - `main` moves only through `land <branch...>`, the shared tool from [djdk-inc/development](https://github.com/djdk-inc/development). Never push `main`.
 - A pushed, green branch is ready to land.
 - A push of only deletes, notes or tags skips the gate. A green push of a clean HEAD writes the gate record
-  `<git common dir>/land/gate/<sha>` that `land --auto` reads.
+  `<git common dir>/land/gate/<sha>` that `land --auto` reads (`scripts/pre-push`, the same wrapper in every repo).
 
 ## Rules
 

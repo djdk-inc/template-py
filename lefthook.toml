@@ -41,19 +41,20 @@ run = ".venv/bin/gitleaks git --pre-commit --staged --redact --no-banner"
 # The merge gate (development directive 25): there is no CI, so a push that reaches
 # GitHub has passed this hook, and the shared `land` runs it again on the combined tree
 # (`git hook run pre-push`, main's ref on stdin). It never refuses a push to main.
-# One job: scripts/gate.py reads the pushed refs from stdin, picks what the diff touches
-# (directive 23: documents only run nothing, a test file runs that file, anything else
-# runs everything), and runs every independent step at once. Everything the manual
-# ci.yml mirror lists is a step in it: sync, setup, the gate, uv lock --check,
-# gitleaks, semgrep, scripts/audit.py and zizmor. A push of only deletes, notes or tags
-# exits 0 without gating; a green gate on a clean HEAD writes <git common dir>/land/gate/<sha>
-# for each pushed branch sha equal to HEAD, which `land --auto` reads.
+# One job, so stdin (the pushed refs) reaches it. scripts/pre-push is the shared wrapper,
+# the same in every repo: a push of only deletes, notes or tags passes without gating,
+# and a green gate on a clean HEAD writes <git common dir>/land/gate/<sha>, which
+# `land --auto` reads. It runs scripts/gate, which runs scripts/gate.py --pre-push: that
+# picks what the diff touches (directive 23: documents only run nothing, a test file runs
+# that file, anything else runs everything) and runs every independent step at once.
+# Everything the manual ci.yml mirror lists is a step in it: sync, setup, the gate,
+# uv lock --check, gitleaks, semgrep, scripts/audit.py and zizmor.
 # The unset drops git's repository variables (GIT_DIR, GIT_INDEX_FILE, ...), which
 # would otherwise point every git call in the tests at this repository.
 [[pre-push.jobs]]
 name = "gate"
 use_stdin = true
-run = "unset $(git rev-parse --local-env-vars); uv run --frozen --quiet python scripts/gate.py --pre-push"
+run = "unset $(git rev-parse --local-env-vars); scripts/pre-push"
 
 [post-merge]
 [[post-merge.jobs]]
