@@ -85,3 +85,9 @@ HOW TO USE THIS FILE
 - The settings deny list duplicated the guard's rules; the guard (`enforcement.toml`) is now the one list, and it adds what directive 25 asks: `--no-verify` anywhere, `core.hookspath` in any case, and any force push.
 - The lefthook job runs `scripts/pre-push`, the shared wrapper that is byte-identical in every repo, and it runs `scripts/gate` (`scripts/gate.py --pre-push`). The wrapper, not the gate, passes a push of only deletes, notes or tags without gating, and on green over a clean HEAD writes `<git common dir>/land/gate/<sha>`, the record `land --auto` reads. An earlier draft did both inside `gate.py`; one shared wrapper keeps the record format the same across repos.
 - `scripts/land.py` stays for its `--register` step until the shared `land` takes it over; it still pushes `main` from inside its own process, and the pre-push gate runs on that push instead of refusing it.
+
+## HISTORY.md merges by union (2026-12-07)
+
+`.gitattributes`
+
+- Every change appends a section here, so whenever one in-flight branch landed, the next conflicted in this file and `land` ejected it; force push is denied, so the fix was a rebase under a new branch name. `HISTORY.md merge=union` keeps both sides' lines (development directive 25); two sections appended at once may lose the blank line between them.
