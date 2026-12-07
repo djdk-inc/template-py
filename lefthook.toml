@@ -1,7 +1,7 @@
 # lefthook.toml — local shift-left, fast only (Harness template, 2026-11-30)
-# The ONE hook file: all hook wiring and the zero-config tools' flags live here.
+# The ONE hook file: all hook wiring lives here; the pre-push gate's steps live in scripts/gate.py.
 # Copy to a repo root as lefthook.toml, then: lefthook install
-# Budgets: pre-commit <5s on staged files, pre-push <60s on the push diff (budgets.toml).
+# Budgets: pre-commit <5s on staged files, pre-push <60s for a full run (budgets.toml).
 # No model judge, no network, no uv sync in pre-commit.
 # Semgrep rules are ONE vendored file in the repo at tools/semgrep.yml
 # (template: templates/semgrep.yml) — never a registry pull (--config p/...).
@@ -38,35 +38,20 @@ name = "gitleaks"
 run = ".venv/bin/gitleaks git --pre-commit --staged --redact --no-banner"
 
 [pre-push]
-parallel = true
-
-# The gate runs what the push touches (development directive 23): documents only run
-# nothing, a test file runs that file, anything else runs the full parallel gate.
+# The merge gate (development directive 25): there is no CI, so a push that reaches
+# GitHub has passed this hook, and the shared `land` runs it again on the combined tree
+# (`git hook run pre-push`, main's ref on stdin). It never refuses a push to main.
+# One job: scripts/gate.py reads the pushed refs from stdin, picks what the diff touches
+# (directive 23: documents only run nothing, a test file runs that file, anything else
+# runs everything), and runs every independent step at once. Everything the manual
+# ci.yml mirror lists is a step in it: sync, setup, the gate, uv lock --check,
+# gitleaks, semgrep, scripts/audit.py and zizmor.
+# The unset drops git's repository variables (GIT_DIR, GIT_INDEX_FILE, ...), which
+# would otherwise point every git call in the tests at this repository.
 [[pre-push.jobs]]
 name = "gate"
-run = ".venv/bin/python scripts/gate.py --base origin/main"
-
-[[pre-push.jobs]]
-name = "uv-lock-check"
-run = "uv lock --check"
-
-[[pre-push.jobs]]
-name = "semgrep"
-run = ".venv/bin/semgrep scan --config tools/semgrep.yml --error --metrics=off --disable-version-check --quiet {push_files}"
-env = { SEMGREP_SETTINGS_FILE = "work/semgrep/settings.yml", SEMGREP_LOG_FILE = "work/semgrep/semgrep.log", SEMGREP_VERSION_CACHE_PATH = "work/semgrep/version" }
-
-# Gates: lefthook runs these only when the pushed files match the glob.
-# Its own push-file list works on a branch's first push, where `@{push}`
-# doesn't resolve and a `git diff @{push}` guard silently skips the gate.
-[[pre-push.jobs]]
-name = "pip-audit-lockfile"
-glob = ["uv.lock", "pyproject.toml"]
-run = ".venv/bin/python scripts/audit.py"
-
-[[pre-push.jobs]]
-name = "zizmor-workflows"
-glob = ".github/workflows/*"
-run = ".venv/bin/zizmor --offline .github/workflows"
+use_stdin = true
+run = "unset $(git rev-parse --local-env-vars); uv run --frozen --quiet python scripts/gate.py --pre-push"
 
 [post-merge]
 [[post-merge.jobs]]

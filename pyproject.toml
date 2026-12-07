@@ -1,9 +1,9 @@
 # pyproject.toml — the ONE config home for the Python toolchain
 # Ruff, pyright and pytest are all configured here — no pyrightconfig.json,
 # no setup.cfg, no separate config files. `uv sync` installs every tool the
-# lefthook hooks and CI call (.venv/bin/...), pinned by the committed uv.lock.
+# lefthook hooks and scripts/gate.py call (.venv/bin/...), pinned by the committed uv.lock.
 # The only tools NOT installed from here are the external binaries named in
-# lefthook.toml's header (lefthook, gitleaks, trivy).
+# tools/binaries.toml (gitleaks).
 
 [project]
 name = "template-py"

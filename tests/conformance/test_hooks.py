@@ -34,7 +34,13 @@ def test_guard_denies_bypassing_the_gate() -> None:
     assert denied("git push origin main")
     assert denied("git push origin HEAD:main")
     assert denied("git config core.hooksPath /dev/null")
+    assert denied("git -c core.hookspath=/dev/null push origin work/x")
     assert denied("LEFTHOOK=0 git commit -m x")
+    assert denied("git push --force origin work/x")
+    assert denied("git push --force-with-lease origin work/x")
+    assert denied("git push -f origin work/x")
+    assert denied("git push origin +work/x")
+    assert denied("gh repo delete djdk-inc/x --yes")
 
 
 def test_guard_allows_ordinary_work() -> None:
@@ -42,6 +48,8 @@ def test_guard_allows_ordinary_work() -> None:
     assert not denied("git commit -m 'note the main idea'")
     assert not denied("git push -u origin work/main-menu")
     assert not denied("uv run python scripts/land.py")
+    assert not denied("land work/a work/b")
+    assert not denied("git push -u origin HEAD")
 
 
 def init_repo(path: Path, branch: str) -> None:

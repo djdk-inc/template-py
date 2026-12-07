@@ -29,7 +29,7 @@ HOW TO USE THIS FILE
 
 `scripts/release.py`, `.github/workflows/ci.yml`
 
-- A release path that depends on a single external CI is a single point of failure: on 2026-12-03 a GitHub billing flag froze a full day of finished Stylist work at the old build. Releases are therefore cut locally — bump, build, gate, tag, push, `gh release create` — and CI is kept only as a mirror that re-runs the gate.
+- A release path that depends on a single external CI is a single point of failure: on 2026-12-03 a GitHub billing flag froze a full day of finished Stylist work at the old build. Releases are therefore cut locally — bump, build, gate, tag, push, `gh release create` — and the workflow is kept only as a manual mirror that re-runs the gate.
 
 ## Per-run test scratch and hostile fixtures
 
@@ -46,7 +46,7 @@ HOW TO USE THIS FILE
 - `uv tool install lefthook` writes `~/.local/share/uv`, which the sandbox can't write. lefthook is now a dev dependency, so `uv sync` puts it in `.venv/bin`.
 - gitleaks and trivy were "put on PATH" by hand, so a fresh session failed its first commit. `scripts/setup.py` now downloads gitleaks from its GitHub release with `curl`, checks the published sha256, and installs it into `.venv/bin`. The versions live in `tools/binaries.toml`. `curl` uses file-based CA certificates, so it works in the sandbox.
 - trivy is gone. On macOS it verifies TLS through the system keychain, which the sandbox blocks (`x509: OSStatus -26276`), and it reads `~/.docker/config.json` credential helpers, which fail too. pip-audit does the same job for a uv project, runs in Python, and works in the sandbox. It audits only runtime dependencies (`uv export --no-dev`): the dev tools carry their own transitive CVEs (semgrep's opentelemetry pins, for example), which don't ship.
-- semgrep writes `~/.semgrep` on every run. `SEMGREP_SETTINGS_FILE`, `SEMGREP_LOG_FILE` and `SEMGREP_VERSION_CACHE_PATH` point it at `work/semgrep/`, set in `.claude/settings.json` and in the lefthook job.
+- semgrep writes `~/.semgrep` on every run. `SEMGREP_SETTINGS_FILE`, `SEMGREP_LOG_FILE` and `SEMGREP_VERSION_CACHE_PATH` point it at `work/semgrep/`, set in `.claude/settings.json` and in `scripts/gate.py`'s step environment.
 - `gh` is listed in `sandbox.excludedCommands`. It fails the same keychain TLS check inside the sandbox, and its allow rules keep it prompt-free outside.
 - CI never passed before this change: `aquasecurity/trivy-action@0.28.0` doesn't exist (the tag is `v0.28.0`). `gitleaks/gitleaks-action` also needs a paid license key on organization accounts. CI now runs the same `scripts/setup.py` and binaries as local hooks. Actions are pinned to commit SHAs, the token is read-only, and checkout doesn't persist credentials, so zizmor reports no findings.
 - Pushing workflow files with a `gh` OAuth token needs the `workflow` scope; the template's first push lacked it. README lists `gh auth refresh -s workflow` as a one-time host step. Pushing through a git credential that already has the scope works as is.
@@ -61,7 +61,7 @@ HOW TO USE THIS FILE
 - Landing is batched: ready branches stack on `main` and one gate runs on the merged tree, because a branch's own green run proves it only against the `main` it was cut from (directive 23).
 - The hooks live in the project, not in Harness, because they call this project's own gate and rules; Harness keeps the cross-project loops (scorecard, steward). The guard fails closed: a guard that cannot read its rules denies the call instead of letting it through.
 - Goal checkers are written as self-contained files with their configuration embedded, so freezing the file freezes everything it checks; a checker that imported a library from the repo could change under it.
-- The pre-push zizmor job runs `--offline`: hooks make no network calls (Harness shift-left rule), and the online audits failed with a 401 in a proxied session, blocking every push that touched a workflow. CI keeps the online audit.
+- The pre-push zizmor job runs `--offline`: hooks make no network calls (Harness shift-left rule), and the online audits failed with a 401 in a proxied session, blocking every push that touched a workflow. The online audit is not run anywhere since CI was dropped (see No CI below).
 
 ## Tests drop git's repository environment
 
@@ -70,3 +70,16 @@ HOW TO USE THIS FILE
 - Git runs hooks with repository variables set: a `git push` from a linked worktree exports `GIT_DIR=<repo>/.git/worktrees/<name>` to pre-push, and commit hooks also get `GIT_INDEX_FILE`. The gate inherits them, and so does every test. Tests that `git init` a temporary repo then re-initialised the real repository instead (2026-12-05): `core.bare` became `true` in the shared config, every test commit (`start`) landed on the branch being pushed, and `.git/info/exclude` was missing from the temporary repo, so three hook tests failed only under `git push`. The same gate run by hand was green, and the branch was pushed with `--no-verify`, carrying nine empty commits.
 - `tests/conftest.py` removes every name `git rev-parse --local-env-vars` prints before any test runs: git's own list of variables that point at one repository (the set it clears when it enters a submodule). A hand-kept list would miss variables that newer git versions add. Clearing them in the gate instead would leave `pytest` run from any other hook exposed.
 - `test_tests_ignore_the_git_environment_of_the_hook_running_them` runs the hook tests in a child pytest with a linked worktree's variables set, then checks that worktree's branch and `core.bare` are untouched.
+
+## No CI: the pre-push hook is the merge gate
+
+`lefthook.toml`, `scripts/gate.py`, `scripts/setup.py`, `enforcement.toml`, `.claude/settings.json`, `.github/workflows/ci.yml`, `tests/conformance/test_no_ci.py`
+
+- Development directive 25 (2026-12-06): there is one environment, and every tool runs on the Mac or a session VM, so a remote CI run only repeated a check the pusher had already run. The pre-push hook is the gate; a pushed branch has passed it, and `main` moves only through the shared `land`, which runs the same hook on the combined tree with main's ref on stdin.
+- The hook is one lefthook job that runs `scripts/gate.py --pre-push`, not one job per tool. Selection (directive 23) is then one decision over the pushed diff, read from the hook's stdin: the remote sha, or `origin/<default>` for a new branch. Every step the manual `ci.yml` lists (sync, setup, gate, `uv lock --check`, gitleaks, semgrep, `scripts/audit.py`, zizmor) is a step of the full plan, and the steps run concurrently, so the last line names a failing step.
+- The job runs through `uv run --frozen`, not `.venv/bin/python`: `land` gates in a scratch worktree that has no `.venv` on its first landing. Steps call `uv run --frozen` so no step relocks `uv.lock` while `uv lock --check` reads it; `uv sync --locked` runs first and fails on a stale lock.
+- `scripts/setup.py --binaries` installs the pinned binaries without `lefthook install`, which would rewrite the hook script git is running.
+- The conformance suite now runs across xdist workers too: 7.1 s serial, 3.6 s with `-n auto`, and it is the longest step after semgrep.
+- gitleaks scans the full history on every full run (0.6 s here), as CI did. zizmor stays `--offline`: the online audits returned 401 through the sandbox's proxy, so they are not run at all now.
+- The settings deny list duplicated the guard's rules; the guard (`enforcement.toml`) is now the one list, and it adds what directive 25 asks: `--no-verify` anywhere, `core.hookspath` in any case, and any force push.
+- `scripts/land.py` stays for its `--register` step until the shared `land` takes it over; it still pushes `main` from inside its own process, and the pre-push gate runs on that push instead of refusing it.

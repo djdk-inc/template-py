@@ -15,12 +15,6 @@
       "Bash(gh release *)",
       "Bash(gh api repos/*/actions/*)",
       "Bash(gh auth status *)"
-    ],
-    "deny": [
-      "Bash(git push origin main *)",
-      "Bash(git push origin HEAD:main *)",
-      "Bash(git push --force origin main *)",
-      "Bash(gh repo delete *)"
     ]
   },
   "sandbox": {
@@ -41,12 +35,12 @@
   "hooks": {
     "SessionStart": [
       {
-        "matcher": "startup",
         "hooks": [
           {
             "type": "command",
             "command": "uv sync --locked --quiet && uv run --locked python scripts/setup.py --hook",
-            "timeout": 300
+            "timeout": 300,
+            "statusMessage": "Installing the pre-push gate"
           }
         ]
       }

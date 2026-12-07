@@ -14,7 +14,26 @@ DOCS = re.compile(r"(\.md$|^LICENSE$|^docs/)")
 TEST_FILE = re.compile(r"^tests/(?!conformance/|support/)(.+/)?test_[^/]+\.py$")
 EVALS = re.compile(r"^evals/")
 BUDGET = re.compile(r"perf|budget")
-PYTEST = ("uv", "run", "pytest", "-q", "-p", "no:cacheprovider")
+NULL_SHA = re.compile(r"^0+$")
+UV = ("uv", "run", "--frozen")
+PYTEST = (*UV, "pytest", "-q", "-p", "no:cacheprovider")
+SEMGREP = (
+    *UV,
+    "semgrep",
+    "scan",
+    "--config",
+    "tools/semgrep.yml",
+    "--error",
+    "--metrics=off",
+    "--disable-version-check",
+    "--quiet",
+)
+GITLEAKS = (".venv/bin/gitleaks", "git", "--redact", "--no-banner", ".")
+STEP_ENV = {
+    "SEMGREP_SETTINGS_FILE": "work/semgrep/settings.yml",
+    "SEMGREP_LOG_FILE": "work/semgrep/semgrep.log",
+    "SEMGREP_VERSION_CACHE_PATH": "work/semgrep/version",
+}
 
 
 @dataclass(frozen=True)
@@ -39,6 +58,12 @@ class Result:
     log: Path
 
 
+SETUP = (
+    Step("sync", ("uv", "sync", "--locked", "--quiet")),
+    Step("setup", (*UV, "python", "scripts/setup.py", "--binaries")),
+)
+
+
 def git(args: list[str]) -> str:
     result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=False)
     if result.returncode != 0:
@@ -50,9 +75,31 @@ def lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if line]
 
 
-def changed_files(base: str) -> tuple[str, ...] | None:
+def default_base() -> str:
     try:
-        committed = lines(git(["diff", "--name-only", f"{base}...HEAD"]))
+        return git(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]).strip() or "origin/main"
+    except RuntimeError:
+        return "origin/main"
+
+
+def pushed_ranges(stdin: str, default: str) -> list[tuple[str, str]] | None:
+    ranges: list[tuple[str, str]] = []
+    for line in lines(stdin):
+        parts = line.split()
+        if len(parts) != 4:
+            return None
+        local, remote = parts[1], parts[3]
+        if NULL_SHA.match(local):
+            continue
+        ranges.append((default if NULL_SHA.match(remote) else remote, local))
+    return ranges
+
+
+def changed_files(ranges: list[tuple[str, str]] | None) -> tuple[str, ...] | None:
+    if ranges is None:
+        return None
+    try:
+        committed = [path for base, head in ranges for path in lines(git(["diff", "--name-only", f"{base}...{head}"]))]
     except RuntimeError:
         return None
     working = lines(git(["diff", "--name-only", "HEAD"]))
@@ -76,6 +123,13 @@ def suite(files: list[str]) -> tuple[tuple[Step, ...], tuple[Step, ...]]:
     return steps, after
 
 
+def lint(paths: list[str]) -> Step:
+    targets = " ".join(paths) or "."
+    return Step(
+        "lint", ("sh", "-c", f"uv run --frozen ruff check {targets} && uv run --frozen ruff format --check {targets}")
+    )
+
+
 def plan_for(changed: tuple[str, ...] | None, full: bool, root: Path = ROOT) -> Plan:
     if changed is None or full:
         return full_plan(changed or ())
@@ -87,32 +141,37 @@ def plan_for(changed: tuple[str, ...] | None, full: bool, root: Path = ROOT) -> 
     tests = [path for path in live if TEST_FILE.search(path) and (root / path).is_file()]
     python = [path for path in live if path.endswith(".py") and (root / path).is_file()]
     steps: list[Step] = [
-        Step("check", ("uv", "run", "python", "scripts/check.py")),
-        Step(
-            "lint",
-            ("sh", "-c", f"uv run ruff check {' '.join(python)} && uv run ruff format --check {' '.join(python)}"),
-        ),
-        Step("pyright", ("uv", "run", "pyright")),
-        Step("ast-grep", ("uv", "run", "ast-grep", "scan", *python)),
-        Step("conformance", (*PYTEST, "tests/conformance")),
+        Step("check", (*UV, "python", "scripts/check.py")),
+        lint(python),
+        Step("pyright", (*UV, "pyright")),
+        Step("ast-grep", (*UV, "ast-grep", "scan", *python)),
+        Step("conformance", (*PYTEST, "-n", "auto", "tests/conformance")),
+        Step("gitleaks", GITLEAKS),
     ]
+    if python:
+        steps.append(Step("semgrep", (*SEMGREP, *python)))
     tested, after = suite(tests)
     steps.extend(tested)
     if any(EVALS.search(path) for path in live):
-        steps.append(Step("evals", ("uv", "run", "python", "evals/run.py")))
+        steps.append(Step("evals", (*UV, "python", "evals/run.py")))
     return Plan(changed, "partial", tuple(steps), after)
 
 
 def full_plan(changed: tuple[str, ...]) -> Plan:
     tested, after = suite(test_files(ROOT))
     steps = (
-        Step("check", ("uv", "run", "python", "scripts/check.py")),
-        Step("lint", ("sh", "-c", "uv run ruff check . && uv run ruff format --check .")),
-        Step("pyright", ("uv", "run", "pyright")),
-        Step("ast-grep", ("uv", "run", "ast-grep", "scan")),
-        Step("conformance", (*PYTEST, "tests/conformance")),
+        Step("check", (*UV, "python", "scripts/check.py")),
+        lint([]),
+        Step("pyright", (*UV, "pyright")),
+        Step("ast-grep", (*UV, "ast-grep", "scan")),
+        Step("conformance", (*PYTEST, "-n", "auto", "tests/conformance")),
         *tested,
-        Step("evals", ("uv", "run", "python", "evals/run.py")),
+        Step("evals", (*UV, "python", "evals/run.py")),
+        Step("lock", ("uv", "lock", "--check")),
+        Step("gitleaks", GITLEAKS),
+        Step("semgrep", SEMGREP),
+        Step("audit", (*UV, "python", "scripts/audit.py")),
+        Step("zizmor", (*UV, "zizmor", "--offline", ".github/workflows")),
     )
     return Plan(changed, "full", steps, after)
 
@@ -121,6 +180,9 @@ def describe(plan: Plan) -> None:
     sys.stdout.write(f"{len(plan.changed)} changed files\nselection: {plan.selection}\n")
     if plan.selection == "none":
         sys.stdout.write("  nothing to run (documents only)\n")
+    else:
+        for step in SETUP:
+            sys.stdout.write(f"  first:      {step.name} — {' '.join(step.cmd)}\n")
     for step in plan.steps:
         sys.stdout.write(f"  concurrent: {step.name} — {' '.join(step.cmd)}\n")
     for step in plan.after:
@@ -133,7 +195,9 @@ def execute(step: Step) -> Result:
     log = LOG_DIR / f"{step.name}.log"
     started = time.monotonic()
     with log.open("w", encoding="utf-8") as handle:
-        code = subprocess.run(step.cmd, cwd=ROOT, stdout=handle, stderr=subprocess.STDOUT, check=False).returncode
+        code = subprocess.run(
+            step.cmd, cwd=ROOT, env={**os.environ, **STEP_ENV}, stdout=handle, stderr=subprocess.STDOUT, check=False
+        ).returncode
     seconds = time.monotonic() - started
     sys.stdout.write(f"{'PASS' if code == 0 else 'FAIL'}  {step.name:<13} {seconds:6.1f}s  {log.relative_to(ROOT)}\n")
     sys.stdout.flush()
@@ -145,12 +209,24 @@ def budget_seconds() -> float:
     return float(data["gate"]["full_seconds"])
 
 
+def run_steps(plan: Plan) -> list[Result]:
+    if plan.selection == "none":
+        return []
+    results: list[Result] = []
+    for step in SETUP:
+        results.append(execute(step))
+        if results[-1].code != 0:
+            return results
+    with ThreadPoolExecutor(max_workers=max(1, len(plan.steps))) as pool:
+        results.extend(pool.map(execute, plan.steps))
+    results.extend(execute(step) for step in plan.after)
+    return results
+
+
 def run_gate(plan: Plan) -> bool:
     describe(plan)
     started = time.monotonic()
-    with ThreadPoolExecutor(max_workers=max(1, len(plan.steps))) as pool:
-        results = list(pool.map(execute, plan.steps))
-    results.extend(execute(step) for step in plan.after)
+    results = run_steps(plan)
     wall = time.monotonic() - started
     failed = [result for result in results if result.code != 0]
     for result in failed:
@@ -161,13 +237,22 @@ def run_gate(plan: Plan) -> bool:
         sys.stdout.write(f"FAIL  budget gate.full_seconds: {wall:.1f}s > {budget_seconds():.0f}s (budgets.toml)\n")
     green = not failed and not over
     passed = len(results) - len(failed)
-    sys.stdout.write(f"gate {'GREEN' if green else 'RED'}: {passed}/{len(results)} steps in {wall:.1f}s\n")
+    named = f" (failed: {', '.join(result.step.name for result in failed)})" if failed else ""
+    sys.stdout.write(f"gate {'GREEN' if green else 'RED'}: {passed}/{len(results)} steps in {wall:.1f}s{named}\n")
     return green
 
 
+def ranges_for(argv: list[str]) -> list[tuple[str, str]] | None:
+    default = default_base()
+    if "--pre-push" in argv:
+        stdin = "" if sys.stdin.isatty() else sys.stdin.read()
+        return pushed_ranges(stdin, default) if stdin.strip() else [(default, "HEAD")]
+    base = argv[argv.index("--base") + 1] if "--base" in argv else os.environ.get("GATE_BASE", default)
+    return [(base, "HEAD")]
+
+
 def main(argv: list[str]) -> int:
-    base = argv[argv.index("--base") + 1] if "--base" in argv else os.environ.get("GATE_BASE", "origin/main")
-    plan = plan_for(changed_files(base), "--full" in argv)
+    plan = plan_for(changed_files(ranges_for(argv)), "--full" in argv)
     if "--dry-run" in argv:
         describe(plan)
         return 0

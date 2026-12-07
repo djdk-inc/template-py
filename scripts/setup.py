@@ -95,7 +95,7 @@ def install_hooks() -> str:
     return "hooks: lefthook installed"
 
 
-def run() -> list[str]:
+def run(hooks: bool) -> list[str]:
     lines: list[str] = []
     for binary in binaries():
         if installed_version(binary):
@@ -103,14 +103,15 @@ def run() -> list[str]:
         else:
             install(binary)
             lines.append(f"{binary.name} {binary.version}: installed into .venv/bin")
-    lines.append(install_hooks())
+    if hooks:
+        lines.append(install_hooks())
     return lines
 
 
 def main() -> None:
     hook = "--hook" in sys.argv
     try:
-        lines = run()
+        lines = run(hooks="--binaries" not in sys.argv)
     except (SystemExit, subprocess.CalledProcessError, OSError) as error:
         message = f"setup failed: {error}"
         if not hook:
