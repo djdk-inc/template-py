@@ -142,3 +142,14 @@ HOW TO USE THIS FILE
 - A newly passing eval missing from `evals/baseline.json` now fails `evals/run.py`, so the baseline moves in the same change.
 - Still prose, with the reason: reading PRODUCT.md and HISTORY.md first, the order of work (directive 02) and the iteration subset (directive 12) happen inside a session and leave no trace in the tree; which unit tests restate library behavior, and how a conflict is resolved, are judgments.
 - semgrep is the middle rung of the policy ladder (development directive 28); its first four rules graduated to ruff. The empty rung costs 0 s: the gate names it `skipped` and adds the step only when `tools/semgrep.yml` holds a rule. `tests/conformance/test_gate_selection.py` runs a one-rule file against an `eval` canary, so the rung is proven to work while empty.
+
+## Nothing in a pushed change identifies the owner (2026-12-08)
+
+`tools/semgrep.yml`, `scripts/gate.py`, `tests/conformance/test_owner_identity.py`, `tests/conformance/test_gate_selection.py`, `enforcement.toml`, `AGENTS.md`, `README.md`
+
+- Ground: the cleanse audit for making this repo public found 20 commits authored with the owner's personal email, and 12 lines across `AGENTS.md`, `HISTORY.md` and `README.md` naming the owner, the owner's machine and private projects. Development directive 15 already forbade it, but no check held it: every one of its bullets was judgment.
+- semgrep is the rung (development directive 28): the shapes are known but loose (alternatives over free text in any file type), which is semgrep's `generic` mode. Run over the pre-cleanse tree with the owner's rules, it flagged all 12 lines in about 3 s, including one a `git grep -E '\b'` pass had missed.
+- It scans what a push publishes: every changed file, and `work/gate/commits.txt`, the author, committer and message of each pushed commit. semgrep cannot read git metadata itself, so the gate writes it out first and one rule set covers both. A base the clone lacks widens the record to all of `HEAD`, never to nothing.
+- A documents-only push used to run nothing; it now runs this scan alone, because documents are where every one of the 12 lines was.
+- The public rules hold only shapes that name anyone: a personal mail domain, a home directory. The owner's own identifiers would leak by being listed in a public rule, so they live in `~/.config/semgrep/owner.yml` on the owner's machine. A session without it, such as a cloud VM, still runs the public rules and says `skipped: owner rules`.
+- The canaries in `tests/conformance/test_owner_identity.py` build their addresses and paths at run time, so the test file itself passes the full-tree scan.

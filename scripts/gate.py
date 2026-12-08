@@ -21,6 +21,9 @@ GITLEAKS = (".venv/bin/gitleaks", "git", "--redact", "--no-banner", ".")
 SEMGREP_RULES = ROOT / "tools" / "semgrep.yml"
 SEMGREP = (*UV, "semgrep", "scan", "--error", "--metrics=off", "--disable-version-check", "--quiet")
 SEMGREP_RULE = re.compile(r"^\s*-\s+id:", flags=re.MULTILINE)
+OWNER_RULES = Path.home() / ".config" / "semgrep" / "owner.yml"
+COMMITS = LOG_DIR / "commits.txt"
+COMMIT_FORMAT = "author: %an <%ae>%ncommitter: %cn <%ce>%n%B%n"
 STEP_ENV = {
     "SEMGREP_SETTINGS_FILE": "work/semgrep/settings.yml",
     "SEMGREP_LOG_FILE": "work/semgrep/semgrep.log",
@@ -115,11 +118,42 @@ def suite(files: list[str]) -> tuple[tuple[Step, ...], tuple[Step, ...]]:
     return steps, after
 
 
-def semgrep(paths: list[str], rules: Path = SEMGREP_RULES) -> tuple[Step, ...]:
+def semgrep(paths: list[str], rules: Path = SEMGREP_RULES, owner: Path = OWNER_RULES) -> tuple[Step, ...]:
     if not SEMGREP_RULE.search(rules.read_text(encoding="utf-8")):
         return ()
-    config = str(rules.relative_to(ROOT)) if rules.is_relative_to(ROOT) else str(rules)
-    return (Step("semgrep", (*SEMGREP, "--config", config, *paths)),)
+    config = shown(rules) if rules.is_relative_to(ROOT) else str(rules)
+    private = ("--config", str(owner)) if owner.is_file() else ()
+    return (Step("semgrep", (*SEMGREP, "--config", config, *private, *paths)),)
+
+
+def shown(path: Path) -> str:
+    if path.is_relative_to(ROOT):
+        return str(path.relative_to(ROOT))
+    return f"~/{path.relative_to(Path.home())}" if path.is_relative_to(Path.home()) else str(path)
+
+
+def skipped(rules: Path = SEMGREP_RULES, owner: Path = OWNER_RULES) -> list[str]:
+    if not semgrep([], rules, owner):
+        return [f"semgrep — no rules in {shown(rules)}"]
+    return [] if owner.is_file() else [f"owner rules — none at {shown(owner)}"]
+
+
+def pushed_commits(base: str, head: str) -> str:
+    try:
+        return git(["log", f"--format={COMMIT_FORMAT}", f"{base}..{head}"])
+    except RuntimeError:
+        return git(["log", f"--format={COMMIT_FORMAT}", head])
+
+
+def commit_record(ranges: list[tuple[str, str]], record: Path = COMMITS) -> list[str]:
+    text = "".join(pushed_commits(base, head) for base, head in ranges)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(text, encoding="utf-8")
+    return [str(record.relative_to(ROOT)) if record.is_relative_to(ROOT) else str(record)]
+
+
+def identity(paths: list[str], ranges: list[tuple[str, str]]) -> tuple[Step, ...]:
+    return semgrep([*paths, *commit_record(ranges)])
 
 
 def lint(paths: list[str]) -> tuple[Step, Step]:
@@ -139,9 +173,10 @@ def plan_for(
         return full_plan(changed or (), ranges or [])
     live = [path for path in changed if not DOCS.search(path)]
     if not live:
-        return Plan(changed, "none", (), ())
+        documents = [path for path in changed if (root / path).is_file()]
+        return Plan(changed, "documents", identity(documents, ranges or []), ())
     if any(not (TEST_FILE.search(path) or EVALS.search(path)) for path in live):
-        return full_plan(changed)
+        return full_plan(changed, ranges)
     tests = [path for path in live if TEST_FILE.search(path) and (root / path).is_file()]
     python = [path for path in live if path.endswith(".py") and (root / path).is_file()]
     steps: list[Step] = [
@@ -152,8 +187,7 @@ def plan_for(
         Step("conformance", (*PYTEST, "-n", "auto", "tests/conformance")),
         Step("gitleaks", GITLEAKS),
     ]
-    if python:
-        steps.extend(semgrep(python))
+    steps.extend(identity([path for path in changed if (root / path).is_file()], ranges or []))
     tested, after = suite(tests)
     steps.extend(tested)
     if any(EVALS.search(path) for path in live):
@@ -173,7 +207,7 @@ def full_plan(changed: tuple[str, ...], ranges: list[tuple[str, str]] | None = N
         Step("evals", (*UV, "python", "evals/run.py")),
         Step("lock", ("uv", "lock", "--check")),
         Step("gitleaks", GITLEAKS),
-        *semgrep([]),
+        *identity(["."], ranges or []),
         Step("audit", (*UV, "python", "scripts/audit.py")),
     )
     return Plan(changed, "full", steps, after)
@@ -181,17 +215,14 @@ def full_plan(changed: tuple[str, ...], ranges: list[tuple[str, str]] | None = N
 
 def describe(plan: Plan) -> None:
     sys.stdout.write(f"{len(plan.changed)} changed files\nselection: {plan.selection}\n")
-    if plan.selection == "none":
-        sys.stdout.write("  nothing to run (documents only)\n")
-    else:
-        for step in SETUP:
-            sys.stdout.write(f"  first:      {step.name} — {' '.join(step.cmd)}\n")
+    for step in SETUP:
+        sys.stdout.write(f"  first:      {step.name} — {' '.join(step.cmd)}\n")
     for step in plan.steps:
         sys.stdout.write(f"  concurrent: {step.name} — {' '.join(step.cmd)}\n")
     for step in plan.after:
         sys.stdout.write(f"  after:      {step.name} — {' '.join(step.cmd)}\n")
-    if plan.selection != "none" and not semgrep([]):
-        sys.stdout.write(f"  skipped:    semgrep — no rules in {SEMGREP_RULES.relative_to(ROOT)}\n")
+    for line in skipped():
+        sys.stdout.write(f"  skipped:    {line}\n")
     sys.stdout.flush()
 
 
@@ -215,8 +246,6 @@ def budget_seconds() -> float:
 
 
 def run_steps(plan: Plan) -> list[Result]:
-    if plan.selection == "none":
-        return []
     results: list[Result] = []
     for step in SETUP:
         results.append(execute(step))

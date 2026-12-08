@@ -15,7 +15,7 @@ directives_through = 26
 12 = { name = "Small-subset iteration", prose_reason = "which subset a task iterates on is chosen per task and leaves no mark in the tree; a task that needs it states it as an outcome in its goal checker (scripts/goal.py)" }
 13 = { name = "Performance budgets", enforced_by = ["budgets.toml", "scripts/gate.py"] }
 14 = { name = "Versioning", enforced_by = ["scripts/release.py", "scripts/check.py", "tests/conformance/test_versioning.py"] }
-15 = { name = "Clean separation", enforced_by = ["lefthook.toml", ".gitignore", "scripts/hooks/guard.py", "scripts/check.py", "tests/conformance/test_tree_rules.py"] }
+15 = { name = "Clean separation", enforced_by = ["tools/semgrep.yml", "tests/conformance/test_owner_identity.py", "lefthook.toml", ".gitignore", "scripts/hooks/guard.py", "scripts/check.py", "tests/conformance/test_tree_rules.py"] }
 16 = { name = "Isolated parallel execution", enforced_by = ["scripts/worktree.py", "tests/conftest.py", "scripts/hooks/guard.py"] }
 17 = { name = "Local releases", enforced_by = ["scripts/release.py"] }
 18 = { name = "Tests see the real surface", enforced_by = ["tests/rendering/test_hostile_media.py"] }

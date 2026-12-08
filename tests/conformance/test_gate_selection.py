@@ -3,7 +3,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.gate import ROOT, STEP_ENV, plan_for, pushed_ranges, semgrep
+from scripts.gate import ROOT, STEP_ENV, plan_for, pushed_ranges, semgrep, skipped
 
 NULL = "0" * 40
 
@@ -13,8 +13,8 @@ def names(changed: tuple[str, ...] | None, full: bool = False) -> tuple[str, lis
     return plan.selection, [step.name for step in (*plan.steps, *plan.after)]
 
 
-def test_documents_only_runs_nothing() -> None:
-    assert names(("README.md", "docs/notes.md", "LICENSE")) == ("none", [])
+def test_documents_only_runs_the_identity_scan_alone() -> None:
+    assert names(("README.md", "docs/notes.md", "LICENSE")) == ("documents", ["semgrep"])
 
 
 def test_app_source_runs_the_full_suite() -> None:
@@ -78,12 +78,15 @@ def test_semgrep_runs_only_when_its_rules_file_holds_a_rule(tmp_path: Path) -> N
     assert semgrep(["a.py"], rules)[0].cmd[-1] == "a.py"
 
 
-def test_an_empty_semgrep_rung_is_skipped_and_named() -> None:
+def test_an_empty_semgrep_rung_is_skipped_and_named(tmp_path: Path) -> None:
+    rules = tmp_path / "semgrep.yml"
+    rules.write_text("rules: []\n")
+    (line,) = skipped(rules)
+    assert line.startswith("semgrep — no rules in ") and line.endswith("semgrep.yml")
     plan = subprocess.run(
         [sys.executable, "scripts/gate.py", "--full", "--dry-run"], cwd=ROOT, capture_output=True, text=True, check=True
     ).stdout
-    assert "skipped:    semgrep — no rules in tools/semgrep.yml" in plan
-    assert "concurrent: semgrep" not in plan
+    assert "concurrent: semgrep" in plan
 
 
 def test_a_semgrep_rule_runs_and_rejects_its_canary(tmp_path: Path) -> None:

@@ -25,7 +25,7 @@
 
 This repo is a GitHub template repository. It carries the reusable structure of a Python project — product file, history, agent brief, pre-push gate, source layout, tests and evals — with all product content replaced by placeholders. The toolchain is: uv, ruff, pyright (strict), ast-grep, pytest, gitleaks, pip-audit, semgrep and zizmor, configured from one `pyproject.toml` and one `lefthook.toml`. There is no CI: the git pre-push hook is the merge gate.
 
-- semgrep is for governance, policy and taste: a project's own rules, kept in `tools/semgrep.yml`. A rule usually moves prose → semgrep → ast-grep or ruff, as far down that chain as it can go. The file ships as an empty stub (`rules: []`), and the gate runs semgrep only once it holds a rule; the template's security rules already live in ruff (`S102`, `S301`, `S307`, `S602`).
+- semgrep is for governance, policy and taste: a project's own rules, kept in `tools/semgrep.yml`. A rule usually moves prose → semgrep → ast-grep or ruff, as far down that chain as it can go. It ships with two identity rules, a personal email address and a home directory path, which the gate runs on every push, documents and commit authors included. To catch your own name, address or private project names, put your own rules in `~/.config/semgrep/owner.yml`: they never enter a repo, so they cannot leak what they list. The template's security rules already live in ruff (`S102`, `S301`, `S307`, `S602`).
 - zizmor audits `.github/workflows/`. `ci.yml` is kept as a framework but disabled (`if: false` on its job, manual trigger only), so neither it nor zizmor runs.
 
 1. On GitHub, click **Use this template → Create a new repository** (or `gh repo create <owner>/<name> --template djdk-inc/template-py`).

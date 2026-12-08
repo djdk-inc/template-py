@@ -1,1 +1,11 @@
-rules: []
+rules:
+  - id: personal-email-address
+    languages: [generic]
+    severity: ERROR
+    message: a personal email address identifies a person; use a GitHub noreply address, or example.invalid in fixtures
+    pattern-regex: (?i)\b[a-z0-9._%+-]+@(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|me|mac|proton|protonmail|pm|aol|gmx|fastmail)\.[a-z.]{2,6}\b
+  - id: home-directory-path
+    languages: [generic]
+    severity: ERROR
+    message: a home directory path names a person's account; use ~ or a path relative to the repo
+    pattern-regex: (/Users/|/home/|[A-Za-z]:\\Users\\)[A-Za-z0-9._-]+
