@@ -18,13 +18,17 @@ def main() -> None:
         results.append({"id": case.id, "pass": actual == case.expected, "expected": case.expected, "actual": actual})
     passing = [str(item["id"]) for item in results if item["pass"]]
     regressions = [item for item in baseline["passing"] if item not in passing]
+    unrecorded = [item for item in passing if item not in baseline["passing"]]
     failures = [item for item in results if not item["pass"]]
     work = Path("work")
     work.mkdir(parents=True, exist_ok=True)
     payload = {"passing": passing, "failures": failures}
     (work / "evals.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    if regressions or failures:
-        sys.stderr.write(f"evals failed: failures={[item['id'] for item in failures]} regressions={regressions}\n")
+    if regressions or failures or unrecorded:
+        ids = [item["id"] for item in failures]
+        sys.stderr.write(
+            f"evals failed: failures={ids} regressions={regressions} passing, not in evals/baseline.json={unrecorded}\n"
+        )
         raise SystemExit(1)
     sys.stdout.write(f"evals passed: {len(passing)}/{len(results)} cases\n")
 

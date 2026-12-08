@@ -136,9 +136,16 @@ def lint(paths: list[str]) -> tuple[Step, Step]:
     return Step("lint", (*UV, "ruff", "check", *targets)), Step("format", (*UV, "ruff", "format", "--check", *targets))
 
 
-def plan_for(changed: tuple[str, ...] | None, full: bool, root: Path = ROOT) -> Plan:
+def check(ranges: list[tuple[str, str]]) -> Step:
+    diffs = [arg for base, head in ranges for arg in ("--diff", f"{base}...{head}")]
+    return Step("check", (*UV, "python", "scripts/check.py", *diffs))
+
+
+def plan_for(
+    changed: tuple[str, ...] | None, full: bool, root: Path = ROOT, ranges: list[tuple[str, str]] | None = None
+) -> Plan:
     if changed is None or full:
-        return full_plan(changed or ())
+        return full_plan(changed or (), ranges or [])
     live = [path for path in changed if not DOCS.search(path)]
     if not live:
         return Plan(changed, "none", (), ())
@@ -147,7 +154,7 @@ def plan_for(changed: tuple[str, ...] | None, full: bool, root: Path = ROOT) -> 
     tests = [path for path in live if TEST_FILE.search(path) and (root / path).is_file()]
     python = [path for path in live if path.endswith(".py") and (root / path).is_file()]
     steps: list[Step] = [
-        Step("check", (*UV, "python", "scripts/check.py")),
+        check(ranges or []),
         *lint(python),
         Step("pyright", (*UV, "pyright")),
         Step("ast-grep", (*UV, "ast-grep", "scan", *python)),
@@ -163,10 +170,10 @@ def plan_for(changed: tuple[str, ...] | None, full: bool, root: Path = ROOT) -> 
     return Plan(changed, "partial", tuple(steps), after)
 
 
-def full_plan(changed: tuple[str, ...]) -> Plan:
+def full_plan(changed: tuple[str, ...], ranges: list[tuple[str, str]] | None = None) -> Plan:
     tested, after = suite(test_files(ROOT))
     steps = (
-        Step("check", (*UV, "python", "scripts/check.py")),
+        check(ranges or []),
         *lint([]),
         Step("pyright", (*UV, "pyright")),
         Step("ast-grep", (*UV, "ast-grep", "scan", "--no-ignore", "hidden")),
@@ -257,7 +264,10 @@ def ranges_for(argv: list[str]) -> list[tuple[str, str]] | None:
 
 
 def main(argv: list[str]) -> int:
-    plan = plan_for(changed_files(ranges_for(argv)), "--full" in argv)
+    ranges = ranges_for(argv)
+    plan = plan_for(
+        changed_files(ranges), "--full" in argv, ranges=ranges if ranges is not None else [(default_base(), "HEAD")]
+    )
     if "--dry-run" in argv:
         describe(plan)
         return 0

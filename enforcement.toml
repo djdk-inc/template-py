@@ -2,20 +2,20 @@ directives_through = 26
 
 [directive]
 1 = { name = "Outcome and definition of done", enforced_by = ["scripts/goal.py", "goals/check.template.py", "scripts/hooks/stop_gate.py"] }
-2 = { name = "Process", prose_reason = "the order of work (prose, then solution, then edge cases) is how a session works, not a property of the tree" }
-3 = { name = "Code style", enforced_by = ["rules/no-comments.yml", "scripts/check.py", "pyproject.toml", "scripts/hooks/after_edit.py", "rules/no-comments-bash.yml", "rules/no-comments-yaml.yml"] }
+2 = { name = "Process", prose_reason = "the order of work (prose, then solution, then edge cases) happens inside a session before any file changes, so the tree and the diff carry no trace of it to check" }
+3 = { name = "Code style", enforced_by = ["rules/no-comments.yml", "scripts/check.py", "pyproject.toml", "scripts/hooks/after_edit.py", "rules/no-comments-bash.yml", "rules/no-comments-yaml.yml", "tests/conformance/test_tree_rules.py", "tests/conformance/test_canaries.py"] }
 4 = { name = "Testing, evals and traces", enforced_by = ["tests/conformance/test_fr_coverage.py", "tests/conftest.py", "evals/run.py"] }
-5 = { name = "Git and toolchain", enforced_by = ["lefthook.toml", "scripts/hooks/guard.py", ".claude/settings.json"] }
+5 = { name = "Git and toolchain", enforced_by = ["lefthook.toml", "scripts/hooks/guard.py", ".claude/settings.json", "scripts/check.py", "tests/conformance/test_tree_rules.py"] }
 6 = { name = "Reliability and determinism", enforced_by = ["scripts/release.py", "tests/conformance/test_frozen_uv.py"] }
 7 = { name = "Sources and extraction map", prose_reason = "a provenance map of the directives repo itself; a project has nothing to check against it" }
 8 = { name = "Agentic engineering heuristics", enforced_by = ["pyproject.toml"] }
 9 = { name = "Permissioning", prose_reason = "applies to an installed application's consent flow; the template ships no application entry point" }
 10 = { name = "Parallelism", enforced_by = ["scripts/gate.py", "tests/conftest.py"] }
 11 = { name = "Single entry points", enforced_by = ["tests/conformance/test_single_entry_points.py", "enforcement.toml", "budgets.toml"] }
-12 = { name = "Small-subset iteration", prose_reason = "a property of an iteration task's plan, checked in that task's goal checker, not of the repo" }
+12 = { name = "Small-subset iteration", prose_reason = "which subset a task iterates on is chosen per task and leaves no mark in the tree; a task that needs it states it as an outcome in its goal checker (scripts/goal.py)" }
 13 = { name = "Performance budgets", enforced_by = ["budgets.toml", "scripts/gate.py"] }
-14 = { name = "Versioning", enforced_by = ["scripts/release.py", "tests/conformance/test_versioning.py"] }
-15 = { name = "Clean separation", enforced_by = ["lefthook.toml", ".gitignore", "scripts/hooks/guard.py"] }
+14 = { name = "Versioning", enforced_by = ["scripts/release.py", "scripts/check.py", "tests/conformance/test_versioning.py"] }
+15 = { name = "Clean separation", enforced_by = ["lefthook.toml", ".gitignore", "scripts/hooks/guard.py", "scripts/check.py", "tests/conformance/test_tree_rules.py"] }
 16 = { name = "Isolated parallel execution", enforced_by = ["scripts/worktree.py", "tests/conftest.py", "scripts/hooks/guard.py"] }
 17 = { name = "Local releases", enforced_by = ["scripts/release.py"] }
 18 = { name = "Tests see the real surface", enforced_by = ["tests/rendering/test_hostile_media.py"] }
@@ -47,6 +47,10 @@ reason = "core.hooksPath is lefthook's; pointing it elsewhere turns the merge ga
 [[guard.bash]]
 pattern = '\bLEFTHOOK(_EXCLUDE)?='
 reason = "turning lefthook off skips the merge gate (directives 19, 25)"
+
+[[guard.bash]]
+pattern = '(^|\s)(cp|mv|rsync|tar|zip|ditto)\b[^|;&]*(\.(bak|orig|old)\b|\bbackups?/)'
+reason = "a backup is a git commit, never a copy in the tree (directive 05)"
 
 [[guard.bash]]
 pattern = '(^|\s)gh\s+repo\s+delete\b'

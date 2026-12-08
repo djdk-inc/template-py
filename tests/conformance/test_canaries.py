@@ -75,3 +75,26 @@ def test_toml_schema_and_marked_comments_pass(tmp_path: Path) -> None:
     canary = tmp_path / "marked.toml"
     canary.write_text("#:schema https://example.invalid/schema.json\nkey = 1  # exception: mirrors upstream\n")
     assert check(canary).returncode == 0
+
+
+RUFF_CANARIES = {
+    "S307": "eval('1')\n",
+    "S102": "exec('x = 1')\n",
+    "S602": "import subprocess\n\nsubprocess.run('ls', shell=True)\n",
+    "S301": "import pickle\n\npickle.loads(b'')\n",
+    "T201": "print(1)\n",
+    "TID251": "import argparse\n\nargparse.ArgumentParser()\n",
+}
+
+
+def test_every_ruff_policy_rule_rejects_its_canary(tmp_path: Path) -> None:
+    for code, source in RUFF_CANARIES.items():
+        canary = tmp_path / f"{code.lower()}.py"
+        canary.write_text(source)
+        result = subprocess.run(
+            [str(ROOT / ".venv" / "bin" / "ruff"), "check", "--config", str(ROOT / "pyproject.toml"), str(canary)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert code in result.stdout, f"{code} let its canary through"

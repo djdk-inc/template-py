@@ -8,6 +8,7 @@ from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+BACKUP = re.compile(r"(\.(bak|orig|old|swp)$|~$|\.bak\.|(^|/)backups?/)")
 
 
 def bash_rules() -> list[tuple[re.Pattern[str], str]]:
@@ -42,6 +43,8 @@ def edit_reason(file_path: str) -> str | None:
         return (
             "this goal checker is frozen; changing what done means is a new conversation with the owner (directive 01)"
         )
+    if BACKUP.search(str(path)):
+        return "a backup is a git commit, never a copy in the tree (directive 05)"
     if branch_of(path) == "main":
         return "edits happen on a work branch in its own worktree, never on main (directives 05, 16)"
     return None

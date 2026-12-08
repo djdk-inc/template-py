@@ -41,6 +41,8 @@ def test_guard_denies_bypassing_the_gate() -> None:
     assert denied("git push -f origin work/x")
     assert denied("git push origin +work/x")
     assert denied("gh repo delete djdk-inc/x --yes")
+    assert denied("cp scripts/gate.py scripts/gate.py.bak")
+    assert denied("tar czf backups/today.tgz src")
 
 
 def test_guard_allows_ordinary_work() -> None:
@@ -74,6 +76,9 @@ def test_guard_denies_edits_on_main_and_to_frozen_checkers(tmp_path: Path) -> No
     (goal / "check.py.sha256").write_text("x  check.py\n")
     edit = {"tool_name": "Edit", "tool_input": {"file_path": str(goal / "check.py")}}
     assert "frozen" in hook("guard.py", edit).stdout
+    for backup in ("a.py.bak", "a.py.orig", "backups/a.py"):
+        edit = {"tool_name": "Write", "tool_input": {"file_path": str(on_work / backup)}}
+        assert "backup" in hook("guard.py", edit).stdout
 
 
 def test_stop_gate_lets_a_clean_tree_stop(tmp_path: Path) -> None:

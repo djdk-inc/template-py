@@ -121,3 +121,14 @@ HOW TO USE THIS FILE
 - `sgconfig.yml` `languageGlobs` match file names, not paths: `scripts/pre-push` never matched, `pre-push` does. The full gate scans with `--no-ignore hidden`, because ast-grep skips hidden folders and `.github/dependabot.yml` was never scanned.
 - Lint is two argv steps, `lint` and `format`, so a failure names which, and no step needs a shell.
 - The first landing through the shared `land` rewrote PRODUCT.md's example heading `### FR-NNN:` to `### FR-1:`: `land` numbers every line that starts with `FR-NNN`, code fences included. The example now reads `FR-<NNN>`, which its pattern skips. FR-1 stays retired in PRODUCT.md's history, so the first real request lands as FR-2.
+
+## Prose becomes checks (2026-12-08)
+
+`AGENTS.md`, `scripts/check.py`, `scripts/gate.py`, `scripts/hooks/guard.py`, `evals/run.py`, `budgets.toml`, `pyproject.toml`, `enforcement.toml`, `tests/conformance/test_tree_rules.py`, `tests/conformance/test_versioning.py`, `tests/conformance/test_fr_coverage.py`, `tests/conformance/test_canaries.py`, `tests/conformance/test_hooks.py`
+
+- The owner's rule: prose becomes a hook or a toolchain check whenever it can (development directive 03). Every rule in AGENTS.md, README, PRODUCT.md's format section and every `prose_reason` was sorted into checked or prose; AGENTS.md now keeps only the prose and points at the checks.
+- `scripts/check.py` holds the tree rules because they read the file list, not the code: config is TOML in one home, `src/` holds code by language, data and archives are never committed, `CLAUDE.md` stays a shim, a derived project replaces every `<Placeholder>`. YAML is allowed only where a tool mandates it (ast-grep, semgrep, GitHub). Data extensions are allowed under `tests/` and `evals/`, where fixtures live; any file over `repo.max_file_bytes` (256 KiB) fails except `uv.lock`.
+- Same-change rules run on the pushed range (`check.py --diff base...head`), the same range the gate selects from. A `src/` change needs `PRODUCT.md` or `HISTORY.md`, not only `PRODUCT.md`, because a refactor changes no behavior but still has a reason. An unreadable base fails closed. A version bump alone passes, so `scripts/release.py`'s bump commit is not caught by the docs-only rule.
+- CLIs use Typer became ruff `TID251` banning `argparse` and `optparse`; the template's own scripts parse `sys.argv` by hand and are not CLIs a user runs.
+- A newly passing eval missing from `evals/baseline.json` now fails `evals/run.py`, so the baseline moves in the same change.
+- Still prose, with the reason: reading PRODUCT.md and HISTORY.md first, the order of work (directive 02) and the iteration subset (directive 12) happen inside a session and leave no trace in the tree; which unit tests restate library behavior, and how a conflict is resolved, are judgments.
