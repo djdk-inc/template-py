@@ -120,3 +120,4 @@ HOW TO USE THIS FILE
 - ast-grep has no TOML grammar, so `scripts/check.py` lexes TOML itself, skipping basic, literal and multi-line strings so a `#` inside a string is not a comment. `#:schema` lines pass because taplo and editors read them.
 - `sgconfig.yml` `languageGlobs` match file names, not paths: `scripts/pre-push` never matched, `pre-push` does. The full gate scans with `--no-ignore hidden`, because ast-grep skips hidden folders and `.github/dependabot.yml` was never scanned.
 - Lint is two argv steps, `lint` and `format`, so a failure names which, and no step needs a shell.
+- The first landing through the shared `land` rewrote PRODUCT.md's example heading `### FR-NNN:` to `### FR-1:`: `land` numbers every line that starts with `FR-NNN`, code fences included. The example now reads `FR-<NNN>`, which its pattern skips. FR-1 stays retired in PRODUCT.md's history, so the first real request lands as FR-2.

@@ -49,10 +49,10 @@ The owner publishes feature requests here and sticks an agent on them. This sect
 
 ### Format
 
-Copy this block for each request. Write `FR-NNN` in place of the number: write the row directly in this file, and the shared `land` allocates the next free number as the branch lands, so no two workstreams claim the same one (development directive 16).
+Copy this block for each request into this file and write its heading as `### FR-NNN: <title>`, with `FR-NNN` in place of the number: the shared `land` gives each `FR-NNN` heading the next free number as the branch lands, so no two workstreams claim the same one (development directive 16). The example says `FR-<NNN>` only so `land` leaves it alone.
 
 ```md
-### FR-1: <short title>
+### FR-<NNN>: <short title>
 
 - **Outcome:** <the user-visible result, in one sentence>
 - **Why:** <the problem it solves, with the evidence or report that raised it>
