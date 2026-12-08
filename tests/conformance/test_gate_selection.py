@@ -1,6 +1,9 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
 
-from scripts.gate import plan_for, pushed_ranges, semgrep
+from scripts.gate import ROOT, STEP_ENV, plan_for, pushed_ranges, semgrep
 
 NULL = "0" * 40
 
@@ -73,3 +76,27 @@ def test_semgrep_runs_only_when_its_rules_file_holds_a_rule(tmp_path: Path) -> N
     rules.write_text("rules:\n  - id: python-no-eval\n    languages: [python]\n")
     assert [step.name for step in semgrep(["a.py"], rules)] == ["semgrep"]
     assert semgrep(["a.py"], rules)[0].cmd[-1] == "a.py"
+
+
+def test_an_empty_semgrep_rung_is_skipped_and_named() -> None:
+    plan = subprocess.run(
+        [sys.executable, "scripts/gate.py", "--full", "--dry-run"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    assert "skipped:    semgrep — no rules in tools/semgrep.yml" in plan
+    assert "concurrent: semgrep" not in plan
+
+
+def test_a_semgrep_rule_runs_and_rejects_its_canary(tmp_path: Path) -> None:
+    rules = tmp_path / "semgrep.yml"
+    rules.write_text(
+        "rules:\n  - id: canary-no-eval\n    languages: [python]\n    severity: ERROR\n"
+        "    message: canary-no-eval fired\n    pattern: eval(...)\n"
+    )
+    canary = tmp_path / "canary.py"
+    canary.write_text("eval('1')\n")
+    (step,) = semgrep([str(canary)], rules)
+    result = subprocess.run(
+        step.cmd, cwd=ROOT, env={**os.environ, **STEP_ENV}, capture_output=True, text=True, check=False
+    )
+    assert result.returncode != 0
+    assert "canary-no-eval fired" in result.stdout + result.stderr

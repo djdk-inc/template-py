@@ -132,3 +132,4 @@ HOW TO USE THIS FILE
 - CLIs use Typer became ruff `TID251` banning `argparse` and `optparse`; the template's own scripts parse `sys.argv` by hand and are not CLIs a user runs.
 - A newly passing eval missing from `evals/baseline.json` now fails `evals/run.py`, so the baseline moves in the same change.
 - Still prose, with the reason: reading PRODUCT.md and HISTORY.md first, the order of work (directive 02) and the iteration subset (directive 12) happen inside a session and leave no trace in the tree; which unit tests restate library behavior, and how a conflict is resolved, are judgments.
+- semgrep is the middle rung of the policy ladder (development directive 28); its first four rules graduated to ruff. The empty rung costs 0 s: the gate names it `skipped` and adds the step only when `tools/semgrep.yml` holds a rule. `tests/conformance/test_gate_selection.py` runs a one-rule file against an `eval` canary, so the rung is proven to work while empty.

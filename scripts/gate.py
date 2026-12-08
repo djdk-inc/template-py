@@ -19,17 +19,7 @@ UV = ("uv", "run", "--frozen")
 PYTEST = (*UV, "pytest", "-q", "-p", "no:cacheprovider")
 GITLEAKS = (".venv/bin/gitleaks", "git", "--redact", "--no-banner", ".")
 SEMGREP_RULES = ROOT / "tools" / "semgrep.yml"
-SEMGREP = (
-    *UV,
-    "semgrep",
-    "scan",
-    "--config",
-    "tools/semgrep.yml",
-    "--error",
-    "--metrics=off",
-    "--disable-version-check",
-    "--quiet",
-)
+SEMGREP = (*UV, "semgrep", "scan", "--error", "--metrics=off", "--disable-version-check", "--quiet")
 SEMGREP_RULE = re.compile(r"^\s*-\s+id:", flags=re.MULTILINE)
 STEP_ENV = {
     "SEMGREP_SETTINGS_FILE": "work/semgrep/settings.yml",
@@ -128,7 +118,8 @@ def suite(files: list[str]) -> tuple[tuple[Step, ...], tuple[Step, ...]]:
 def semgrep(paths: list[str], rules: Path = SEMGREP_RULES) -> tuple[Step, ...]:
     if not SEMGREP_RULE.search(rules.read_text(encoding="utf-8")):
         return ()
-    return (Step("semgrep", (*SEMGREP, *paths)),)
+    config = str(rules.relative_to(ROOT)) if rules.is_relative_to(ROOT) else str(rules)
+    return (Step("semgrep", (*SEMGREP, "--config", config, *paths)),)
 
 
 def lint(paths: list[str]) -> tuple[Step, Step]:
@@ -199,6 +190,8 @@ def describe(plan: Plan) -> None:
         sys.stdout.write(f"  concurrent: {step.name} — {' '.join(step.cmd)}\n")
     for step in plan.after:
         sys.stdout.write(f"  after:      {step.name} — {' '.join(step.cmd)}\n")
+    if plan.selection != "none" and not semgrep([]):
+        sys.stdout.write(f"  skipped:    semgrep — no rules in {SEMGREP_RULES.relative_to(ROOT)}\n")
     sys.stdout.flush()
 
 
