@@ -17,6 +17,8 @@ BUDGET = re.compile(r"perf|budget")
 NULL_SHA = re.compile(r"^0+$")
 UV = ("uv", "run", "--frozen")
 PYTEST = (*UV, "pytest", "-q", "-p", "no:cacheprovider")
+GITLEAKS = (".venv/bin/gitleaks", "git", "--redact", "--no-banner", ".")
+SEMGREP_RULES = ROOT / "tools" / "semgrep.yml"
 SEMGREP = (
     *UV,
     "semgrep",
@@ -28,7 +30,7 @@ SEMGREP = (
     "--disable-version-check",
     "--quiet",
 )
-GITLEAKS = (".venv/bin/gitleaks", "git", "--redact", "--no-banner", ".")
+SEMGREP_RULE = re.compile(r"^\s*-\s+id:", flags=re.MULTILINE)
 STEP_ENV = {
     "SEMGREP_SETTINGS_FILE": "work/semgrep/settings.yml",
     "SEMGREP_LOG_FILE": "work/semgrep/semgrep.log",
@@ -123,11 +125,15 @@ def suite(files: list[str]) -> tuple[tuple[Step, ...], tuple[Step, ...]]:
     return steps, after
 
 
-def lint(paths: list[str]) -> Step:
-    targets = " ".join(paths) or "."
-    return Step(
-        "lint", ("sh", "-c", f"uv run --frozen ruff check {targets} && uv run --frozen ruff format --check {targets}")
-    )
+def semgrep(paths: list[str], rules: Path = SEMGREP_RULES) -> tuple[Step, ...]:
+    if not SEMGREP_RULE.search(rules.read_text(encoding="utf-8")):
+        return ()
+    return (Step("semgrep", (*SEMGREP, *paths)),)
+
+
+def lint(paths: list[str]) -> tuple[Step, Step]:
+    targets = paths or ["."]
+    return Step("lint", (*UV, "ruff", "check", *targets)), Step("format", (*UV, "ruff", "format", "--check", *targets))
 
 
 def plan_for(changed: tuple[str, ...] | None, full: bool, root: Path = ROOT) -> Plan:
@@ -142,14 +148,14 @@ def plan_for(changed: tuple[str, ...] | None, full: bool, root: Path = ROOT) -> 
     python = [path for path in live if path.endswith(".py") and (root / path).is_file()]
     steps: list[Step] = [
         Step("check", (*UV, "python", "scripts/check.py")),
-        lint(python),
+        *lint(python),
         Step("pyright", (*UV, "pyright")),
         Step("ast-grep", (*UV, "ast-grep", "scan", *python)),
         Step("conformance", (*PYTEST, "-n", "auto", "tests/conformance")),
         Step("gitleaks", GITLEAKS),
     ]
     if python:
-        steps.append(Step("semgrep", (*SEMGREP, *python)))
+        steps.extend(semgrep(python))
     tested, after = suite(tests)
     steps.extend(tested)
     if any(EVALS.search(path) for path in live):
@@ -161,17 +167,16 @@ def full_plan(changed: tuple[str, ...]) -> Plan:
     tested, after = suite(test_files(ROOT))
     steps = (
         Step("check", (*UV, "python", "scripts/check.py")),
-        lint([]),
+        *lint([]),
         Step("pyright", (*UV, "pyright")),
-        Step("ast-grep", (*UV, "ast-grep", "scan")),
+        Step("ast-grep", (*UV, "ast-grep", "scan", "--no-ignore", "hidden")),
         Step("conformance", (*PYTEST, "-n", "auto", "tests/conformance")),
         *tested,
         Step("evals", (*UV, "python", "evals/run.py")),
         Step("lock", ("uv", "lock", "--check")),
         Step("gitleaks", GITLEAKS),
-        Step("semgrep", SEMGREP),
+        *semgrep([]),
         Step("audit", (*UV, "python", "scripts/audit.py")),
-        Step("zizmor", (*UV, "zizmor", "--offline", ".github/workflows")),
     )
     return Plan(changed, "full", steps, after)
 

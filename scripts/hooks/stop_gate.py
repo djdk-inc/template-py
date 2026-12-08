@@ -56,7 +56,7 @@ def gate_failures(root: Path) -> str | None:
         return None
     gate = root / "scripts" / "gate.py"
     result = subprocess.run(
-        ["uv", "run", "--quiet", "python", str(gate), "--base", base],
+        ["uv", "run", "--frozen", "--quiet", "python", str(gate), "--base", base],
         cwd=root,
         capture_output=True,
         text=True,

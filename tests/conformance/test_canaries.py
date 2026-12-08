@@ -3,8 +3,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CANARIES = {
-    "no-comments": "# a comment\nVALUE = 1\n",
-    "no-debug-print": "VALUE = 1\nprint(VALUE)\n",
+    "no-comments": (".py", "# a comment\nVALUE = 1\n"),
+    "no-comments-bash": (".sh", "#!/usr/bin/env bash\n# a comment\nset -eu\n"),
+    "no-comments-yaml": (".yml", "# a comment\nkey: value\n"),
+}
+MARKED = {
+    ".py": "VALUE = 1  # exception: mirrors the wire format\n",
+    ".sh": "#!/usr/bin/env bash\nset -eu  # exception: mirrors the wire format\n",
+    ".yml": "key: value  # exception: mirrors the wire format\n",
 }
 
 
@@ -18,14 +24,24 @@ def scan(path: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+def check(path: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [str(ROOT / ".venv" / "bin" / "python"), "scripts/check.py", str(path)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 def test_every_rule_has_a_canary() -> None:
     rules = sorted(path.stem for path in (ROOT / "rules").glob("*.yml"))
     assert rules == sorted(CANARIES), f"rules without a canary, or canaries without a rule: {rules}"
 
 
 def test_every_rule_rejects_its_canary(tmp_path: Path) -> None:
-    for rule, source in CANARIES.items():
-        canary = tmp_path / f"{rule.replace('-', '_')}.py"
+    for rule, (suffix, source) in CANARIES.items():
+        canary = tmp_path / f"{rule.replace('-', '_')}{suffix}"
         canary.write_text(source)
         result = scan(canary)
         assert result.returncode != 0, f"{rule} let its canary through"
@@ -33,6 +49,29 @@ def test_every_rule_rejects_its_canary(tmp_path: Path) -> None:
 
 
 def test_a_marked_exception_passes(tmp_path: Path) -> None:
-    canary = tmp_path / "marked.py"
-    canary.write_text("VALUE = 1  # exception: mirrors the wire format\n")
-    assert scan(canary).returncode == 0
+    for suffix, source in MARKED.items():
+        canary = tmp_path / f"marked{suffix}"
+        canary.write_text(source)
+        assert scan(canary).returncode == 0, f"{suffix}: a marked exception or shebang was rejected"
+
+
+def test_the_extensionless_scripts_are_scanned_as_bash(tmp_path: Path) -> None:
+    for script in ("pre-push", "gate"):
+        canary = tmp_path / script
+        canary.write_text(CANARIES["no-comments-bash"][1])
+        assert "no-comments-bash" in scan(canary).stdout, f"scripts/{script} is not scanned as Bash"
+
+
+def test_toml_comments_are_rejected_outside_strings(tmp_path: Path) -> None:
+    canary = tmp_path / "canary.toml"
+    canary.write_text("# a comment\nkey = \"not # a comment\"\nother = '''\n# not a comment\n'''\n")
+    result = check(canary)
+    assert result.returncode != 0
+    assert "canary.toml:1: toml-comments" in result.stderr
+    assert "canary.toml:4" not in result.stderr
+
+
+def test_toml_schema_and_marked_comments_pass(tmp_path: Path) -> None:
+    canary = tmp_path / "marked.toml"
+    canary.write_text("#:schema https://example.invalid/schema.json\nkey = 1  # exception: mirrors upstream\n")
+    assert check(canary).returncode == 0

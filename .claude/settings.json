@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv sync --locked --quiet && uv run --locked python scripts/setup.py --hook",
+            "command": "uv sync --locked --quiet && uv run --frozen python scripts/setup.py --hook",
             "timeout": 300,
             "statusMessage": "Installing the pre-push gate"
           }
@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --locked --quiet python scripts/hooks/guard.py",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --frozen --quiet python scripts/hooks/guard.py",
             "timeout": 30
           }
         ]
@@ -83,7 +83,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --locked --quiet python scripts/hooks/after_edit.py",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --frozen --quiet python scripts/hooks/after_edit.py",
             "timeout": 60
           }
         ]
@@ -94,7 +94,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --locked --quiet python scripts/hooks/stop_gate.py",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --frozen --quiet python scripts/hooks/stop_gate.py",
             "timeout": 600
           },
           {

@@ -7,21 +7,19 @@ from pathlib import Path
 from scripts.gate import SETUP, full_plan
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+
+
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
 
 
-def triggers(workflow: Path) -> set[str]:
-    text = workflow.read_text(encoding="utf-8")
-    block = re.search(r"^(?:on|\"on\"|'on'):[ \t]*\n((?:[ \t]+.*\n|[ \t]*\n)*)", text, flags=re.MULTILINE)
-    assert block is not None, f"{workflow.name}: `on:` must be a block of triggers"
-    return set(re.findall(r"^  ([A-Za-z_]+):", block.group(1), flags=re.MULTILINE))
-
-
-def test_every_workflow_runs_only_by_hand() -> None:
+def test_every_workflow_is_disabled() -> None:
     assert WORKFLOWS, "no workflow files to check"
-    assert {workflow.name: triggers(workflow) for workflow in WORKFLOWS} == {
-        workflow.name: {"workflow_dispatch"} for workflow in WORKFLOWS
-    }
+    for workflow in WORKFLOWS:
+        text = workflow.read_text(encoding="utf-8")
+        assert re.search(r"^on:\s*\n  workflow_dispatch:\s*\n(?!  )", text, flags=re.MULTILINE), workflow.name
+        jobs = re.findall(r"^  ([A-Za-z0-9_-]+):\n((?:    .*\n|\s*\n)*)", text.split("\njobs:\n", 1)[1], re.MULTILINE)
+        assert jobs, f"{workflow.name}: no jobs"
+        assert all(re.match(r"    if: false\n", body) for _, body in jobs), f"{workflow.name}: a job can run"
 
 
 def pre_push_jobs() -> list[dict[str, object]]:
@@ -70,16 +68,8 @@ def test_a_push_of_only_deletes_or_tags_is_not_gated(tmp_path: Path) -> None:
     assert push(repo, stdin) == 0
 
 
-def test_the_full_gate_runs_every_check_the_workflows_list() -> None:
+def test_the_full_gate_runs_every_check() -> None:
     commands = " ".join(" ".join(step.cmd) for step in (*SETUP, *full_plan(()).steps))
-    workflow_tools = {
-        "sync --locked",
-        "scripts/setup.py",
-        "lock --check",
-        "gitleaks",
-        "semgrep",
-        "scripts/audit.py",
-        "zizmor",
-    }
-    workflow_tools |= {"ruff check", "ruff format --check", "pyright", "pytest", "evals/run.py"}
-    assert {tool for tool in workflow_tools if tool not in commands} == set()
+    tools = {"sync --locked", "scripts/setup.py", "lock --check", "gitleaks", "scripts/audit.py"}
+    tools |= {"ruff check", "ruff format --check", "pyright", "ast-grep scan", "pytest", "evals/run.py"}
+    assert {tool for tool in tools if tool not in commands} == set()

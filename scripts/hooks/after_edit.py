@@ -5,24 +5,30 @@ from pathlib import Path
 from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-VENV_BIN = ROOT / ".venv" / "bin"
+UV = ["uv", "run", "--frozen", "--quiet"]
+STRUCTURAL = {".py", ".yml", ".yaml", ".sh"}
+BASH_SCRIPTS = {ROOT / "scripts" / "pre-push", ROOT / "scripts" / "gate"}
 
 
 def run(args: list[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, cwd=ROOT, capture_output=True, text=True, check=False)
+    return subprocess.run([*UV, *args], cwd=ROOT, capture_output=True, text=True, check=False)
+
+
+def failed(result: subprocess.CompletedProcess[str]) -> list[str]:
+    return [(result.stdout + result.stderr).strip()] if result.returncode != 0 else []
 
 
 def problems(path: Path) -> list[str]:
     target = str(path)
-    run([str(VENV_BIN / "ruff"), "check", "--fix", "--quiet", target])
-    run([str(VENV_BIN / "ruff"), "format", "--quiet", target])
     found: list[str] = []
-    lint = run([str(VENV_BIN / "ruff"), "check", "--quiet", target])
-    if lint.returncode != 0:
-        found.append(lint.stdout.strip())
-    structure = run([str(VENV_BIN / "ast-grep"), "scan", target])
-    if structure.returncode != 0:
-        found.append((structure.stdout + structure.stderr).strip())
+    if path.suffix == ".py":
+        run(["ruff", "check", "--fix", "--quiet", target])
+        run(["ruff", "format", "--quiet", target])
+        found += failed(run(["ruff", "check", "--quiet", target]))
+    if path.suffix in STRUCTURAL or path in BASH_SCRIPTS:
+        found += failed(run(["ast-grep", "scan", target]))
+    if path.suffix == ".toml":
+        found += failed(run(["python", "scripts/check.py", target]))
     return found
 
 
@@ -34,7 +40,7 @@ def main() -> int:
     if not file_path:
         return 0
     path = Path(str(file_path)).resolve()
-    if path.suffix != ".py" or not path.is_file() or not path.is_relative_to(ROOT):
+    if not path.is_file() or not path.is_relative_to(ROOT):
         return 0
     found = problems(path)
     if not found:

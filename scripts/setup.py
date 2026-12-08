@@ -116,7 +116,7 @@ def main() -> None:
         message = f"setup failed: {error}"
         if not hook:
             raise SystemExit(message) from error
-        sys.stdout.write(f"{message}\nRun `uv run python scripts/setup.py` to see the full error.\n")
+        sys.stdout.write(f"{message}\nRun `uv run --frozen python scripts/setup.py` to see the full error.\n")
         return
     if not hook:
         sys.stdout.write("\n".join(lines) + "\n")

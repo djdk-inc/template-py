@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "goals" / "check.template.py"
 MARKER = "CONFIG: dict[str, object] = {}"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-SETUP = [["uv", "sync", "--locked", "--quiet"], ["uv", "run", "python", "scripts/setup.py"]]
-GATE = [["uv", "run", "python", "scripts/gate.py", "--full"]]
+SETUP = [["uv", "sync", "--locked", "--quiet"], ["uv", "run", "--frozen", "python", "scripts/setup.py"]]
+GATE = [["uv", "run", "--frozen", "python", "scripts/gate.py", "--full"]]
 USAGE = "usage: scripts/goal.py new <name> [--outcome '<command>']... [--root <dir>]"
 
 

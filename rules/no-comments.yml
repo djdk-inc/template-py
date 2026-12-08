@@ -1,7 +1,3 @@
-# Oracle (Harness template, 2026-11-30): generated code carries no comments.
-# The one exception: a comment containing the marker `exception:` followed by
-# the reason (e.g. `# exception: mirrors the wire format`). Shebang lines and
-# encoding declarations are not treated as comments by this rule.
 id: no-comments
 language: python
 severity: error

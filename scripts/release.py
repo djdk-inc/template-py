@@ -6,16 +6,6 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-GATE: list[list[str]] = [
-    ["uv", "run", "python", "scripts/check.py"],
-    ["uv", "run", "ruff", "check", "."],
-    ["uv", "run", "ruff", "format", "--check", "."],
-    ["uv", "run", "pyright"],
-    ["uv", "run", "ast-grep", "scan"],
-    ["uv", "run", "pytest", "-x", "-q", "-n", "auto"],
-    ["uv", "run", "python", "evals/run.py"],
-]
-
 
 @dataclass
 class Options:
@@ -102,9 +92,8 @@ def main() -> None:
     if count != 1:
         raise SystemExit("could not find the version line in pyproject.toml")
     pyproject.write_text(updated, encoding="utf-8")
-    run(["uv", "run", "python", "scripts/build.py"], root)
-    for command in GATE:
-        run(command, root)
+    run(["uv", "run", "--frozen", "python", "scripts/build.py"], root)
+    run(["uv", "run", "--frozen", "python", "scripts/gate.py", "--full"], root)
     release_dir = root / "release"
     release_dir.mkdir(parents=True, exist_ok=True)
     archive_base = str(release_dir / f"{name}-{next_version}")

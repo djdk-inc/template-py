@@ -99,3 +99,24 @@ HOW TO USE THIS FILE
 - Development directive 26 came from mining every session transcript on the Mac (2026-11-10 to 2026-12-07). There were 754 interrupts over 1,431 human turns. 129 turns ended "Should I push / merge / land?" for work already requested. 31 of 41 questions with a "(Recommended)" option were answered by taking it or moving on.
 - The hooks call the shared `autonomy` tool from djdk-inc/development, not a copy in this repo. The weekly miner updates the settled answers there, and every repo reads the same ledger.
 - SessionStart installs `land` and `autonomy` with `uv tool install` when either is missing. Before this, `land` was named as the path to `main` here but was not on PATH on the Mac.
+
+## One way to do each job, and no comments anywhere (2026-12-08)
+
+`lefthook.toml`, `pyproject.toml`, `enforcement.toml`, `budgets.toml`, `sgconfig.yml`, `rules/`, `tools/semgrep.yml`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `scripts/pre-push`, `scripts/gate`, `scripts/gate.py`, `scripts/check.py`, `scripts/release.py`, `scripts/hooks/after_edit.py`, `.claude/settings.json`, `tests/conformance/test_canaries.py`, `tests/conformance/test_frozen_uv.py`, `tests/conformance/test_no_ci.py`
+
+- Removed, each a second way to do a job something else already did:
+  - `scripts/land.py`: the shared `land` gates in a scratch tree through the pre-push hook, ejects and bisects, and numbers `FR-NNN` rows in PRODUCT.md (`allocate`), the one step `land.py` was kept for. `land.py` also pushed `main` itself, which the guard denies everywhere else.
+  - `rules/no-debug-print.yml`: ruff `T201`.
+- Kept as a framework, but not run (owner's call, 2026-12-08):
+  - `.github/workflows/ci.yml` stays, manual trigger only, with its job `if: false`, so even a manual dispatch does nothing (directive 25). zizmor stays as its audit and runs only inside that disabled job. The workflow lost its duplicate steps (lock, gitleaks, audit are gate steps) and its `# v4` / `# v5` pin comments; the SHAs still pin `actions/checkout` v4 and `astral-sh/setup-uv` v5.
+  - semgrep is the home for governance, policy and taste rules: a rule moves prose → semgrep → ast-grep or ruff, as far down as it can go. Its four security rules had already gone all the way, to ruff `S307` (eval), `S102` (exec), `S602` (subprocess `shell=True`) and `S301` (pickle), proven on a file holding each pattern before they left `tools/semgrep.yml`. The file is now an empty stub (`rules: []`), and the gate adds its step only when the file holds a rule: it was 7.5 s of an 8.2 s full gate, and it reached for `semgrep.dev` even on `semgrep --version` (blocked by the sandbox, 2026-12-08).
+- Every Python tool runs as `uv run --frozen`: the lefthook jobs, the hooks, `goal.py` and `release.py`, which now runs `scripts/gate.py --full` instead of its own copy of the step list. `--frozen` never relocks, so no step rewrites `uv.lock` while `uv lock --check` reads it; `uv sync --locked` runs first and is the one place a stale lock fails. gitleaks stays `.venv/bin/gitleaks`: it is a pinned binary, not a Python package.
+- Comments are gone from TOML, YAML and Bash too, and their reasons moved here:
+  - Pre-commit runs `parallel = false` because ruff check and ruff format both fix and re-stage the same files; in parallel one fix is lost (fresh zero-setup validation, 2026-11-30). Pre-commit stays fast, offline and free of `uv sync`.
+  - The pre-push job and `scripts/gate` unset `git rev-parse --local-env-vars` so git calls in the gate's tests do not point at this repository (see Tests drop git's repository environment).
+  - `scripts/pre-push` gates when it gets no input at all, so a hand run without stdin is never a silent pass. Its comment-free copy here now differs from the byte-identical wrapper other repos carry; the code is unchanged.
+  - Budget numbers change by decision, never to turn a run green. When the development repo adds a directive, `directives_through` rises and the directive gets an entry in `enforcement.toml`, now one inline table per directive.
+  - `rules/no-comments.yml` lets a shebang and a Python encoding declaration through; neither is a comment to a reader.
+- ast-grep has no TOML grammar, so `scripts/check.py` lexes TOML itself, skipping basic, literal and multi-line strings so a `#` inside a string is not a comment. `#:schema` lines pass because taplo and editors read them.
+- `sgconfig.yml` `languageGlobs` match file names, not paths: `scripts/pre-push` never matched, `pre-push` does. The full gate scans with `--no-ignore hidden`, because ast-grep skips hidden folders and `.github/dependabot.yml` was never scanned.
+- Lint is two argv steps, `lint` and `format`, so a failure names which, and no step needs a shell.

@@ -1,4 +1,6 @@
-from scripts.gate import plan_for, pushed_ranges
+from pathlib import Path
+
+from scripts.gate import plan_for, pushed_ranges, semgrep
 
 NULL = "0" * 40
 
@@ -15,8 +17,8 @@ def test_documents_only_runs_nothing() -> None:
 def test_app_source_runs_the_full_suite() -> None:
     selection, steps = names(("src/python/main.py",))
     assert selection == "full"
-    assert {"check", "lint", "pyright", "ast-grep", "conformance", "tests", "evals"} <= set(steps)
-    assert {"lock", "gitleaks", "semgrep", "audit", "zizmor"} <= set(steps)
+    assert {"check", "lint", "format", "pyright", "ast-grep", "conformance", "tests", "evals"} <= set(steps)
+    assert {"lock", "gitleaks", "audit"} <= set(steps)
 
 
 def test_one_test_file_runs_that_file() -> None:
@@ -62,3 +64,12 @@ def test_a_deleted_branch_has_nothing_to_gate() -> None:
 def test_unreadable_stdin_fails_closed() -> None:
     assert pushed_ranges("garbage\n", "origin/main") is None
     assert names(None)[0] == "full"
+
+
+def test_semgrep_runs_only_when_its_rules_file_holds_a_rule(tmp_path: Path) -> None:
+    rules = tmp_path / "semgrep.yml"
+    rules.write_text("rules: []\n")
+    assert semgrep([], rules) == ()
+    rules.write_text("rules:\n  - id: python-no-eval\n    languages: [python]\n")
+    assert [step.name for step in semgrep(["a.py"], rules)] == ["semgrep"]
+    assert semgrep(["a.py"], rules)[0].cmd[-1] == "a.py"

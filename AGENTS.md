@@ -23,10 +23,10 @@ in `HISTORY.md`.>
 
 - Read `PRODUCT.md` and `HISTORY.md` before changing behavior.
 - Python only, target 3.12 in this template (the Harness pin; the general target is 3.14 — see development directive 05). Fully typed; pyright runs in strict mode. CLIs use Typer.
-- Toolchain, one tool per job, no duplicates: uv (env and packages), ruff (lint and format), pyright (types), ast-grep (structural rules in `rules/`, config in `sgconfig.yml`), pytest with pytest-xdist (tests), semgrep (one vendored file, `tools/semgrep.yml`), gitleaks (secrets), pip-audit (runtime dependency CVEs, `scripts/audit.py`), zizmor (workflow security), lefthook (hooks, `lefthook.toml`). Every tool lives in `.venv/bin`; nothing is installed globally. Non-Python binaries are pinned with checksums in `tools/binaries.toml`.
+- Toolchain, one tool per job, no duplicates: uv (env and packages), ruff (lint and format), pyright (types), ast-grep (structural rules in `rules/`, config in `sgconfig.yml`), pytest with pytest-xdist (tests), gitleaks (secrets), pip-audit (runtime dependency CVEs, `scripts/audit.py`), semgrep (governance, policy and taste rules in `tools/semgrep.yml`, an empty stub the gate skips until it holds a rule; a rule moves prose → semgrep → ast-grep or ruff), zizmor (workflow security, not run while `ci.yml` is disabled), lefthook (hooks, `lefthook.toml`). Every tool lives in `.venv/bin`; nothing is installed globally. Non-Python binaries are pinned with checksums in `tools/binaries.toml`. Every tool runs as `uv run --frozen <tool>` (gitleaks, not a Python package, as `.venv/bin/gitleaks`); `tests/conformance/test_frozen_uv.py` fails on any other form.
 - One config home: `pyproject.toml` holds ruff, pyright and pytest config. One hook file: `lefthook.toml`. Dependencies are locked in `uv.lock`; never edit it by hand.
 - Code lives in `src/`, split by language: `src/python/`, `src/ts/`, and so on. `src/` holds code only — config, data, and tests live in their own top-level folders.
-- No comments and no docstrings in code (enforced by the ast-grep rule in `rules/no-comments.yml`, with a marked `# exception: <reason>` as the only way out). Names and structure carry the meaning. Reasons go in `HISTORY.md`.
+- No comments anywhere: Python, Bash, YAML and TOML, and no docstrings. ast-grep enforces it (`rules/no-comments.yml`, `rules/no-comments-bash.yml`, `rules/no-comments-yaml.yml`; `sgconfig.yml` maps `scripts/pre-push` and `scripts/gate` to Bash), and `scripts/check.py` lexes every tracked TOML file. A marked `# exception: <reason>`, a shebang, or TOML's `#:schema` line are the only ways out. Security patterns (`eval`, `exec`, `shell=True`, `pickle.loads`) and `print` are ruff rules (`S102`, `S301`, `S307`, `S602`, `T201`). Names and structure carry the meaning. Reasons go in `HISTORY.md`.
 - Data is pointed to, never bundled. Data lives in its own home outside this repo; code references it by pointer (a path or location file). Only code ships in this repo. A default config may ship; the user's own config lives outside the repo and overrides the default.
 - Human-edited config is TOML; machine data tables are JSONL; single structured documents stay JSON.
 - A change that changes user-visible behavior updates `PRODUCT.md` in the same change.
@@ -39,15 +39,14 @@ in `HISTORY.md`.>
 Parallel work is the default (development directive 16). Every workstream — a feature, a bug, a fix — runs in its own session, on its own branch, in its own worktree. Two workstreams sharing a tree is a defect, and so is a test run in another workstream's tree or in shared scratch.
 
 ```sh
-uv run python scripts/worktree.py <name>   # branch work/<name> + worktree ../<repo>-worktrees/<name>, from main
-# work and commit inside the worktree; run uv sync && uv run python scripts/setup.py there first
+uv run --frozen python scripts/worktree.py <name>   # branch work/<name> + worktree ../<repo>-worktrees/<name>, from main
+# work and commit inside the worktree; run uv sync && uv run --frozen python scripts/setup.py there first
 git push -u origin HEAD                    # the pre-push gate runs; a green push is ready to land
 land work/a work/b                         # stack ready branches on origin/main, gate the combined tree, fast-forward main
 ```
 
 - Landing goes through the shared `land` only: it rebases the ready branches onto `origin/main`, runs this repo's own pre-push hook on the combined tree (`git hook run pre-push`, main's ref on stdin), and fast-forwards `main` only when green. A conflicting or red branch is ejected and the rest land. A conflict goes back to the owning workstream — never resolve it by taking another workstream's files.
-- `scripts/land.py` is superseded by the shared `land`. It stays only for `--register <file>`, which inserts a workstream's register row into `PRODUCT.md`, until a follow-up moves that step into `land`.
-- FR numbers and version bumps are allocated at landing, never claimed mid-flight. The workstream carries its register row in a file with `FR-NNN` where the number goes; the landing step assigns the next number and inserts the row under `### Queue` in `PRODUCT.md`.
+- FR numbers and version bumps are allocated at landing, never claimed mid-flight. A workstream writes its register row directly in `PRODUCT.md` with `FR-NNN` where the number goes; `land` assigns the next free number to each `FR-NNN` row as it lands.
 - The guard denies pushing `main` directly; `land` is the sanctioned path to `main`.
 
 ## Environment
@@ -65,16 +64,16 @@ A Claude Code session here runs with no permission prompts. That holds when:
 
 ```sh
 uv sync
-uv run python scripts/setup.py
-uv run python scripts/gate.py --full      # everything, every independent step at once
-uv run python scripts/gate.py             # only what the diff vs origin/main touches (--base REF, --dry-run)
-uv run python scripts/gate.py --pre-push  # what the hook runs: the pushed refs on stdin set the base
-uv run python scripts/audit.py            # runtime dependency CVEs (a full-gate step)
+uv run --frozen python scripts/setup.py
+uv run --frozen python scripts/gate.py --full      # everything, every independent step at once
+uv run --frozen python scripts/gate.py             # only what the diff vs origin/main touches (--base REF, --dry-run)
+uv run --frozen python scripts/gate.py --pre-push  # what the hook runs: the pushed refs on stdin set the base
+uv run --frozen python scripts/audit.py            # runtime dependency CVEs (a full-gate step)
 ```
 
 The gate is fast by construction (development directive 23):
 
-- `uv sync --locked` and `scripts/setup.py --binaries` run first. Then every step runs at once: check, lint (ruff check and format), pyright, ast-grep, the conformance suite, the tests, the evals, `uv lock --check`, gitleaks (full history), semgrep, `scripts/audit.py` and zizmor (`--offline`). A failing step fails the gate, and the last line names it. The conformance suite runs across one xdist worker per core; the test files run in one process, which is faster for this template's three files (add `-n auto --dist loadfile` back in `scripts/gate.py` once xdist wins); both run slowest first from `work/test-timings.json`; files named `perf` or `budget` run alone after, because they measure the machine.
+- `uv sync --locked` and `scripts/setup.py --binaries` run first. Then every step runs at once: check, lint (ruff check), format (ruff format --check), pyright, ast-grep (hidden folders included), the conformance suite, the tests, the evals, `uv lock --check`, gitleaks (full history), `scripts/audit.py`, and semgrep once `tools/semgrep.yml` holds a rule. A failing step fails the gate, and the last line names it. The conformance suite runs across one xdist worker per core; the test files run in one process, which is faster for this template's three files (add `-n auto --dist loadfile` back in `scripts/gate.py` once xdist wins); both run slowest first from `work/test-timings.json`; files named `perf` or `budget` run alone after, because they measure the machine.
 - The base is the remote sha the pre-push hook reads on stdin, or `origin/<default>` for a new branch or no stdin. A remote sha this clone lacks runs everything.
 - Test servers bind port 0 or take `free_port()` (`tests/support/ports.py`); a fixed port or a random window fails `tests/conformance/test_ports.py`.
 - The gate runs what the diff touches: documents only run nothing; a changed test file runs that file; `evals/` runs the evals; anything else, including any path no rule names, runs everything (fails closed, directive 19). Every run prints `selection: none | partial | full`.
@@ -86,10 +85,10 @@ The directives in [djdk-inc/development](https://github.com/djdk-inc/development
 
 - Claude Code hooks (`.claude/settings.json`, code in `scripts/hooks/`):
   - PreToolUse `guard.py`: denies skipping the git hooks (`--no-verify`, `LEFTHOOK=0`, `core.hooksPath`), any force push, pushing `main` (only `land` moves it), `gh repo delete`, edits on the `main` branch, and edits to a frozen goal checker. Its Bash rules live in `enforcement.toml` under `[[guard.bash]]`, the one deny list. If it cannot read its rules it denies (fails closed).
-  - PostToolUse `after_edit.py`: ruff-fixes and formats each edited Python file and runs ast-grep on it; what is left comes back to the session at once.
+  - PostToolUse `after_edit.py`: ruff-fixes and formats each edited Python file, runs ast-grep on edited Python, YAML and Bash files, and `scripts/check.py` on edited TOML; what is left comes back to the session at once.
   - Stop `stop_gate.py`: a turn cannot end with the gate red on the tree's diff, or with the goal named in `work/goal` red or tampered. It holds one round; a second stop is let through so a blocked session can say what it lacks.
   - Stop and PreToolUse (AskUserQuestion) `autonomy hook stop|ask`, from the shared `autonomy` tool (development directive 26). A turn that ends asking approval for work already requested is held once. So is a question answered in development's `autonomy/decisions.toml`. A question that offers a "(Recommended)" option is answered with it. Only a `NEEDS DAVID:` line reaches David. SessionStart installs `land` and `autonomy` when either is missing.
-- Goals (development directive 01): `uv run python scripts/goal.py new <name> --outcome '<command>'...` writes a self-contained checker from `goals/check.template.py` to `~/workspace/goal-checks/<name>-<time>/`, records its sha256, and runs it to prove it red first. Besides the stated outcomes it checks the definition of done: tree clean, everything pushed, the work branch landed and deleted, and the full gate green on a fresh clone of `main`. Hold the session to it with `/goal`, and `echo <dir> > work/goal` so the Stop hook runs it too.
+- Goals (development directive 01): `uv run --frozen python scripts/goal.py new <name> --outcome '<command>'...` writes a self-contained checker from `goals/check.template.py` to `~/workspace/goal-checks/<name>-<time>/`, records its sha256, and runs it to prove it red first. Besides the stated outcomes it checks the definition of done: tree clean, everything pushed, the work branch landed and deleted, and the full gate green on a fresh clone of `main`. Hold the session to it with `/goal`, and `echo <dir> > work/goal` so the Stop hook runs it too.
 - Conformance suite (`tests/conformance/`): the enforcement map, the hooks' decisions, gate selection, every ast-grep rule rejecting a canary, every shipped FR named by a test or eval, every budget read by a check, one home for the version, budgets and directive map, OS-assigned ports, and a release refusing an `x` bump.
 
 - End-to-end tests that mirror actual user behavior are the tests kept long-term. Unit tests cover non-obvious pure logic only; delete tests that restate config, constants, or library behavior.
@@ -103,11 +102,11 @@ The directives in [djdk-inc/development](https://github.com/djdk-inc/development
 Releases are cut locally, in one command. There is no CI.
 
 ```sh
-uv run python scripts/release.py --bump patch   # fixes only
-uv run python scripts/release.py --bump minor   # the release carries a feature
-uv run python scripts/release.py --dry-run      # print the plan, change nothing
+uv run --frozen python scripts/release.py --bump patch   # fixes only
+uv run --frozen python scripts/release.py --bump minor   # the release carries a feature
+uv run --frozen python scripts/release.py --dry-run      # print the plan, change nothing
 ```
 
-- `scripts/release.py` refuses a dirty tree, a non-`main` branch, or a HEAD that differs from `origin/main`. It bumps the version in `pyproject.toml` (development directive 14: `y` for a feature, `z` for fixes; an agent never bumps `x` or names a release), builds, runs the gate, zips `dist/` into `release/`, commits the bump, tags `v<x.y.z>`, pushes, and publishes the GitHub Release with `gh release create` (`--notes <file>` for notes, generated notes otherwise). The push is verified by reading the remote HEAD back, and the release by reading it back.
-- `.github/workflows/ci.yml` is a manual mirror only (`workflow_dispatch`; `gh workflow run ci`). It never runs on push, pull request or schedule, and nothing waits on it (development directive 25). Deleting it changes nothing about how code lands or releases ship.
+- `scripts/release.py` refuses a dirty tree, a non-`main` branch, or a HEAD that differs from `origin/main`. It bumps the version in `pyproject.toml` (development directive 14: `y` for a feature, `z` for fixes; an agent never bumps `x` or names a release), builds, runs the full gate (`scripts/gate.py --full`), zips `dist/` into `release/`, commits the bump, tags `v<x.y.z>`, pushes, and publishes the GitHub Release with `gh release create` (`--notes <file>` for notes, generated notes otherwise). The push is verified by reading the remote HEAD back, and the release by reading it back.
+- `.github/workflows/ci.yml` is kept as a framework but disabled: manual trigger only, and its job is `if: false`, so it never runs (development directive 25). `tests/conformance/test_no_ci.py` fails if a workflow can run.
 - Never replace a published release artifact.

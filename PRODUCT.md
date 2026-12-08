@@ -31,7 +31,7 @@ HOW TO USE THIS FILE
 
 ## 4. Known gaps
 
-From `uv run python evals/run.py` (`evals/baseline.json`):
+From `uv run --frozen python evals/run.py` (`evals/baseline.json`):
 
 - <Gap the evals currently record, or "None recorded yet.">
 
@@ -49,7 +49,7 @@ The owner publishes feature requests here and sticks an agent on them. This sect
 
 ### Format
 
-Copy this block for each request. Write `FR-NNN` in place of the number: the landing step (`scripts/land.py --register`, until the shared `land` takes over that step) allocates the next free number, so no two workstreams claim the same one (development directive 16).
+Copy this block for each request. Write `FR-NNN` in place of the number: write the row directly in this file, and the shared `land` allocates the next free number as the branch lands, so no two workstreams claim the same one (development directive 16).
 
 ```md
 ### FR-NNN: <short title>

@@ -47,7 +47,7 @@ def test_guard_allows_ordinary_work() -> None:
     assert not denied("git status")
     assert not denied("git commit -m 'note the main idea'")
     assert not denied("git push -u origin work/main-menu")
-    assert not denied("uv run python scripts/land.py")
+    assert not denied("uv run --frozen python scripts/gate.py --full")
     assert not denied("land work/a work/b")
     assert not denied("git push -u origin HEAD")
 
