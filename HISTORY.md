@@ -22,14 +22,14 @@ HOW TO USE THIS FILE
 
 `scripts/worktree.py`, `scripts/land.py`
 
-- Development directive 16, written after a day of parallel Stylist work ran in one shared tree (2026-12-03): a PRODUCT.md register row was clobbered, a merge-conflict marker was committed, FR numbers collided, agents staged each other's files, and one workstream's uncommitted changes broke another's test runs.
+- Development directive 16, written after a day of parallel work in another project ran in one shared tree (2026-12-03): a PRODUCT.md register row was clobbered, a merge-conflict marker was committed, FR numbers collided, agents staged each other's files, and one workstream's uncommitted changes broke another's test runs.
 - Each workstream gets its own session, branch (`work/<name>`), and worktree (`../<repo>-worktrees/<name>`). Landing is one sequential step: lock, rebase onto `main`, fast-forward, gate once on the merged result, push only on green. FR numbers are allocated by the landing step from an `FR-NNN` placeholder, so a number exists exactly once.
 
 ## Local releases
 
 `scripts/release.py`, `.github/workflows/ci.yml`
 
-- A release path that depends on a single external CI is a single point of failure: on 2026-12-03 a GitHub billing flag froze a full day of finished Stylist work at the old build. Releases are therefore cut locally — bump, build, gate, tag, push, `gh release create` — and the workflow is kept only as a manual mirror that re-runs the gate.
+- A release path that depends on a single external CI is a single point of failure: on 2026-12-03 a GitHub billing flag froze a full day of finished work in another project at the old build. Releases are therefore cut locally — bump, build, gate, tag, push, `gh release create` — and the workflow is kept only as a manual mirror that re-runs the gate.
 
 ## Per-run test scratch and hostile fixtures
 
@@ -57,11 +57,11 @@ HOW TO USE THIS FILE
 `enforcement.toml`, `budgets.toml`, `scripts/gate.py`, `scripts/land.py`, `scripts/goal.py`, `goals/check.template.py`, `scripts/hooks/`, `tests/conformance/`, `tests/support/ports.py`, `tests/conftest.py`, `lefthook.toml`, `.github/workflows/ci.yml`, `.claude/settings.json`
 
 - The directives were prose that the template mostly followed but did not check: the gate ran every step one after another, CI and pre-push ran the whole suite on every change, AGENTS.md told agents to bump the major version (against directive 14), and nothing failed when a directive had no enforcement at all. Development directive 03 says prose graduates to code once it is checkable; `enforcement.toml` makes that graduation visible and the conformance suite makes a missing mapping a red gate.
-- The gate follows development directive 23 (2026-12-03), whose ground was four finished Stylist FRs waiting on 12-minute serial landings. Steps run concurrently, test files run slowest first across one worker per core, and selection is by path rules over the diff, not an import graph, because end-to-end tests drive a built app and import none of the code they cover. Any path no rule names runs the full suite, so a new kind of file can never skip the gate (directive 19). Measured on this template: the serial gate took 4s, the concurrent full gate 3s.
+- The gate follows development directive 23 (2026-12-03), whose ground was four finished FRs in another project waiting on 12-minute serial landings. Steps run concurrently, test files run slowest first across one worker per core, and selection is by path rules over the diff, not an import graph, because end-to-end tests drive a built app and import none of the code they cover. Any path no rule names runs the full suite, so a new kind of file can never skip the gate (directive 19). Measured on this template: the serial gate took 4s, the concurrent full gate 3s.
 - Landing is batched: ready branches stack on `main` and one gate runs on the merged tree, because a branch's own green run proves it only against the `main` it was cut from (directive 23).
-- The hooks live in the project, not in Harness, because they call this project's own gate and rules; Harness keeps the cross-project loops (scorecard, steward). The guard fails closed: a guard that cannot read its rules denies the call instead of letting it through.
+- The hooks live in the project, not in the owner's cross-project tooling, because they call this project's own gate and rules; that tooling keeps the cross-project loops. The guard fails closed: a guard that cannot read its rules denies the call instead of letting it through.
 - Goal checkers are written as self-contained files with their configuration embedded, so freezing the file freezes everything it checks; a checker that imported a library from the repo could change under it.
-- The pre-push zizmor job runs `--offline`: hooks make no network calls (Harness shift-left rule), and the online audits failed with a 401 in a proxied session, blocking every push that touched a workflow. The online audit is not run anywhere since CI was dropped (see No CI below).
+- The pre-push zizmor job runs `--offline`: hooks make no network calls (shift-left rule), and the online audits failed with a 401 in a proxied session, blocking every push that touched a workflow. The online audit is not run anywhere since CI was dropped (see No CI below).
 
 ## Tests drop git's repository environment
 
@@ -96,9 +96,18 @@ HOW TO USE THIS FILE
 
 `.claude/settings.json`, `enforcement.toml`, `tests/conformance/test_autonomy_hooks.py`
 
-- Development directive 26 came from mining every session transcript on the Mac (2026-11-10 to 2026-12-07). There were 754 interrupts over 1,431 human turns. 129 turns ended "Should I push / merge / land?" for work already requested. 31 of 41 questions with a "(Recommended)" option were answered by taking it or moving on.
+- Development directive 26 came from the owner's review of past sessions: most interrupts asked to push, merge or land work already requested, or asked a question whose "(Recommended)" option was then taken.
 - The hooks call the shared `autonomy` tool from djdk-inc/development, not a copy in this repo. The weekly miner updates the settled answers there, and every repo reads the same ledger.
-- SessionStart installs `land` and `autonomy` with `uv tool install` when either is missing. Before this, `land` was named as the path to `main` here but was not on PATH on the Mac.
+- SessionStart installs `land` and `autonomy` with `uv tool install` when either is missing. Before this, `land` was named as the path to `main` here but was not on PATH.
+
+## A stranger can use the template without the owner's toolchain (2026-12-08)
+
+`scripts/hooks/dev_tools.py`, `.claude/settings.json`, `tests/conformance/test_autonomy_hooks.py`, `enforcement.toml`, `README.md`, `AGENTS.md`
+
+- The template is public, and djdk-inc/development, which ships `autonomy` and `land`, is private. Before this, opening the repo in Claude Code ran `uv tool install git+https://github.com/djdk-inc/development` at every SessionStart: an unpinned install of remote code on anyone's machine, and a failed one for everyone without access. The Stop and AskUserQuestion hooks then called a missing `autonomy`.
+- All three now go through `scripts/hooks/dev_tools.py`. The install runs only when `TEMPLATE_DEV_TOOLS=1` and a tool is missing, and is pinned to one development commit; a missing `autonomy` or a failed install prints a `dev tools skipped:` line and exits 0, never blocks. The pin moves by editing `DEVELOPMENT`; an already-installed toolchain is never touched.
+- The conformance test runs each hook command from `.claude/settings.json` with `autonomy`, `land` and the opt-in absent, and proves the pass-through with a stub `autonomy`; it no longer needs the real tool, so the gate is green for anyone.
+- Personal names, private project names and session statistics were cut from the docs; the reasons stay, attributed to the owner or to another project.
 
 ## One way to do each job, and no comments anywhere (2026-12-08)
 

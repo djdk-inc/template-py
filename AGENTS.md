@@ -1,6 +1,6 @@
 # Project instructions
 
-The agent brief for this repo. Rules that code can check live in code; this file keeps only the rest. `enforcement.toml` maps each development directive ([djdk-inc/development](https://github.com/djdk-inc/development)) to its check, or to the reason it is still prose. The reasons behind the code live in `HISTORY.md`.
+The agent brief for this repo. Rules that code can check live in code; this file keeps only the rest. `enforcement.toml` maps each development directive ([djdk-inc/development](https://github.com/djdk-inc/development), the owner's private toolchain; optional) to its check, or to the reason it is still prose. The reasons behind the code live in `HISTORY.md`.
 
 ## What this project is
 
@@ -31,7 +31,7 @@ What each check enforces is in its failure message.
 - Evals (`evals/run.py`): a regression, a failure, or a newly passing case missing from `evals/baseline.json` fails the gate.
 - Tests: each run gets its own `work/test-tmp/<run>` as `TMPDIR` (`tests/conftest.py`); servers bind port 0 or `free_port()` (`tests/conformance/test_ports.py`).
 - Budgets live in `budgets.toml`, each read by a check (`tests/conformance/test_budgets.py`).
-- Claude Code hooks (`.claude/settings.json`, `scripts/hooks/`): `guard.py` before each tool call, `after_edit.py` after each edit, `stop_gate.py` and `autonomy hook stop` at each stop, `autonomy hook ask` on questions (development directive 26: only a `NEEDS DAVID:` line reaches David).
+- Claude Code hooks (`.claude/settings.json`, `scripts/hooks/`): `guard.py` before each tool call, `after_edit.py` after each edit, `stop_gate.py` at each stop; `dev_tools.py` runs `autonomy hook stop` and `autonomy hook ask` when `autonomy` is installed, installs `autonomy` and `land` at SessionStart only with `TEMPLATE_DEV_TOOLS=1`, and otherwise prints a skip line (development directive 26: only a line with autonomy's owner marker reaches the owner).
 
 ## Workflow
 
@@ -40,7 +40,7 @@ uv run --frozen python scripts/worktree.py <name>      # branch work/<name> + wo
 uv sync && uv run --frozen python scripts/setup.py     # in the new worktree; SessionStart also runs it
 uv run --frozen python scripts/gate.py --full          # everything; without --full, only what the diff touches
 git push -u origin HEAD                                # the pre-push gate runs; a green push is ready to land
-land work/a work/b                                     # gate the stacked branches, fast-forward main
+land work/a work/b                                     # gate the stacked branches, fast-forward main (optional toolchain)
 uv run --frozen python scripts/goal.py new <name> --outcome '<command>'   # a frozen goal checker (directive 01)
 uv run --frozen python scripts/release.py --bump patch|minor [--dry-run]  # from main only (directive 14)
 ```

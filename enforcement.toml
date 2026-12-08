@@ -26,7 +26,7 @@ directives_through = 26
 23 = { name = "Fast gate", enforced_by = ["scripts/gate.py", "tests/support/ports.py", "tests/conformance/test_gate_selection.py", "tests/conformance/test_ports.py"] }
 24 = { name = "In-flight board", prose_reason = "the board lives in the claude.ai artifact store, outside any repo" }
 25 = { name = "No CI: the pre-push gate is the merge gate", enforced_by = ["lefthook.toml", "scripts/pre-push", "scripts/gate", "scripts/gate.py", "scripts/setup.py", ".claude/settings.json", "scripts/hooks/guard.py", "tests/conformance/test_no_ci.py"] }
-26 = { name = "Decide, don't ask: interrupts are mined weekly and settled up front", enforced_by = [".claude/settings.json", "tests/conformance/test_autonomy_hooks.py"] }
+26 = { name = "Decide, don't ask: interrupts are mined weekly and settled up front", enforced_by = [".claude/settings.json", "scripts/hooks/dev_tools.py", "tests/conformance/test_autonomy_hooks.py"] }
 
 [[guard.bash]]
 pattern = '--no-verify|(^|\s)git\s+commit\b.*\s-[a-zA-Z]*n[a-zA-Z]*(\s|$)'
@@ -38,7 +38,7 @@ reason = "a force push replaces what the gate passed; push a new commit instead 
 
 [[guard.bash]]
 pattern = '(^|\s)git\s+push\b[^|;&]*[\s:](refs/heads/)?main(\s|$)'
-reason = "main moves only through the shared `land <branch...>`, which gates the combined tree first (directives 22, 23, 25)"
+reason = "main moves only through the shared `land <branch...>`, which gates the combined tree first; without land, push the branch and a person merges it (directives 22, 23, 25)"
 
 [[guard.bash]]
 pattern = '(?i)core\.hookspath'
