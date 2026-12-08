@@ -1,0 +1,155 @@
+# History
+
+Why this project's code is the way it is. The code has no comments; the reasons live here.
+
+<!--
+HOW TO USE THIS FILE
+- One section per area of the code, named for the decision, not the date.
+- Each section starts with the files it covers, then the reasons: what was tried,
+  what broke, and why the current shape won.
+- Add a section in the same change that makes a non-obvious decision.
+- Facts only: no release notes, no test reports — those live elsewhere.
+-->
+
+## <Area or decision>
+
+`<path/to/file>`, `<path/to/other-file>`
+
+- <The decision, and the reason for it.>
+- <What the alternative was, and what it cost or broke.>
+
+## Isolated parallel execution
+
+`scripts/worktree.py`, `scripts/land.py`
+
+- Development directive 16, written after a day of parallel work in another project ran in one shared tree (2026-12-03): a PRODUCT.md register row was clobbered, a merge-conflict marker was committed, FR numbers collided, agents staged each other's files, and one workstream's uncommitted changes broke another's test runs.
+- Each workstream gets its own session, branch (`work/<name>`), and worktree (`../<repo>-worktrees/<name>`). Landing is one sequential step: lock, rebase onto `main`, fast-forward, gate once on the merged result, push only on green. FR numbers are allocated by the landing step from an `FR-NNN` placeholder, so a number exists exactly once.
+
+## Local releases
+
+`scripts/release.py`, `.github/workflows/ci.yml`
+
+- A release path that depends on a single external CI is a single point of failure: on 2026-12-03 a GitHub billing flag froze a full day of finished work in another project at the old build. Releases are therefore cut locally — bump, build, gate, tag, push, `gh release create` — and the workflow is kept only as a manual mirror that re-runs the gate.
+
+## Per-run test scratch and hostile fixtures
+
+`tests/conftest.py`, `tests/rendering/hostile_media.py`, `tests/rendering/test_hostile_media.py`
+
+- The same 2026-12-03 run filled the shared 512 MB `/tmp` until test failures were disk failures, not code failures. Every pytest run now gets its own `work/test-tmp/<run>` as `TMPDIR`, removed at session end.
+- The hostile fixtures exist because the day's visible defects passed every structural test: the tests asserted boxes, never that media paints or fails the way real media fails. They live in an optional module (`tests/rendering/`, marker `rendering`) because not every Python project renders a surface; projects that do keep them, projects that don't delete the folder and the marker.
+
+## Zero-prompt environment
+
+`.claude/settings.json`, `scripts/setup.py`, `scripts/audit.py`, `tools/binaries.toml`, `lefthook.toml`, `.github/workflows/ci.yml`
+
+- The goal is that an agent session finishes requested work with no permission prompts. Every fix below comes from running the gate inside Claude Code's macOS sandbox (2026-12-02) and recording what failed.
+- `uv tool install lefthook` writes `~/.local/share/uv`, which the sandbox can't write. lefthook is now a dev dependency, so `uv sync` puts it in `.venv/bin`.
+- gitleaks and trivy were "put on PATH" by hand, so a fresh session failed its first commit. `scripts/setup.py` now downloads gitleaks from its GitHub release with `curl`, checks the published sha256, and installs it into `.venv/bin`. The versions live in `tools/binaries.toml`. `curl` uses file-based CA certificates, so it works in the sandbox.
+- trivy is gone. On macOS it verifies TLS through the system keychain, which the sandbox blocks (`x509: OSStatus -26276`), and it reads `~/.docker/config.json` credential helpers, which fail too. pip-audit does the same job for a uv project, runs in Python, and works in the sandbox. It audits only runtime dependencies (`uv export --no-dev`): the dev tools carry their own transitive CVEs (semgrep's opentelemetry pins, for example), which don't ship.
+- semgrep writes `~/.semgrep` on every run. `SEMGREP_SETTINGS_FILE`, `SEMGREP_LOG_FILE` and `SEMGREP_VERSION_CACHE_PATH` point it at `work/semgrep/`, set in `.claude/settings.json` and in `scripts/gate.py`'s step environment.
+- `gh` is listed in `sandbox.excludedCommands`. It fails the same keychain TLS check inside the sandbox, and its allow rules keep it prompt-free outside.
+- CI never passed before this change: `aquasecurity/trivy-action@0.28.0` doesn't exist (the tag is `v0.28.0`). `gitleaks/gitleaks-action` also needs a paid license key on organization accounts. CI now runs the same `scripts/setup.py` and binaries as local hooks. Actions are pinned to commit SHAs, the token is read-only, and checkout doesn't persist credentials, so zizmor reports no findings.
+- Pushing workflow files with a `gh` OAuth token needs the `workflow` scope; the template's first push lacked it. README lists `gh auth refresh -s workflow` as a one-time host step. Pushing through a git credential that already has the scope works as is.
+- The pre-push gates for lockfile and workflow changes used `git diff @{push}`. On a branch's first push `@{push}` doesn't resolve, the diff prints nothing, and the gate passed without running. They now use lefthook's `glob` on its own push-file list.
+
+## Directive enforcement and the fast gate
+
+`enforcement.toml`, `budgets.toml`, `scripts/gate.py`, `scripts/land.py`, `scripts/goal.py`, `goals/check.template.py`, `scripts/hooks/`, `tests/conformance/`, `tests/support/ports.py`, `tests/conftest.py`, `lefthook.toml`, `.github/workflows/ci.yml`, `.claude/settings.json`
+
+- The directives were prose that the template mostly followed but did not check: the gate ran every step one after another, CI and pre-push ran the whole suite on every change, AGENTS.md told agents to bump the major version (against directive 14), and nothing failed when a directive had no enforcement at all. Development directive 03 says prose graduates to code once it is checkable; `enforcement.toml` makes that graduation visible and the conformance suite makes a missing mapping a red gate.
+- The gate follows development directive 23 (2026-12-03), whose ground was four finished FRs in another project waiting on 12-minute serial landings. Steps run concurrently, test files run slowest first across one worker per core, and selection is by path rules over the diff, not an import graph, because end-to-end tests drive a built app and import none of the code they cover. Any path no rule names runs the full suite, so a new kind of file can never skip the gate (directive 19). Measured on this template: the serial gate took 4s, the concurrent full gate 3s.
+- Landing is batched: ready branches stack on `main` and one gate runs on the merged tree, because a branch's own green run proves it only against the `main` it was cut from (directive 23).
+- The hooks live in the project, not in the owner's cross-project tooling, because they call this project's own gate and rules; that tooling keeps the cross-project loops. The guard fails closed: a guard that cannot read its rules denies the call instead of letting it through.
+- Goal checkers are written as self-contained files with their configuration embedded, so freezing the file freezes everything it checks; a checker that imported a library from the repo could change under it.
+- The pre-push zizmor job runs `--offline`: hooks make no network calls (shift-left rule), and the online audits failed with a 401 in a proxied session, blocking every push that touched a workflow. The online audit is not run anywhere since CI was dropped (see No CI below).
+
+## Tests drop git's repository environment
+
+`tests/conftest.py`, `tests/conformance/test_hooks.py`
+
+- Git runs hooks with repository variables set: a `git push` from a linked worktree exports `GIT_DIR=<repo>/.git/worktrees/<name>` to pre-push, and commit hooks also get `GIT_INDEX_FILE`. The gate inherits them, and so does every test. Tests that `git init` a temporary repo then re-initialised the real repository instead (2026-12-05): `core.bare` became `true` in the shared config, every test commit (`start`) landed on the branch being pushed, and `.git/info/exclude` was missing from the temporary repo, so three hook tests failed only under `git push`. The same gate run by hand was green, and the branch was pushed with `--no-verify`, carrying nine empty commits.
+- `tests/conftest.py` removes every name `git rev-parse --local-env-vars` prints before any test runs: git's own list of variables that point at one repository (the set it clears when it enters a submodule). A hand-kept list would miss variables that newer git versions add. Clearing them in the gate instead would leave `pytest` run from any other hook exposed.
+- `test_tests_ignore_the_git_environment_of_the_hook_running_them` runs the hook tests in a child pytest with a linked worktree's variables set, then checks that worktree's branch and `core.bare` are untouched.
+
+## No CI: the pre-push hook is the merge gate
+
+`lefthook.toml`, `scripts/pre-push`, `scripts/gate`, `scripts/gate.py`, `scripts/setup.py`, `enforcement.toml`, `.claude/settings.json`, `.github/workflows/ci.yml`, `tests/conformance/test_no_ci.py`
+
+- Development directive 25 (2026-12-06): there is one environment, and every tool runs on the owner's machine or a session VM, so a remote CI run only repeated a check the pusher had already run. The pre-push hook is the gate; a pushed branch has passed it, and `main` moves only through the shared `land`, which runs the same hook on the combined tree with main's ref on stdin.
+- The hook is one lefthook job that runs `scripts/gate.py --pre-push`, not one job per tool. Selection (directive 23) is then one decision over the pushed diff, read from the hook's stdin: the remote sha, or `origin/<default>` for a new branch. Every step the manual `ci.yml` lists (sync, setup, gate, `uv lock --check`, gitleaks, semgrep, `scripts/audit.py`, zizmor) is a step of the full plan, and the steps run concurrently, so the last line names a failing step.
+- The job runs through `uv run --frozen`, not `.venv/bin/python`: `land` gates in a scratch worktree that has no `.venv` on its first landing. Steps call `uv run --frozen` so no step relocks `uv.lock` while `uv lock --check` reads it; `uv sync --locked` runs first and fails on a stale lock.
+- `scripts/setup.py --binaries` installs the pinned binaries without `lefthook install`, which would rewrite the hook script git is running.
+- The conformance suite now runs across xdist workers too: 7.1 s serial, 3.6 s with `-n auto`, and it is the longest step after semgrep.
+- The tests step runs serially (2026-12-06, quiet machine, load 7): its three files took 1.2 s in one process and 2.5 s with `-n auto --dist loadfile`, which spends more starting workers than it saves. The conformance suite stays on xdist: 3.4 s against 5.8 s serial. Neither is on the critical path; semgrep and the conformance suite are (about 6 s). A project whose test files outgrow one process puts `-n auto --dist loadfile` back.
+- gitleaks scans the full history on every full run (0.6 s here), as CI did. zizmor stays `--offline`: the online audits returned 401 through the sandbox's proxy, so they are not run at all now.
+- The settings deny list duplicated the guard's rules; the guard (`enforcement.toml`) is now the one list, and it adds what directive 25 asks: `--no-verify` anywhere, `core.hookspath` in any case, and any force push.
+- The lefthook job runs `scripts/pre-push`, the shared wrapper that is byte-identical in every repo, and it runs `scripts/gate` (`scripts/gate.py --pre-push`). The wrapper, not the gate, passes a push of only deletes, notes or tags without gating, and on green over a clean HEAD writes `<git common dir>/land/gate/<sha>`, the record `land --auto` reads. An earlier draft did both inside `gate.py`; one shared wrapper keeps the record format the same across repos.
+- `scripts/land.py` stays for its `--register` step until the shared `land` takes it over; it still pushes `main` from inside its own process, and the pre-push gate runs on that push instead of refusing it.
+
+## HISTORY.md merges by union (2026-12-07)
+
+`.gitattributes`
+
+- Every change appends a section here, so whenever one in-flight branch landed, the next conflicted in this file and `land` ejected it; force push is denied, so the fix was a rebase under a new branch name. `HISTORY.md merge=union` keeps both sides' lines (development directive 25); two sections appended at once may lose the blank line between them.
+
+## Sessions settle questions instead of asking (2026-12-07)
+
+`.claude/settings.json`, `enforcement.toml`, `tests/conformance/test_autonomy_hooks.py`
+
+- Development directive 26 came from the owner's review of past sessions: most interrupts asked to push, merge or land work already requested, or asked a question whose "(Recommended)" option was then taken.
+- The hooks call the shared `autonomy` tool from djdk-inc/development, not a copy in this repo. The weekly miner updates the settled answers there, and every repo reads the same ledger.
+- SessionStart installs `land` and `autonomy` with `uv tool install` when either is missing. Before this, `land` was named as the path to `main` here but was not on PATH.
+
+## A stranger can use the template without the owner's toolchain (2026-12-08)
+
+`scripts/hooks/dev_tools.py`, `.claude/settings.json`, `tests/conformance/test_autonomy_hooks.py`, `enforcement.toml`, `README.md`, `AGENTS.md`
+
+- The template is public, and djdk-inc/development, which ships `autonomy` and `land`, is private. Before this, opening the repo in Claude Code ran `uv tool install git+https://github.com/djdk-inc/development` at every SessionStart: an unpinned install of remote code on anyone's machine, and a failed one for everyone without access. The Stop and AskUserQuestion hooks then called a missing `autonomy`.
+- All three now go through `scripts/hooks/dev_tools.py`. The install runs only when `TEMPLATE_DEV_TOOLS=1` and a tool is missing, and is pinned to one development commit; a missing `autonomy` or a failed install prints a `dev tools skipped:` line and exits 0, never blocks. The pin moves by editing `DEVELOPMENT`; an already-installed toolchain is never touched.
+- The conformance test runs each hook command from `.claude/settings.json` with `autonomy`, `land` and the opt-in absent, and proves the pass-through with a stub `autonomy`; it no longer needs the real tool, so the gate is green for anyone.
+- Personal names, private project names and session statistics were cut from the docs; the reasons stay, attributed to the owner or to another project.
+
+## One way to do each job, and no comments anywhere (2026-12-08)
+
+`lefthook.toml`, `pyproject.toml`, `enforcement.toml`, `budgets.toml`, `sgconfig.yml`, `rules/`, `tools/semgrep.yml`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `scripts/pre-push`, `scripts/gate`, `scripts/gate.py`, `scripts/check.py`, `scripts/release.py`, `scripts/hooks/after_edit.py`, `.claude/settings.json`, `tests/conformance/test_canaries.py`, `tests/conformance/test_frozen_uv.py`, `tests/conformance/test_no_ci.py`
+
+- Removed, each a second way to do a job something else already did:
+  - `scripts/land.py`: the shared `land` gates in a scratch tree through the pre-push hook, ejects and bisects, and numbers `FR-NNN` rows in PRODUCT.md (`allocate`), the one step `land.py` was kept for. `land.py` also pushed `main` itself, which the guard denies everywhere else.
+  - `rules/no-debug-print.yml`: ruff `T201`.
+- Kept as a framework, but not run (owner's call, 2026-12-08):
+  - `.github/workflows/ci.yml` stays, manual trigger only, with its job `if: false`, so even a manual dispatch does nothing (directive 25). zizmor stays as its audit and runs only inside that disabled job. The workflow lost its duplicate steps (lock, gitleaks, audit are gate steps) and its `# v4` / `# v5` pin comments; the SHAs still pin `actions/checkout` v4 and `astral-sh/setup-uv` v5.
+  - semgrep is the home for governance, policy and taste rules: a rule moves prose → semgrep → ast-grep or ruff, as far down as it can go. Its four security rules had already gone all the way, to ruff `S307` (eval), `S102` (exec), `S602` (subprocess `shell=True`) and `S301` (pickle), proven on a file holding each pattern before they left `tools/semgrep.yml`. The file is now an empty stub (`rules: []`), and the gate adds its step only when the file holds a rule: it was 7.5 s of an 8.2 s full gate, and it reached for `semgrep.dev` even on `semgrep --version` (blocked by the sandbox, 2026-12-08).
+- Every Python tool runs as `uv run --frozen`: the lefthook jobs, the hooks, `goal.py` and `release.py`, which now runs `scripts/gate.py --full` instead of its own copy of the step list. `--frozen` never relocks, so no step rewrites `uv.lock` while `uv lock --check` reads it; `uv sync --locked` runs first and is the one place a stale lock fails. gitleaks stays `.venv/bin/gitleaks`: it is a pinned binary, not a Python package.
+- Comments are gone from TOML, YAML and Bash too, and their reasons moved here:
+  - Pre-commit runs `parallel = false` because ruff check and ruff format both fix and re-stage the same files; in parallel one fix is lost (fresh zero-setup validation, 2026-11-30). Pre-commit stays fast, offline and free of `uv sync`.
+  - The pre-push job and `scripts/gate` unset `git rev-parse --local-env-vars` so git calls in the gate's tests do not point at this repository (see Tests drop git's repository environment).
+  - `scripts/pre-push` gates when it gets no input at all, so a hand run without stdin is never a silent pass. Its comment-free copy here now differs from the byte-identical wrapper other repos carry; the code is unchanged.
+  - Budget numbers change by decision, never to turn a run green. When the development repo adds a directive, `directives_through` rises and the directive gets an entry in `enforcement.toml`, now one inline table per directive.
+  - `rules/no-comments.yml` lets a shebang and a Python encoding declaration through; neither is a comment to a reader.
+- ast-grep has no TOML grammar, so `scripts/check.py` lexes TOML itself, skipping basic, literal and multi-line strings so a `#` inside a string is not a comment. `#:schema` lines pass because taplo and editors read them.
+- `sgconfig.yml` `languageGlobs` match file names, not paths: `scripts/pre-push` never matched, `pre-push` does. The full gate scans with `--no-ignore hidden`, because ast-grep skips hidden folders and `.github/dependabot.yml` was never scanned.
+- Lint is two argv steps, `lint` and `format`, so a failure names which, and no step needs a shell.
+- The first landing through the shared `land` rewrote PRODUCT.md's example heading `### FR-NNN:` to `### FR-1:`: `land` numbers every line that starts with `FR-NNN`, code fences included. The example now reads `FR-<NNN>`, which its pattern skips. FR-1 stays retired in PRODUCT.md's history, so the first real request lands as FR-2.
+
+## Prose becomes checks (2026-12-08)
+
+`AGENTS.md`, `scripts/check.py`, `scripts/gate.py`, `scripts/hooks/guard.py`, `evals/run.py`, `budgets.toml`, `pyproject.toml`, `enforcement.toml`, `tests/conformance/test_tree_rules.py`, `tests/conformance/test_versioning.py`, `tests/conformance/test_fr_coverage.py`, `tests/conformance/test_canaries.py`, `tests/conformance/test_hooks.py`
+
+- The owner's rule: prose becomes a hook or a toolchain check whenever it can (development directive 03). Every rule in AGENTS.md, README, PRODUCT.md's format section and every `prose_reason` was sorted into checked or prose; AGENTS.md now keeps only the prose and points at the checks.
+- `scripts/check.py` holds the tree rules because they read the file list, not the code: config is TOML in one home, `src/` holds code by language, data and archives are never committed, `CLAUDE.md` stays a shim, a derived project replaces every `<Placeholder>`. YAML is allowed only where a tool mandates it (ast-grep, semgrep, GitHub). Data extensions are allowed under `tests/` and `evals/`, where fixtures live; any file over `repo.max_file_bytes` (256 KiB) fails except `uv.lock`.
+- Same-change rules run on the pushed range (`check.py --diff base...head`), the same range the gate selects from. A `src/` change needs `PRODUCT.md` or `HISTORY.md`, not only `PRODUCT.md`, because a refactor changes no behavior but still has a reason. An unreadable base fails closed. A version bump alone passes, so `scripts/release.py`'s bump commit is not caught by the docs-only rule.
+- CLIs use Typer became ruff `TID251` banning `argparse` and `optparse`; the template's own scripts parse `sys.argv` by hand and are not CLIs a user runs.
+- A newly passing eval missing from `evals/baseline.json` now fails `evals/run.py`, so the baseline moves in the same change.
+- Still prose, with the reason: reading PRODUCT.md and HISTORY.md first, the order of work (directive 02) and the iteration subset (directive 12) happen inside a session and leave no trace in the tree; which unit tests restate library behavior, and how a conflict is resolved, are judgments.
+- semgrep is the middle rung of the policy ladder (development directive 28); its first four rules graduated to ruff. The empty rung costs 0 s: the gate names it `skipped` and adds the step only when `tools/semgrep.yml` holds a rule. `tests/conformance/test_gate_selection.py` runs a one-rule file against an `eval` canary, so the rung is proven to work while empty.
+
+## Nothing in a pushed change identifies the owner (2026-12-08)
+
+`tools/semgrep.yml`, `scripts/gate.py`, `tests/conformance/test_owner_identity.py`, `tests/conformance/test_gate_selection.py`, `enforcement.toml`, `AGENTS.md`, `README.md`
+
+- Ground: the cleanse audit for making this repo public found 20 commits authored with the owner's personal email, and 12 lines across `AGENTS.md`, `HISTORY.md` and `README.md` naming the owner, the owner's machine and private projects. Development directive 15 already forbade it, but no check held it: every one of its bullets was judgment.
+- semgrep is the rung (development directive 28): the shapes are known but loose (alternatives over free text in any file type), which is semgrep's `generic` mode. Run over the pre-cleanse tree with the owner's rules, it flagged all 12 lines in about 3 s, including one a `git grep -E '\b'` pass had missed.
+- It scans what a push publishes: every changed file, and `work/gate/commits.txt`, the author, committer and message of each pushed commit. semgrep cannot read git metadata itself, so the gate writes it out first and one rule set covers both. A base the clone lacks widens the record to all of `HEAD`, never to nothing.
+- A documents-only push used to run nothing; it now runs this scan alone, because documents are where every one of the 12 lines was.
+- The public rules hold only shapes that name anyone: a personal mail domain, a home directory. The owner's own identifiers would leak by being listed in a public rule, so they live in `~/.config/semgrep/owner.yml` on the owner's machine. A session without it, such as a cloud VM, still runs the public rules and says `skipped: owner rules`.
+- The canaries in `tests/conformance/test_owner_identity.py` build their addresses and paths at run time, so the test file itself passes the full-tree scan.

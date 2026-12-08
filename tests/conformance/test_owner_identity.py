@@ -1,0 +1,68 @@
+import os
+import subprocess
+from pathlib import Path
+
+from scripts.gate import ROOT, SEMGREP_RULES, STEP_ENV, commit_record, plan_for, pushed_commits, semgrep, skipped
+
+AT = "@"
+CANARIES = {
+    "personal-email-address": f"author: someone <someone{AT}gmail.com>\n",
+    "home-directory-path": "/".join(("", "Users", "someone", "project")) + "\n",
+}
+CLEAN = f"author: owner <5825474+owner{AT}users.noreply.github.com>\ncommitter: Claude <noreply{AT}anthropic.com>\n"
+
+
+def scan(path: Path, owner: Path) -> subprocess.CompletedProcess[str]:
+    (step,) = semgrep([str(path)], SEMGREP_RULES, owner)
+    return subprocess.run(
+        step.cmd, cwd=ROOT, env={**os.environ, **STEP_ENV}, capture_output=True, text=True, check=False
+    )
+
+
+def test_every_identity_rule_flags_its_canary_and_a_noreply_identity_passes(tmp_path: Path) -> None:
+    rules = SEMGREP_RULES.read_text(encoding="utf-8")
+    assert sorted(line.split("id:")[1].strip() for line in rules.splitlines() if "- id:" in line) == sorted(CANARIES)
+    missing = tmp_path / "no-owner-rules.yml"
+    for rule, text in CANARIES.items():
+        canary = tmp_path / f"{rule}.md"
+        canary.write_text(text)
+        result = scan(canary, missing)
+        assert result.returncode != 0, f"{rule} let its canary through"
+        assert rule in result.stdout + result.stderr
+    clean = tmp_path / "clean.md"
+    clean.write_text(CLEAN)
+    assert scan(clean, missing).returncode == 0
+
+
+def test_the_owners_private_rules_join_the_scan_and_their_absence_is_named(tmp_path: Path) -> None:
+    owner = tmp_path / "owner.yml"
+    owner.write_text(
+        "rules:\n  - id: owner-identity\n    languages: [generic]\n    severity: ERROR\n"
+        "    message: names the owner\n    pattern-regex: (?i)\\bjane roe\\b\n"
+    )
+    canary = tmp_path / "notes.md"
+    canary.write_text("Written by Jane Roe.\n")
+    result = scan(canary, owner)
+    assert result.returncode != 0
+    assert "names the owner" in result.stdout
+    assert skipped(SEMGREP_RULES, owner) == []
+    (line,) = skipped(SEMGREP_RULES, tmp_path / "absent.yml")
+    assert line.startswith("owner rules — none at ") and line.endswith("absent.yml")
+
+
+def test_a_documents_only_push_is_scanned_with_its_commits() -> None:
+    plan = plan_for(("README.md", "docs/README.md"), False, ranges=[("origin/main", "HEAD")])
+    assert plan.selection == "documents"
+    (step,) = plan.steps
+    assert step.name == "semgrep"
+    assert step.cmd[-3:] == ("README.md", "docs/README.md", "work/gate/commits.txt")
+
+
+def test_the_commit_record_holds_every_author_and_committer(tmp_path: Path) -> None:
+    count = int(subprocess.run(["git", "rev-list", "--count", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout)
+    assert pushed_commits("refs/heads/no-such-base", "HEAD").count("\nauthor: ") + 1 >= count
+    record = tmp_path / "commits.txt"
+    commit_record([("refs/heads/no-such-base", "HEAD")], record)
+    text = record.read_text()
+    assert text.count("author: ") == count
+    assert text.count("committer: ") == count

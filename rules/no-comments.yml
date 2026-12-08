@@ -1,0 +1,9 @@
+id: no-comments
+language: python
+severity: error
+message: "Comments are not allowed in generated code — remove it, or mark it '# exception: <reason>'."
+rule:
+  all:
+    - kind: comment
+    - not:
+        regex: '^#!|^#\s*(?:-\*-\s*)?coding[:=]|exception:'

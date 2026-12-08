@@ -1,0 +1,6 @@
+ruleDirs:
+  - rules
+languageGlobs:
+  bash:
+    - pre-push
+    - gate

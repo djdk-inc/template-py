@@ -1,0 +1,49 @@
+#:schema https://lefthook.dev/schema.json
+
+[pre-commit]
+parallel = false
+
+[[pre-commit.jobs]]
+name = "ruff-check"
+glob = "*.py"
+run = "uv run --frozen ruff check --fix {staged_files}"
+stage_fixed = true
+
+[[pre-commit.jobs]]
+name = "ruff-format"
+glob = "*.py"
+run = "uv run --frozen ruff format {staged_files}"
+stage_fixed = true
+
+[[pre-commit.jobs]]
+name = "ast-grep-staged"
+glob = ["*.py", "*.yml", "*.yaml", "*.sh", "scripts/pre-push", "scripts/gate"]
+run = "uv run --frozen ast-grep scan {staged_files}"
+
+[[pre-commit.jobs]]
+name = "toml-comments"
+glob = "*.toml"
+run = "uv run --frozen python scripts/check.py {staged_files}"
+
+[[pre-commit.jobs]]
+name = "gitleaks"
+run = ".venv/bin/gitleaks git --pre-commit --staged --redact --no-banner"
+
+[pre-push]
+
+[[pre-push.jobs]]
+name = "gate"
+use_stdin = true
+run = "unset $(git rev-parse --local-env-vars); scripts/pre-push"
+
+[post-merge]
+
+[[post-merge.jobs]]
+name = "uv-sync-if-lock-changed"
+run = "git diff --name-only ORIG_HEAD HEAD -- pyproject.toml uv.lock | grep -q . && uv sync --locked || true"
+
+[post-checkout]
+
+[[post-checkout.jobs]]
+name = "uv-sync-if-lock-changed"
+run = "git diff --name-only {1} {2} -- pyproject.toml uv.lock | grep -q . && uv sync --locked || true"

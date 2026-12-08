@@ -1,0 +1,57 @@
+directives_through = 26
+
+[directive]
+1 = { name = "Outcome and definition of done", enforced_by = ["scripts/goal.py", "goals/check.template.py", "scripts/hooks/stop_gate.py"] }
+2 = { name = "Process", prose_reason = "the order of work (prose, then solution, then edge cases) happens inside a session before any file changes, so the tree and the diff carry no trace of it to check" }
+3 = { name = "Code style", enforced_by = ["rules/no-comments.yml", "scripts/check.py", "pyproject.toml", "scripts/hooks/after_edit.py", "rules/no-comments-bash.yml", "rules/no-comments-yaml.yml", "tests/conformance/test_tree_rules.py", "tests/conformance/test_canaries.py"] }
+4 = { name = "Testing, evals and traces", enforced_by = ["tests/conformance/test_fr_coverage.py", "tests/conftest.py", "evals/run.py"] }
+5 = { name = "Git and toolchain", enforced_by = ["lefthook.toml", "scripts/hooks/guard.py", ".claude/settings.json", "scripts/check.py", "tests/conformance/test_tree_rules.py"] }
+6 = { name = "Reliability and determinism", enforced_by = ["scripts/release.py", "tests/conformance/test_frozen_uv.py"] }
+7 = { name = "Sources and extraction map", prose_reason = "a provenance map of the directives repo itself; a project has nothing to check against it" }
+8 = { name = "Agentic engineering heuristics", enforced_by = ["pyproject.toml"] }
+9 = { name = "Permissioning", prose_reason = "applies to an installed application's consent flow; the template ships no application entry point" }
+10 = { name = "Parallelism", enforced_by = ["scripts/gate.py", "tests/conftest.py"] }
+11 = { name = "Single entry points", enforced_by = ["tests/conformance/test_single_entry_points.py", "enforcement.toml", "budgets.toml"] }
+12 = { name = "Small-subset iteration", prose_reason = "which subset a task iterates on is chosen per task and leaves no mark in the tree; a task that needs it states it as an outcome in its goal checker (scripts/goal.py)" }
+13 = { name = "Performance budgets", enforced_by = ["budgets.toml", "scripts/gate.py"] }
+14 = { name = "Versioning", enforced_by = ["scripts/release.py", "scripts/check.py", "tests/conformance/test_versioning.py"] }
+15 = { name = "Clean separation", enforced_by = ["tools/semgrep.yml", "tests/conformance/test_owner_identity.py", "lefthook.toml", ".gitignore", "scripts/hooks/guard.py", "scripts/check.py", "tests/conformance/test_tree_rules.py"] }
+16 = { name = "Isolated parallel execution", enforced_by = ["scripts/worktree.py", "tests/conftest.py", "scripts/hooks/guard.py"] }
+17 = { name = "Local releases", enforced_by = ["scripts/release.py"] }
+18 = { name = "Tests see the real surface", enforced_by = ["tests/rendering/test_hostile_media.py"] }
+19 = { name = "Absence is not a pass", enforced_by = ["tests/conformance/test_enforcement.py", "tests/conformance/test_gate_selection.py", "tests/conformance/test_canaries.py"] }
+20 = { name = "Budgets are tests", enforced_by = ["budgets.toml", "tests/conformance/test_budgets.py", "scripts/gate.py"] }
+21 = { name = "One task, one VM", prose_reason = "a dispatch property of the frontend agent's sessions, not checkable inside one repo" }
+22 = { name = "Frontend owns the queue and landing", enforced_by = [".claude/settings.json", "scripts/hooks/guard.py"] }
+23 = { name = "Fast gate", enforced_by = ["scripts/gate.py", "tests/support/ports.py", "tests/conformance/test_gate_selection.py", "tests/conformance/test_ports.py"] }
+24 = { name = "In-flight board", prose_reason = "the board lives in the claude.ai artifact store, outside any repo" }
+25 = { name = "No CI: the pre-push gate is the merge gate", enforced_by = ["lefthook.toml", "scripts/pre-push", "scripts/gate", "scripts/gate.py", "scripts/setup.py", ".claude/settings.json", "scripts/hooks/guard.py", "tests/conformance/test_no_ci.py"] }
+26 = { name = "Decide, don't ask: interrupts are mined weekly and settled up front", enforced_by = [".claude/settings.json", "scripts/hooks/dev_tools.py", "tests/conformance/test_autonomy_hooks.py"] }
+
+[[guard.bash]]
+pattern = '--no-verify|(^|\s)git\s+commit\b.*\s-[a-zA-Z]*n[a-zA-Z]*(\s|$)'
+reason = "the pre-push hook is the merge gate; skipping a git hook is a defect (directives 05, 19, 25)"
+
+[[guard.bash]]
+pattern = '(^|\s)git\s+push\b.*(\s--force|\s-[a-zA-Z]*f[a-zA-Z]*\b|\s\+\S)'
+reason = "a force push replaces what the gate passed; push a new commit instead (directives 05, 25)"
+
+[[guard.bash]]
+pattern = '(^|\s)git\s+push\b[^|;&]*[\s:](refs/heads/)?main(\s|$)'
+reason = "main moves only through the shared `land <branch...>`, which gates the combined tree first; without land, push the branch and a person merges it (directives 22, 23, 25)"
+
+[[guard.bash]]
+pattern = '(?i)core\.hookspath'
+reason = "core.hooksPath is lefthook's; pointing it elsewhere turns the merge gate off (directives 19, 25)"
+
+[[guard.bash]]
+pattern = '\bLEFTHOOK(_EXCLUDE)?='
+reason = "turning lefthook off skips the merge gate (directives 19, 25)"
+
+[[guard.bash]]
+pattern = '(^|\s)(cp|mv|rsync|tar|zip|ditto)\b[^|;&]*(\.(bak|orig|old)\b|\bbackups?/)'
+reason = "a backup is a git commit, never a copy in the tree (directive 05)"
+
+[[guard.bash]]
+pattern = '(^|\s)gh\s+repo\s+delete\b'
+reason = "deleting a repository is the owner's call, never an agent's"

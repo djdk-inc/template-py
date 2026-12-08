@@ -1,0 +1,50 @@
+# Project instructions
+
+The agent brief for this repo. Rules that code can check live in code; this file keeps only the rest. `enforcement.toml` maps each development directive ([djdk-inc/development](https://github.com/djdk-inc/development), the owner's private toolchain; optional) to its check, or to the reason it is still prose. The reasons behind the code live in `HISTORY.md`.
+
+## What this project is
+
+<One paragraph: what the project does, who it is for, and where it runs. The product truth lives in `PRODUCT.md`.>
+
+## Prose rules
+
+- Read `PRODUCT.md` and `HISTORY.md` before changing behavior.
+- Names and structure carry the meaning. A reason that would have been a comment goes in `HISTORY.md`.
+- A default config may ship; the user's own config lives outside the repo and overrides it.
+- A merge conflict goes back to the workstream that owns it; never resolve it by taking another workstream's files.
+- Keep end-to-end tests that drive the project as a user does. A unit test covers non-obvious pure logic only; delete tests that restate config, constants or library behavior.
+- Every user-reported bug becomes a test or eval case that fails before the fix.
+- Delete `tests/rendering/` and its `rendering` marker if the project has no rendered surface.
+- Never replace a published release artifact.
+
+## Checked rules
+
+What each check enforces is in its failure message.
+
+- Gate: `git push` runs `scripts/gate.py --pre-push` (lefthook → `scripts/pre-push` → `scripts/gate`), over what the push touches; `--full` runs everything. There is no CI: `ci.yml` and zizmor are kept disabled (`tests/conformance/test_no_ci.py`).
+- `main` moves only through the shared `land <branch...>`; `scripts/hooks/guard.py` denies pushing `main`, skipping hooks, force pushes and backup copies (rules in `enforcement.toml`).
+- Tree rules (`scripts/check.py`, tests in `tests/conformance/test_tree_rules.py`): Python only; `src/python/` holds code only; one config home (`pyproject.toml`, `lefthook.toml`); config is TOML; data is pointed to, never bundled (`repo.max_file_bytes` in `budgets.toml`); no backup copies; `CLAUDE.md` is a one-line shim; a derived project has no `<Placeholder>` left; no comments in TOML.
+- Same-change rules (`scripts/check.py --diff`, run by the gate on the pushed range): `src/` changes carry `PRODUCT.md` or `HISTORY.md`; new `scripts/` and `rules/` files carry `HISTORY.md`; a docs- or test-only change never bumps the version.
+- Code rules: ruff and pyright strict (`pyproject.toml`), including the security rules, `print`, and `argparse` (CLIs use Typer); ast-grep bans comments in Python, Bash and YAML (`rules/`). Every rule has a canary in `tests/conformance/test_canaries.py`.
+- Every tool runs as `uv run --frozen <tool>` (`tests/conformance/test_frozen_uv.py`); gitleaks runs as `.venv/bin/gitleaks`. semgrep is for governance, policy and taste: a rule moves prose → semgrep → ast-grep or ruff. `tools/semgrep.yml` holds the identity rules (development directive 15): no personal email address or home path in any changed file or pushed commit's author, committer or message, documents included (`tests/conformance/test_owner_identity.py`). The owner's own name, address and private project names live in `~/.config/semgrep/owner.yml`, outside every repo; the gate adds it when present and prints `skipped: owner rules` when not.
+- Feature requests: `PRODUCT.md` → Feature requests. A `done` FR is named by a test or eval, and every FR has a known status (`tests/conformance/test_fr_coverage.py`). `land` numbers `FR-NNN` headings.
+- Evals (`evals/run.py`): a regression, a failure, or a newly passing case missing from `evals/baseline.json` fails the gate.
+- Tests: each run gets its own `work/test-tmp/<run>` as `TMPDIR` (`tests/conftest.py`); servers bind port 0 or `free_port()` (`tests/conformance/test_ports.py`).
+- Budgets live in `budgets.toml`, each read by a check (`tests/conformance/test_budgets.py`).
+- Claude Code hooks (`.claude/settings.json`, `scripts/hooks/`): `guard.py` before each tool call, `after_edit.py` after each edit, `stop_gate.py` at each stop; `dev_tools.py` runs `autonomy hook stop` and `autonomy hook ask` when `autonomy` is installed, installs `autonomy` and `land` at SessionStart only with `TEMPLATE_DEV_TOOLS=1`, and otherwise prints a skip line (development directive 26: only a line with autonomy's owner marker reaches the owner).
+
+## Workflow
+
+```sh
+uv run --frozen python scripts/worktree.py <name>      # branch work/<name> + worktree ../<repo>-worktrees/<name>
+uv sync && uv run --frozen python scripts/setup.py     # in the new worktree; SessionStart also runs it
+uv run --frozen python scripts/gate.py --full          # everything; without --full, only what the diff touches
+git push -u origin HEAD                                # the pre-push gate runs; a green push is ready to land
+land work/a work/b                                     # gate the stacked branches, fast-forward main (optional toolchain)
+uv run --frozen python scripts/goal.py new <name> --outcome '<command>'   # a frozen goal checker (directive 01)
+uv run --frozen python scripts/release.py --bump patch|minor [--dry-run]  # from main only (directive 14)
+```
+
+- Every workstream runs in its own session, branch and worktree (development directive 16).
+- A goal checker holds the session to its outcomes and the definition of done; `echo <dir> > work/goal` makes the Stop hook run it too.
+- Go tools fail TLS checks in the macOS sandbox (`x509 OSStatus -26276`), so none run locally; `gh` runs outside the sandbox.

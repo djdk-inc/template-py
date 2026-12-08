@@ -1,0 +1,9 @@
+id: no-comments-bash
+language: bash
+severity: error
+message: "Comments are not allowed — remove it, or mark it '# exception: <reason>'."
+rule:
+  all:
+    - kind: comment
+    - not:
+        regex: '^#!|exception:'
