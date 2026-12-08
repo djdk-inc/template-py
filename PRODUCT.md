@@ -52,7 +52,7 @@ The owner publishes feature requests here and sticks an agent on them. This sect
 Copy this block for each request. Write `FR-NNN` in place of the number: write the row directly in this file, and the shared `land` allocates the next free number as the branch lands, so no two workstreams claim the same one (development directive 16).
 
 ```md
-### FR-NNN: <short title>
+### FR-1: <short title>
 
 - **Outcome:** <the user-visible result, in one sentence>
 - **Why:** <the problem it solves, with the evidence or report that raised it>
