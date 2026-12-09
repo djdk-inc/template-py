@@ -3,19 +3,24 @@ set -euo pipefail
 GATE="$(dirname "$0")/gate"
 zero=0000000000000000000000000000000000000000
 top=$(cd "$(git rev-parse --show-toplevel)" && pwd -P)
-land_tree="$(cd "$(git rev-parse --path-format=absolute --git-common-dir)" && pwd -P)/land/tree"
+land="$(cd "$(git rev-parse --path-format=absolute --git-common-dir)" && pwd -P)/land"
+trunk=$(git for-each-ref --count=1 --format='%(symref:lstrip=3)' 'refs/remotes/*/HEAD')
+if [ -z "$trunk" ]; then
+  echo "pre-push: no remote HEAD names the trunk; run \`git remote set-head origin --auto\`" >&2
+  exit 1
+fi
 input=$(cat)
 pushed=""
 refs=0
 while read -r _ local_sha remote_ref _; do
   [ -n "${local_sha:-}" ] || continue
   refs=$((refs + 1))
-  if [ "$remote_ref" = refs/heads/main ] && [ "$top" != "$land_tree" ]; then
-    echo "pre-push: main moves only through \`land <branch>\`, which gates main + branch first; push the branch and land it (goals/land.md)" >&2
+  if [ "$remote_ref" = "refs/heads/$trunk" ] && [ "$top" != "$land/tree" ]; then
+    echo "pre-push: $trunk moves only through \`land <branch>\`, which gates $trunk + branch first; push the branch and land it (goals/land.md)" >&2
     exit 1
   fi
   [ "$local_sha" = "$zero" ] && continue
-  case "$remote_ref" in refs/heads/*) pushed="$pushed $local_sha:$remote_ref" ;; esac
+  case "$remote_ref" in refs/heads/*) pushed="$pushed $local_sha:${remote_ref#refs/heads/}" ;; esac
 done <<<"$input"
 [ -n "$pushed" ] || [ "$refs" = 0 ] || exit 0
 
@@ -23,9 +28,8 @@ if [ -n "$input" ]; then printf '%s\n' "$input" | "$GATE" "$@"; else "$GATE" "$@
 
 head=$(git rev-parse HEAD)
 [ -z "$(git status --porcelain)" ] || exit 0
-records="$(git rev-parse --git-common-dir)/land/gate"
-mkdir -p "$records"
+mkdir -p "$land/gate"
 for pair in $pushed; do
   sha=${pair%%:*}
-  if [ "$sha" = "$head" ]; then echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) ${pair#*:}" >"$records/$sha"; fi
+  if [ "$sha" = "$head" ]; then echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) ${pair#*:}" >"$land/gate/$sha"; fi
 done

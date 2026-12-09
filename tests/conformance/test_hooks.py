@@ -197,13 +197,20 @@ def test_the_land_stop_hook_nudges_once_from_a_branch_with_only_git(tmp_path: Pa
     assert (let_through.returncode, let_through.stderr) == (0, "")
 
 
-def test_the_land_stop_hook_is_quiet_on_main_and_where_the_goal_is_absent(tmp_path: Path) -> None:
+def test_the_land_stop_hook_is_quiet_on_the_trunk_and_where_the_goal_is_absent(tmp_path: Path) -> None:
     repo = other_repo(tmp_path)
     assert (stop(repo, tmp_path).returncode, stop(repo, tmp_path).stderr) == (0, "")
     (repo / "goals").mkdir()
     (repo / "goals" / "test_land.py").write_text("")
-    subprocess.run(["git", "checkout", "-q", "-b", "main"], cwd=repo, check=True)
+    for args in (
+        ["update-ref", "refs/remotes/origin/trunk", "HEAD"],
+        ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"],
+        ["checkout", "-q", "-b", "trunk"],
+    ):
+        subprocess.run(["git", *args], cwd=repo, check=True)
     assert (stop(repo, tmp_path).returncode, stop(repo, tmp_path).stderr) == (0, "")
+    subprocess.run(["git", "checkout", "-q", "-b", "main"], cwd=repo, check=True)
+    assert stop(repo, tmp_path).returncode == 2
 
 
 def guard_command() -> str:

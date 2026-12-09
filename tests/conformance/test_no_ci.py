@@ -34,7 +34,10 @@ def test_the_pre_push_hook_is_the_gate() -> None:
     assert "scripts/gate.py --pre-push" in (ROOT / "scripts" / "gate").read_text(encoding="utf-8")
 
 
-def wrapper_repo(tmp_path: Path, gate_exit: int) -> tuple[Path, str]:
+TRUNK = "trunk"
+
+
+def wrapper_repo(tmp_path: Path, gate_exit: int, remote_head: bool = True) -> tuple[Path, str]:
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
     shutil.copy(ROOT / "scripts" / "pre-push", repo / "scripts" / "pre-push")
@@ -44,6 +47,11 @@ def wrapper_repo(tmp_path: Path, gate_exit: int) -> tuple[Path, str]:
     for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
         subprocess.run(["git", *args], cwd=repo, check=True)
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout
+    if remote_head:
+        subprocess.run(["git", "update-ref", f"refs/remotes/origin/{TRUNK}", "HEAD"], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "symbolic-ref", "refs/remotes/origin/HEAD", f"refs/remotes/origin/{TRUNK}"], cwd=repo, check=True
+        )
     return repo, head.strip()
 
 
@@ -66,22 +74,28 @@ def test_a_red_push_fails_and_writes_no_record(tmp_path: Path) -> None:
 def test_the_gate_record_names_the_branch_pushed_to(tmp_path: Path) -> None:
     repo, head = wrapper_repo(tmp_path, 0)
     assert push(repo, f"HEAD {head} refs/heads/work/x {'0' * 40}\n") == 0
-    assert (repo / ".git" / "land" / "gate" / head).read_text().split()[1] == "refs/heads/work/x"
+    assert (repo / ".git" / "land" / "gate" / head).read_text().split()[1] == "work/x"
 
 
-def test_main_moves_only_from_the_land_tree(tmp_path: Path) -> None:
+def test_the_trunk_moves_only_from_the_land_tree(tmp_path: Path) -> None:
     repo, head = wrapper_repo(tmp_path, 0)
     common = repo / ".git"
-    to_main = f"refs/heads/x {head} refs/heads/main {'0' * 40}\n"
+    to_main = f"refs/heads/x {head} refs/heads/{TRUNK} {'0' * 40}\n"
     assert push(repo, to_main) == 1
-    assert push(repo, f"(delete) {'0' * 40} refs/heads/main {head}\n") == 1
+    assert push(repo, f"(delete) {'0' * 40} refs/heads/{TRUNK} {head}\n") == 1
     assert not (common / "gate-ran").exists()
     assert not (common / "land" / "gate").exists()
     tree = common / "land" / "tree"
     subprocess.run(["git", "worktree", "add", "-q", "--detach", str(tree)], cwd=repo, check=True)
     assert push(tree, to_main) == 0
     assert (common / "gate-ran").is_file()
-    assert (common / "land" / "gate" / head).read_text().split()[1] == "refs/heads/main"
+    assert (common / "land" / "gate" / head).read_text().split()[1] == TRUNK
+
+
+def test_a_push_with_no_remote_head_is_refused_before_the_gate(tmp_path: Path) -> None:
+    repo, head = wrapper_repo(tmp_path, 0, remote_head=False)
+    assert push(repo, f"refs/heads/x {head} refs/heads/x {'0' * 40}\n") == 1
+    assert not (repo / ".git" / "gate-ran").exists()
 
 
 def test_a_push_of_only_deletes_or_tags_is_not_gated(tmp_path: Path) -> None:
