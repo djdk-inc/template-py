@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv sync --locked --quiet && uv run --frozen python scripts/setup.py --hook",
+            "command": "s=scripts/setup.py; d=$(git rev-parse --show-toplevel 2>/dev/null); [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv sync --locked --quiet && uv run --frozen python \"$s\" --hook",
             "timeout": 300,
             "statusMessage": "Installing the pre-push gate"
           }
@@ -48,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --frozen --quiet python scripts/hooks/dev_tools.py install",
+            "command": "s=scripts/hooks/dev_tools.py; d=$(git rev-parse --show-toplevel 2>/dev/null); [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --frozen --quiet python \"$s\" install",
             "timeout": 120,
             "statusMessage": "Installing land and autonomy if TEMPLATE_DEV_TOOLS=1"
           }
@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --frozen --quiet python scripts/hooks/guard.py",
+            "command": "s=scripts/hooks/guard.py; d=$(git rev-parse --show-toplevel 2>/dev/null); [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 2; }; cd \"$d\" && uv run --frozen --quiet python \"$s\"",
             "timeout": 30
           }
         ]
@@ -71,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --frozen --quiet python scripts/hooks/dev_tools.py hook ask",
+            "command": "s=scripts/hooks/dev_tools.py; d=$(git rev-parse --show-toplevel 2>/dev/null); [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --frozen --quiet python \"$s\" hook ask",
             "timeout": 30
           }
         ]
@@ -83,7 +83,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --frozen --quiet python scripts/hooks/after_edit.py",
+            "command": "s=scripts/hooks/after_edit.py; d=$(git rev-parse --show-toplevel 2>/dev/null); [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --frozen --quiet python \"$s\"",
             "timeout": 60
           }
         ]
@@ -94,12 +94,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --frozen --quiet python scripts/hooks/stop_gate.py",
+            "command": "s=scripts/hooks/stop_gate.py; d=$(git rev-parse --show-toplevel 2>/dev/null); [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --frozen --quiet python \"$s\"",
             "timeout": 600
           },
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --frozen --quiet python scripts/hooks/dev_tools.py hook stop",
+            "command": "s=scripts/hooks/dev_tools.py; d=$(git rev-parse --show-toplevel 2>/dev/null); [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --frozen --quiet python \"$s\" hook stop",
             "timeout": 30
           }
         ]

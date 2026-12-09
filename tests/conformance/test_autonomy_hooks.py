@@ -26,7 +26,7 @@ def commands(event: str, matcher: str | None = None) -> list[str]:
 
 def dev_tool_command(args: str) -> str:
     every = commands("SessionStart") + commands("PreToolUse", "AskUserQuestion") + commands("Stop")
-    found = [c for c in every if c.endswith(f"scripts/hooks/dev_tools.py {args}")]
+    found = [c for c in every if c.startswith("s=scripts/hooks/dev_tools.py;") and c.endswith(f'"$s" {args}')]
     assert len(found) == 1, f"no single hook runs dev_tools.py {args}"
     return found[0]
 

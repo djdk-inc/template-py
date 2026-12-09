@@ -4,6 +4,7 @@ import subprocess
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 HOOKS = ROOT / "scripts" / "hooks"
@@ -151,3 +152,86 @@ def test_after_edit_reports_a_comment(tmp_path: Path) -> None:
         target.unlink()
     assert '"block"' in result.stdout
     assert "no-comments" in result.stdout
+
+
+def settings_commands() -> list[str]:
+    settings = cast(dict[str, Any], json.loads((ROOT / ".claude" / "settings.json").read_text()))
+    groups = cast(dict[str, list[dict[str, Any]]], settings["hooks"])
+    return [
+        str(h["command"]) for event in groups.values() for g in event for h in cast(list[dict[str, Any]], g["hooks"])
+    ]
+
+
+def guard_command() -> str:
+    found = [c for c in settings_commands() if c.startswith("s=scripts/hooks/guard.py;")]
+    assert len(found) == 1, "no single hook runs the guard"
+    return found[0]
+
+
+def run_command(
+    command: str, cwd: Path, project_dir: Path, event: Mapping[str, object], path: str | None = None
+) -> subprocess.CompletedProcess[str]:
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(project_dir)} | ({"PATH": path} if path else {})
+    return subprocess.run(
+        ["/bin/sh", "-c", command],
+        input=json.dumps(event),
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def other_repo(tmp_path: Path) -> Path:
+    path = tmp_path / "scratch"
+    path.mkdir()
+    init_repo(path, "work/x")
+    return path
+
+
+def recording_uv(tmp_path: Path) -> tuple[str, Path]:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    record = tmp_path / "uv-cwd"
+    (bin_dir / "uv").write_text(f'#!/bin/sh\npwd > "{record}"\n')
+    (bin_dir / "uv").chmod(0o755)
+    return f"{bin_dir}:/usr/bin:/bin", record
+
+
+def test_every_hook_finds_the_repo_from_its_cwd_or_else_the_project_dir(tmp_path: Path) -> None:
+    path, record = recording_uv(tmp_path)
+    scratch = other_repo(tmp_path)
+    for cwd, project_dir in ((ROOT / "scripts", scratch), (scratch, ROOT)):
+        for command in settings_commands():
+            record.unlink(missing_ok=True)
+            result = run_command(command, cwd, project_dir, {}, path)
+            assert result.returncode == 0, (command, result.stderr)
+            assert Path(record.read_text().strip()).resolve() == ROOT, command
+
+
+def test_the_guard_judges_from_the_repo_when_the_project_dir_is_a_scratch_folder(tmp_path: Path) -> None:
+    scratch = other_repo(tmp_path)
+    push_main = {"tool_name": "Bash", "tool_input": {"command": "git push --force origin main"}}
+    status = {"tool_name": "Bash", "tool_input": {"command": "git status"}}
+    denied = run_command(guard_command(), ROOT / "scripts", scratch, push_main)
+    allowed = run_command(guard_command(), ROOT / "scripts", scratch, status)
+    assert (denied.returncode, allowed.returncode) == (0, 0), denied.stderr + allowed.stderr
+    assert '"deny"' in denied.stdout
+    assert '"deny"' not in allowed.stdout
+
+
+def test_a_hook_that_cannot_find_its_script_says_where_it_looked(tmp_path: Path) -> None:
+    path, record = recording_uv(tmp_path)
+    scratch = other_repo(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    for command in settings_commands():
+        result = run_command(command, scratch, elsewhere, {}, path)
+        script = command.split(";", 1)[0].removeprefix("s=")
+        assert result.returncode == (2 if script.endswith("guard.py") else 1), command
+        assert result.stderr.count("\n") == 1, result.stderr
+        assert script in result.stderr
+        assert str(elsewhere) in result.stderr
+        assert "Traceback" not in result.stderr
+        assert not record.exists()

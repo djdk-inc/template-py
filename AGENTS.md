@@ -31,7 +31,7 @@ What each check enforces is in its failure message.
 - Evals (`evals/run.py`): a regression, a failure, or a newly passing case missing from `evals/baseline.json` fails the gate.
 - Tests: each run gets its own `work/test-tmp/<run>` as `TMPDIR` (`tests/conftest.py`); servers bind port 0 or `free_port()` (`tests/conformance/test_ports.py`).
 - Budgets live in `budgets.toml`, each read by a check (`tests/conformance/test_budgets.py`).
-- Claude Code hooks (`.claude/settings.json`, `scripts/hooks/`): `guard.py` before each tool call, `after_edit.py` after each edit, `stop_gate.py` at each stop; `dev_tools.py` runs `autonomy hook stop` and `autonomy hook ask` when `autonomy` is installed, installs `autonomy` and `land` at SessionStart only with `TEMPLATE_DEV_TOOLS=1`, and otherwise prints a skip line (development directive 26: only a line with autonomy's owner marker reaches the owner).
+- Claude Code hooks (`.claude/settings.json`, `scripts/hooks/`) run from the git root of the session's cwd, else `CLAUDE_PROJECT_DIR`; a hook that finds its script in neither says where it looked, and the guard then denies the call. `guard.py` before each tool call, `after_edit.py` after each edit, `stop_gate.py` at each stop; `dev_tools.py` runs `autonomy hook stop` and `autonomy hook ask` when `autonomy` is installed, installs `autonomy` and `land` at SessionStart only with `TEMPLATE_DEV_TOOLS=1`, and otherwise prints a skip line (development directive 26: only a line with autonomy's owner marker reaches the owner).
 
 ## Workflow
 

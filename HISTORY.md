@@ -153,3 +153,12 @@ HOW TO USE THIS FILE
 - A documents-only push used to run nothing; it now runs this scan alone, because documents are where every one of the 12 lines was.
 - The public rules hold only shapes that name anyone: a personal mail domain, a home directory. The owner's own identifiers would leak by being listed in a public rule, so they live in `~/.config/semgrep/owner.yml` on the owner's machine. A session without it, such as a cloud VM, still runs the public rules and says `skipped: owner rules`.
 - The canaries in `tests/conformance/test_owner_identity.py` build their addresses and paths at run time, so the test file itself passes the full-tree scan.
+
+## Hooks find the repo from their cwd
+
+`.claude/settings.json`, `tests/conformance/test_hooks.py`, `tests/conformance/test_autonomy_hooks.py`
+
+- Every hook ran `cd "$CLAUDE_PROJECT_DIR" && uv run ... scripts/hooks/<hook>.py`. A desktop session started in a scratch folder and then moved into the repo keeps `CLAUDE_PROJECT_DIR` on the scratch folder, so every Bash and edit call failed with `can't open file '<scratch>/scripts/hooks/guard.py'`.
+- Each hook now takes the git root of its cwd when that root holds its script, else `CLAUDE_PROJECT_DIR`. The cwd comes first because it follows the session after a directory change; the variable stays as the fallback for a session that moved out of the repo.
+- When neither holds the script, the hook prints one line naming the script, both places it looked, and the fix. The guard exits 2, so the call is denied (directive 19). The other hooks exit 1: an exit 2 from the Stop hook would block every stop with no way out.
+- The resolver is inline in each command, not a shared script, because a shared script would be lost the same way.
