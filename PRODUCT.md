@@ -92,7 +92,7 @@ An agent picking up a feature request:
 - **Status:** done
 - **Source:** the toolchain review of 2026-12-08 (questions 1–4 and the TOML, YAML and Bash comment follow-up)
 
-### FR-NNN: Work is merged and landed
+### FR-3: Work is merged and landed
 
 - **Outcome:** A session's work ends on the trunk, through the gate and `land`, with its worktree and branches removed, and one test says whether that is true.
 - **Why:** Sessions stopped short of landing and waited on the owner; the old Stop gate and guard rules enforced steps, not the outcome (`goals/land.md`).
