@@ -78,3 +78,16 @@ An agent picking up a feature request:
 ### Queue
 
 <!-- New feature requests go here, in the format above. -->
+
+### FR-NNN: The template's own rules run as tools
+
+- **Outcome:** every rule the toolchain review checked (no comments, directives as checks, hooks for pushing and landing, ruff, ast-grep and uv in the gate) is enforced by a tool a test runs, not by prose.
+- **Why:** the 2026-12-08 toolchain review found comments left in the tree, directives kept as prose, and gate steps invoked more than one way; the fixes landed piecemeal and nothing proves them together.
+- **Acceptance:**
+  - A comment in a Python, Bash, YAML or TOML file is rejected by the repo's checkers, and a shebang is not.
+  - Every directive through `directives_through` in `enforcement.toml` names checks that exist in the tree, or gives a prose reason.
+  - A push runs the gate through the pre-push hook, and a red gate refuses the push.
+  - A push straight to main is refused before it leaves the machine.
+  - The full gate runs ruff lint and format, ast-grep, pyright, pytest and gitleaks, and every Python tool in it runs through `uv run --frozen`.
+- **Status:** in progress
+- **Source:** the toolchain review of 2026-12-08 (questions 1–4 and the TOML, YAML and Bash comment follow-up)
