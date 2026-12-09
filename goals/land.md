@@ -1,6 +1,6 @@
 # Goal: landed
 
-**Outcome.** This session's branch is on origin/main, passed the gate, and no branch or worktree of it is left behind.
+**Outcome.** This session's branch is on the trunk (the branch the remote's `HEAD` names), passed the gate, and no branch or worktree of it is left behind.
 
 **Test.** `uv run --frozen python goals/test_land.py [branch]` reads real git state through pygit2 (libgit2). `observe()` returns the facts as values, read through pygit2 objects: shas for the tip, the local branch, the pushed branch and the trunk; worktree paths and the dirty ones; and two booleans, `gated` and `on_trunk`. The trunk and its remote come from the remote's `HEAD` (`refs/remotes/<remote>/HEAD`), never a hardcoded `origin` or `main`. `Landing.state` turns those facts into one `State`, and that state is the exit code. The printed line is for the reader; the tests assert on values and exit codes, never on the line. The test reads local refs and makes no network call: `land` and `git push` keep them current. With no argument it checks the current branch. After the worktree is gone, run it from the main checkout and name the branch.
 
