@@ -1,8 +1,7 @@
-import json
 import os
 import re
+import shutil
 import subprocess
-import sys
 import tomllib
 from pathlib import Path
 
@@ -101,17 +100,38 @@ def test_fr_2_push(tmp_path: Path) -> None:
     assert (red != 0, green) == (True, 0)
 
 
-def guard(command: str) -> str:
-    event = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
-    out = run([sys.executable, "scripts/hooks/guard.py"], event).stdout.strip()
-    return json.loads(out)["hookSpecificOutput"]["permissionDecision"] if out else "allow"
-
-
-def test_fr_2_main() -> None:
+def test_fr_2_main(tmp_path: Path) -> None:
     assert "main" in ACCEPTANCE
-    refused = ["git push origin main", "git push origin HEAD:main", "git push origin refs/heads/main"]
-    allowed = ["git push origin work/fr-2", "git push -u origin HEAD"]
-    assert [guard(command) for command in refused + allowed] == ["deny"] * 3 + ["allow"] * 2
+    repo = tmp_path / "repo"
+    (repo / "scripts").mkdir(parents=True)
+    shutil.copy(ROOT / "scripts" / "pre-push", repo / "scripts" / "pre-push")
+    gate_stub = repo / "scripts" / "gate"
+    gate_stub.write_text('#!/bin/sh\ncat >/dev/null\ntouch "$(git rev-parse --git-common-dir)/gate-ran"\n')
+    gate_stub.chmod(0o755)
+    for args in (
+        ["init", "-q", "-b", "main"],
+        ["add", "-A"],
+        ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "x"],
+        ["update-ref", "refs/remotes/origin/main", "HEAD"],
+        ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"],
+    ):
+        subprocess.run(["git", *args], cwd=repo, check=True)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    ran = repo / ".git" / "gate-ran"
+    seen: list[tuple[int, bool]] = []
+    for local, sha, remote_ref in (
+        ("refs/heads/main", head, "refs/heads/main"),
+        ("HEAD", head, "refs/heads/main"),
+        ("(delete)", ZERO, "refs/heads/main"),
+        ("HEAD", head, "refs/heads/work/fr-2"),
+    ):
+        stdin = f"{local} {sha} {remote_ref} {ZERO}\n"
+        code = subprocess.run(
+            ["bash", "scripts/pre-push", "origin", "url"], cwd=repo, input=stdin, text=True
+        ).returncode
+        seen.append((code, ran.exists()))
+        ran.unlink(missing_ok=True)
+    assert seen == [(1, False), (1, False), (1, False), (0, True)]
 
 
 def test_fr_2_toolchain() -> None:

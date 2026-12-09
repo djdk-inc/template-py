@@ -33,7 +33,7 @@ def test_run_scratch_is_this_runs_own_temp_root(media: HostileMedia) -> None:
     assert tmp is not None
     assert tempfile.gettempdir() == tmp
     assert media.media_dir.is_relative_to(Path(tmp))
-    assert f"{Path('work') / 'test-tmp'}" in tmp
+    assert Path(tmp).is_relative_to(Path(__file__).resolve().parents[2] / "work" / "test-tmp")
 
 
 @pytest.mark.rendering

@@ -29,7 +29,7 @@ def test_every_fr_has_a_known_status() -> None:
 
 
 def evidence() -> str:
-    files = [*(ROOT / "tests").rglob("*.py"), *(ROOT / "evals").rglob("*.py")]
+    files = [*(ROOT / "tests").rglob("*.py"), *(ROOT / "evals").rglob("*.py"), *(ROOT / "goals").rglob("*.py")]
     return "\n".join(path.read_text(encoding="utf-8") for path in files if path.parent.name != "conformance")
 
 

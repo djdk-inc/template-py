@@ -91,3 +91,17 @@ An agent picking up a feature request:
   - The full gate runs ruff lint and format, ast-grep, pyright, pytest and gitleaks, and every Python tool in it runs through `uv run --frozen`.
 - **Status:** done
 - **Source:** the toolchain review of 2026-12-08 (questions 1–4 and the TOML, YAML and Bash comment follow-up)
+
+### FR-NNN: Work is merged and landed
+
+- **Outcome:** A session's work ends on the trunk, through the gate and `land`, with its worktree and branches removed, and one test says whether that is true.
+- **Why:** Sessions stopped short of landing and waited on the owner; the old Stop gate and guard rules enforced steps, not the outcome (`goals/land.md`).
+- **Acceptance:**
+  - `goals/test_land.py <branch>` exits 0 only when the branch's change is on the trunk, passed the gate, and no worktree, local branch or pushed branch is left; every other state exits with its own code and names the next action.
+  - A push to the trunk from anywhere but `land`'s scratch tree is refused, and with no remote `HEAD` every push is refused before the gate runs.
+  - A green push of a clean `HEAD` records the pushed branch, and the land test still finds that record after the branch is deleted.
+  - The Stop hook, with only git, cat and tr on `PATH`, blocks a session's first stop on a branch other than the trunk and lets the next one through; on the trunk, or without `goals/test_land.py`, it stays quiet.
+  - `scripts/release.py` moves the trunk only through `land`: it bumps the version on a `release/vX.Y.Z` branch, lands it, tags the landed commit, and deletes the branch.
+  - A session given the `/goal` line in `goals/land.md` takes a trivial change from branch to landed with zero interrupts.
+- **Status:** done
+- **Source:** the owner's "goals instead of gates" brief, 2026-12-08

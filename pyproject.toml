@@ -16,6 +16,7 @@ dev = [
     "zizmor",
     "lefthook",
     "pip-audit",
+    "pygit2>=1.21.0",
 ]
 
 [tool.uv]

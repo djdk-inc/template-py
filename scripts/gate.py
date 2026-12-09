@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOG_DIR = ROOT / "work" / "gate"
 DOCS = re.compile(r"(\.md$|^LICENSE$|^docs/)")
-TEST_FILE = re.compile(r"^tests/(?!conformance/|support/)(.+/)?test_[^/]+\.py$")
+TEST_FILE = re.compile(r"^(tests/(?!conformance/|support/)(.+/)?|goals/)test_[^/]+\.py$")
 EVALS = re.compile(r"^evals/")
 BUDGET = re.compile(r"perf|budget")
 NULL_SHA = re.compile(r"^0+$")
@@ -106,7 +106,7 @@ def changed_files(ranges: list[tuple[str, str]] | None) -> tuple[str, ...] | Non
 def test_files(root: Path) -> list[str]:
     return sorted(
         str(path.relative_to(root))
-        for path in (root / "tests").rglob("test_*.py")
+        for path in [*(root / "tests").rglob("test_*.py"), *(root / "goals").glob("test_*.py")]
         if not str(path.relative_to(root)).startswith("tests/conformance/")
     )
 
@@ -133,10 +133,13 @@ def shown(path: Path) -> str:
     return f"~/{path.relative_to(Path.home())}" if path.is_relative_to(Path.home()) else str(path)
 
 
-def skipped(rules: Path = SEMGREP_RULES, owner: Path = OWNER_RULES) -> list[str]:
+SKIPPED_REASON = {"semgrep": "no rules in", "owner rules": "none at"}
+
+
+def skipped(rules: Path = SEMGREP_RULES, owner: Path = OWNER_RULES) -> list[tuple[str, Path]]:
     if not semgrep([], rules, owner):
-        return [f"semgrep — no rules in {shown(rules)}"]
-    return [] if owner.is_file() else [f"owner rules — none at {shown(owner)}"]
+        return [("semgrep", rules)]
+    return [] if owner.is_file() else [("owner rules", owner)]
 
 
 def pushed_commits(base: str, head: str) -> str:
@@ -236,8 +239,8 @@ def describe(plan: Plan) -> None:
         sys.stdout.write(f"  concurrent: {step.name} — {' '.join(step.cmd)}\n")
     for step in plan.after:
         sys.stdout.write(f"  after:      {step.name} — {' '.join(step.cmd)}\n")
-    for line in skipped():
-        sys.stdout.write(f"  skipped:    {line}\n")
+    for rung, path in skipped():
+        sys.stdout.write(f"  skipped:    {rung} — {SKIPPED_REASON[rung]} {shown(path)}\n")
     sys.stdout.flush()
 
 

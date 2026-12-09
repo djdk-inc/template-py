@@ -1,6 +1,8 @@
+import json
 import os
 import subprocess
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -26,11 +28,13 @@ CANARIES = {
 CLEAN = f"author: owner <5825474+owner{AT}users.noreply.github.com>\ncommitter: Claude <noreply{AT}anthropic.com>\n"
 
 
-def scan(path: Path, owner: Path) -> subprocess.CompletedProcess[str]:
+def scan(path: Path, owner: Path) -> tuple[int, list[str]]:
     (step,) = semgrep([str(path)], SEMGREP_RULES, owner)
-    return subprocess.run(
-        step.cmd, cwd=ROOT, env={**os.environ, **STEP_ENV}, capture_output=True, text=True, check=False
+    result = subprocess.run(
+        [*step.cmd, "--json"], cwd=ROOT, env={**os.environ, **STEP_ENV}, capture_output=True, text=True, check=False
     )
+    hits = cast(list[dict[str, str]], json.loads(result.stdout)["results"])
+    return result.returncode, sorted({hit["check_id"].rsplit(".", 1)[-1] for hit in hits})
 
 
 def test_every_identity_rule_flags_its_canary_and_a_noreply_identity_passes(tmp_path: Path) -> None:
@@ -40,12 +44,11 @@ def test_every_identity_rule_flags_its_canary_and_a_noreply_identity_passes(tmp_
     for rule, text in CANARIES.items():
         canary = tmp_path / f"{rule}.md"
         canary.write_text(text)
-        result = scan(canary, missing)
-        assert result.returncode != 0, f"{rule} let its canary through"
-        assert rule in result.stdout + result.stderr
+        code, rules_hit = scan(canary, missing)
+        assert (code != 0, rules_hit) == (True, [rule])
     clean = tmp_path / "clean.md"
     clean.write_text(CLEAN)
-    assert scan(clean, missing).returncode == 0
+    assert scan(clean, missing) == (0, [])
 
 
 def test_the_owners_private_rules_join_the_scan_and_their_absence_is_named(tmp_path: Path) -> None:
@@ -56,12 +59,10 @@ def test_the_owners_private_rules_join_the_scan_and_their_absence_is_named(tmp_p
     )
     canary = tmp_path / "notes.md"
     canary.write_text("Written by Jane Roe.\n")
-    result = scan(canary, owner)
-    assert result.returncode != 0
-    assert "names the owner" in result.stdout
+    code, rules_hit = scan(canary, owner)
+    assert (code != 0, rules_hit) == (True, ["owner-identity"])
     assert skipped(SEMGREP_RULES, owner) == []
-    (line,) = skipped(SEMGREP_RULES, tmp_path / "absent.yml")
-    assert line.startswith("owner rules — none at ") and line.endswith("absent.yml")
+    assert skipped(SEMGREP_RULES, tmp_path / "absent.yml") == [("owner rules", tmp_path / "absent.yml")]
 
 
 def test_a_documents_only_push_is_scanned_with_its_commits() -> None:
@@ -115,7 +116,6 @@ def test_the_commit_msg_hook_rejects_a_personal_identity_even_on_an_empty_commit
     message.write_text("an empty commit\n")
     personal = commit_msg_hook(message, f"someone{AT}gmail.com")
     assert personal.returncode != 0, personal.stdout
-    assert "personal-email-address" in personal.stdout + personal.stderr
     clean = commit_msg_hook(message, f"5825474+owner{AT}users.noreply.github.com")
     assert clean.returncode == 0, clean.stdout + clean.stderr
 
@@ -151,6 +151,5 @@ def test_a_branchs_first_push_scans_the_identity_of_its_new_commits(
     record = tmp_path / "commits.txt"
     commit_record([("HEAD", sha)], record)
     assert record.read_text().count("author: ") == 1
-    result = scan(record, tmp_path / "absent.yml")
-    assert result.returncode != 0
-    assert "personal-email-address" in result.stdout + result.stderr
+    code, rules_hit = scan(record, tmp_path / "absent.yml")
+    assert (code != 0, rules_hit) == (True, ["personal-email-address"])

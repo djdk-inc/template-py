@@ -94,6 +94,11 @@
         "hooks": [
           {
             "type": "command",
+            "command": "i=$(tr -d ' \\t\\n'); case $i in *'\"stop_hook_active\":true'*) exit 0;; esac; b=$(git branch --show-current 2>/dev/null); m=$(git for-each-ref --count=1 --format='%(symref:lstrip=3)' 'refs/remotes/*/HEAD' 2>/dev/null); t=$(git rev-parse --show-toplevel 2>/dev/null)/goals/test_land.py; [ -n \"$b\" ] && [ \"$b\" != \"$m\" ] && [ -f \"$t\" ] || exit 0; echo \"land: this session's branch $b still exists, so it is not landed or is left behind. Run uv run --frozen python $t $b and do its next action, or say what blocks it.\" >&2; exit 2",
+            "timeout": 10
+          },
+          {
+            "type": "command",
             "command": "s=scripts/hooks/stop_gate.py; d=$(git rev-parse --show-toplevel 2>/dev/null); [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --frozen --quiet python \"$s\"",
             "timeout": 600
           },

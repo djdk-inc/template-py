@@ -1,5 +1,9 @@
+import json
 import subprocess
 from pathlib import Path
+from typing import cast
+
+from scripts.check import Rule, comment_failures
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CANARIES = {
@@ -14,14 +18,15 @@ MARKED = {
 }
 
 
-def scan(path: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [str(ROOT / ".venv" / "bin" / "ast-grep"), "scan", "--config", str(ROOT / "sgconfig.yml"), str(path)],
+def scan(path: Path) -> tuple[int, list[str]]:
+    result = subprocess.run(
+        [str(ROOT / ".venv" / "bin" / "ast-grep"), "scan", "--json", "--config", str(ROOT / "sgconfig.yml"), str(path)],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=False,
     )
+    return result.returncode, sorted({hit["ruleId"] for hit in cast(list[dict[str, str]], json.loads(result.stdout))})
 
 
 def check(path: Path) -> subprocess.CompletedProcess[str]:
@@ -43,32 +48,29 @@ def test_every_rule_rejects_its_canary(tmp_path: Path) -> None:
     for rule, (suffix, source) in CANARIES.items():
         canary = tmp_path / f"{rule.replace('-', '_')}{suffix}"
         canary.write_text(source)
-        result = scan(canary)
-        assert result.returncode != 0, f"{rule} let its canary through"
-        assert rule in result.stdout + result.stderr
+        assert scan(canary) == (1, [rule]), f"{rule} let its canary through"
 
 
 def test_a_marked_exception_passes(tmp_path: Path) -> None:
     for suffix, source in MARKED.items():
         canary = tmp_path / f"marked{suffix}"
         canary.write_text(source)
-        assert scan(canary).returncode == 0, f"{suffix}: a marked exception or shebang was rejected"
+        assert scan(canary) == (0, []), f"{suffix}: a marked exception or shebang was rejected"
 
 
 def test_the_extensionless_scripts_are_scanned_as_bash(tmp_path: Path) -> None:
     for script in ("pre-push", "gate"):
         canary = tmp_path / script
         canary.write_text(CANARIES["no-comments-bash"][1])
-        assert "no-comments-bash" in scan(canary).stdout, f"scripts/{script} is not scanned as Bash"
+        assert scan(canary)[1] == ["no-comments-bash"], f"scripts/{script} is not scanned as Bash"
 
 
 def test_toml_comments_are_rejected_outside_strings(tmp_path: Path) -> None:
     canary = tmp_path / "canary.toml"
     canary.write_text("# a comment\nkey = \"not # a comment\"\nother = '''\n# not a comment\n'''\n")
-    result = check(canary)
-    assert result.returncode != 0
-    assert "canary.toml:1: toml-comments" in result.stderr
-    assert "canary.toml:4" not in result.stderr
+    assert check(canary).returncode == 1
+    found = comment_failures(canary.parent, [canary.name])
+    assert [(f.rule, f.path, f.line) for f in found] == [(Rule.TOML_COMMENTS, "canary.toml", 1)]
 
 
 def test_toml_schema_and_marked_comments_pass(tmp_path: Path) -> None:
@@ -92,9 +94,18 @@ def test_every_ruff_policy_rule_rejects_its_canary(tmp_path: Path) -> None:
         canary = tmp_path / f"{code.lower()}.py"
         canary.write_text(source)
         result = subprocess.run(
-            [str(ROOT / ".venv" / "bin" / "ruff"), "check", "--config", str(ROOT / "pyproject.toml"), str(canary)],
+            [
+                str(ROOT / ".venv" / "bin" / "ruff"),
+                "check",
+                "--output-format",
+                "json",
+                "--config",
+                str(ROOT / "pyproject.toml"),
+                str(canary),
+            ],
             capture_output=True,
             text=True,
             check=False,
         )
-        assert code in result.stdout, f"{code} let its canary through"
+        hits = cast(list[dict[str, str]], json.loads(result.stdout))
+        assert code in {hit["code"] for hit in hits}, f"{code} let its canary through"

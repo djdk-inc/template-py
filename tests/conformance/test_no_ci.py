@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import subprocess
@@ -27,22 +28,44 @@ def pre_push_jobs() -> list[dict[str, object]]:
     return list(data["pre-push"]["jobs"])
 
 
-def test_the_pre_push_hook_is_the_gate() -> None:
+def test_the_pre_push_hook_is_the_gate(tmp_path: Path) -> None:
     gate = next(job for job in pre_push_jobs() if str(job["run"]).endswith("scripts/pre-push"))
     assert gate["use_stdin"] is True
     assert str(gate["run"]).startswith("unset $(git rev-parse --local-env-vars);")
-    assert "scripts/gate.py --pre-push" in (ROOT / "scripts" / "gate").read_text(encoding="utf-8")
+    record = tmp_path / "uv-args"
+    (tmp_path / "uv").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {record}\n')
+    (tmp_path / "uv").chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    subprocess.run(["bash", "scripts/gate", "--extra"], cwd=ROOT, env=env, input="", text=True, check=True)
+    assert record.read_text().split() == [
+        "run",
+        "--frozen",
+        "--quiet",
+        "python",
+        "scripts/gate.py",
+        "--pre-push",
+        "--extra",
+    ]
 
 
-def wrapper_repo(tmp_path: Path, gate_exit: int) -> tuple[Path, str]:
+TRUNK = "trunk"
+
+
+def wrapper_repo(tmp_path: Path, gate_exit: int, remote_head: bool = True) -> tuple[Path, str]:
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
     shutil.copy(ROOT / "scripts" / "pre-push", repo / "scripts" / "pre-push")
-    (repo / "scripts" / "gate").write_text(f"#!/bin/sh\ncat >/dev/null\nexit {gate_exit}\n", encoding="utf-8")
+    stub = f'#!/bin/sh\ncat >/dev/null\ntouch "$(git rev-parse --git-common-dir)/gate-ran"\nexit {gate_exit}\n'
+    (repo / "scripts" / "gate").write_text(stub, encoding="utf-8")
     (repo / "scripts" / "gate").chmod(0o755)
     for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
         subprocess.run(["git", *args], cwd=repo, check=True)
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout
+    if remote_head:
+        subprocess.run(["git", "update-ref", f"refs/remotes/origin/{TRUNK}", "HEAD"], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "symbolic-ref", "refs/remotes/origin/HEAD", f"refs/remotes/origin/{TRUNK}"], cwd=repo, check=True
+        )
     return repo, head.strip()
 
 

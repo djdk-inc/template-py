@@ -50,25 +50,30 @@ def parse_args(argv: list[str]) -> Options:
     return options
 
 
-def remote_main(root: Path) -> str:
-    parts = git(["ls-remote", "origin", "refs/heads/main"], root).split()
-    return parts[0] if parts else "(none)"
+def trunk_of(root: Path) -> tuple[str, str]:
+    named = git(["for-each-ref", "--count=1", "--format=%(symref:lstrip=2)", "refs/remotes/*/HEAD"], root)
+    if "/" not in named:
+        raise SystemExit("no remote HEAD names the trunk; run `git remote set-head origin --auto`")
+    remote, trunk = named.split("/", 1)
+    return remote, trunk
+
+
+def version_at(root: Path, ref: str) -> str:
+    return str(tomllib.loads(git(["show", f"{ref}:pyproject.toml"], root))["project"]["version"])
 
 
 def main() -> None:
     options = parse_args(sys.argv[1:])
     root = Path(git(["rev-parse", "--show-toplevel"], Path.cwd()))
-    branch = git(["branch", "--show-current"], root)
-    if branch != "main":
-        raise SystemExit(f"releases are cut from main, not {branch or '(detached HEAD)'}")
     if git(["status", "--porcelain"], root):
         raise SystemExit("working tree is dirty")
-    has_origin = "origin" in git(["remote"], root).splitlines()
-    if has_origin:
-        git(["fetch", "origin"], root)
-        local = git(["rev-parse", "HEAD"], root)
-        if remote_main(root) != local:
-            raise SystemExit(f"HEAD ({local}) differs from origin/main ({remote_main(root)}): land or pull first")
+    remote, trunk = trunk_of(root)
+    git(["fetch", remote], root)
+    local = git(["rev-parse", "HEAD"], root)
+    tracked = git(["rev-parse", f"{remote}/{trunk}"], root)
+    if local != tracked:
+        raise SystemExit(f"HEAD ({local}) is not {remote}/{trunk} ({tracked}): releases are cut from the trunk")
+    started_on = git(["branch", "--show-current"], root)
     pyproject = root / "pyproject.toml"
     raw = pyproject.read_text(encoding="utf-8")
     data = tomllib.loads(raw)
@@ -80,14 +85,19 @@ def main() -> None:
     x, y, z = int(parts[0]), int(parts[1]), int(parts[2])
     next_version = f"{x}.{y + 1}.0" if options.bump == "minor" else f"{x}.{y}.{z + 1}"
     tag = f"v{next_version}"
+    branch = f"release/{tag}"
     if git(["tag", "--list", tag], root):
         raise SystemExit(f"tag {tag} already exists locally")
-    if has_origin and git(["ls-remote", "--tags", "origin", tag], root):
-        raise SystemExit(f"tag {tag} already exists on origin")
-    sys.stdout.write(f"release plan: {name} {version} -> {next_version} ({options.bump} bump), tag {tag}\n")
+    if git(["ls-remote", "--tags", remote, tag], root):
+        raise SystemExit(f"tag {tag} already exists on {remote}")
+    sys.stdout.write(f"release plan: {name} {version} -> {next_version} ({options.bump} bump), {branch} via land\n")
     if options.dry_run:
         sys.stdout.write("dry run: nothing bumped, built, or published\n")
         return
+    lander = shutil.which("land")
+    if lander is None:
+        raise SystemExit("land is not on PATH: the trunk moves only through land (TEMPLATE_DEV_TOOLS=1 installs it)")
+    git(["switch", "--quiet", "-c", branch], root)
     updated, count = re.subn(r'^version = "[^"]+"', f'version = "{next_version}"', raw, count=1, flags=re.MULTILINE)
     if count != 1:
         raise SystemExit("could not find the version line in pyproject.toml")
@@ -99,14 +109,22 @@ def main() -> None:
     archive_base = str(release_dir / f"{name}-{next_version}")
     artifact = Path(shutil.make_archive(archive_base, "zip", root_dir=root / "dist", base_dir="."))
     git(["add", "pyproject.toml"], root)
-    git(["commit", "-m", f"release: {tag} ({options.bump})"], root)
-    git(["tag", "-a", tag, "-m", tag], root)
-    if has_origin:
-        git(["push", "origin", "main"], root)
-        git(["push", "origin", tag], root)
-        local = git(["rev-parse", "HEAD"], root)
-        if remote_main(root) != local:
-            raise SystemExit(f"push did not land: remote main is {remote_main(root)}, local is {local}")
+    git(["commit", "--quiet", "-m", f"release: {tag} ({options.bump})"], root)
+    git(["push", "--quiet", "-u", remote, branch], root)
+    run([lander, branch], root)
+    git(["fetch", remote], root)
+    landed = git(["rev-parse", f"{remote}/{trunk}"], root)
+    if version_at(root, landed) != next_version:
+        raise SystemExit(f"land did not take {branch}: {remote}/{trunk} is {landed} at {version_at(root, landed)}")
+    git(["tag", "-a", tag, "-m", tag, landed], root)
+    git(["push", "--quiet", remote, tag], root)
+    if started_on:
+        git(["switch", "--quiet", started_on], root)
+        git(["merge", "--quiet", "--ff-only", landed], root)
+    else:
+        git(["switch", "--quiet", "--detach", landed], root)
+    git(["branch", "--quiet", "-D", branch], root)
+    git(["push", "--quiet", remote, "--delete", branch], root)
     gh_args = ["gh", "release", "create", tag, str(artifact), "--title", tag]
     if options.notes is not None:
         gh_args += ["--notes-file", options.notes]

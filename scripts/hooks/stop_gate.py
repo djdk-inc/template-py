@@ -18,19 +18,6 @@ def repo_root(cwd: Path) -> Path | None:
     return Path(result.stdout.strip()) if result.returncode == 0 else None
 
 
-def base_ref(root: Path) -> str:
-    for ref in ("origin/main", "main"):
-        if git(root, ["rev-parse", "--verify", "--quiet", ref]).returncode == 0:
-            return ref
-    return "HEAD"
-
-
-def has_changes(root: Path, base: str) -> bool:
-    committed = git(root, ["diff", "--name-only", f"{base}...HEAD"]).stdout.strip()
-    working = git(root, ["status", "--porcelain", "--untracked-files=all"]).stdout.strip()
-    return bool(committed or working)
-
-
 def tail(text: str) -> str:
     return "\n".join(text.splitlines()[-TAIL_LINES:])
 
@@ -50,21 +37,6 @@ def goal_failures(root: Path) -> str | None:
     return None if result.returncode == 0 else tail(result.stdout + result.stderr)
 
 
-def gate_failures(root: Path) -> str | None:
-    base = base_ref(root)
-    if not has_changes(root, base):
-        return None
-    gate = root / "scripts" / "gate.py"
-    result = subprocess.run(
-        ["uv", "run", "--frozen", "--quiet", "python", str(gate), "--base", base],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return None if result.returncode == 0 else tail(result.stdout + result.stderr)
-
-
 def main() -> int:
     event = cast(dict[str, object], json.loads(sys.stdin.read() or "{}"))
     if event.get("stop_hook_active"):
@@ -73,9 +45,6 @@ def main() -> int:
     if root is None:
         return 0
     found: list[str] = []
-    gate = gate_failures(root)
-    if gate is not None:
-        found.append(f"The gate is red on this tree's diff:\n{gate}")
     goal = goal_failures(root)
     if goal is not None:
         found.append(f"The goal checker is red:\n{goal}")

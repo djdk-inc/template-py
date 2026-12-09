@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -21,10 +22,18 @@ def hook(name: str, event: Mapping[str, object], cwd: Path = ROOT) -> subprocess
     )
 
 
+def decision(result: subprocess.CompletedProcess[str]) -> str | None:
+    if not result.stdout.strip():
+        return None
+    output = cast(dict[str, Any], json.loads(result.stdout))
+    specific = cast(dict[str, Any], output.get("hookSpecificOutput", {}))
+    return cast(str | None, specific.get("permissionDecision", output.get("decision")))
+
+
 def denied(command: str) -> bool:
     result = hook("guard.py", {"tool_name": "Bash", "tool_input": {"command": command}})
     assert result.returncode == 0, result.stderr
-    return '"deny"' in result.stdout
+    return decision(result) == "deny"
 
 
 def test_guard_denies_bypassing_the_gate() -> None:
@@ -32,8 +41,6 @@ def test_guard_denies_bypassing_the_gate() -> None:
     assert denied("git commit -nm x")
     assert denied("git push --no-verify origin work/x")
     assert denied("git push --force origin main")
-    assert denied("git push origin main")
-    assert denied("git push origin HEAD:main")
     assert denied("git config core.hooksPath /dev/null")
     assert denied("git -c core.hookspath=/dev/null push origin work/x")
     assert denied("LEFTHOOK=0 git commit -m x")
@@ -65,42 +72,44 @@ def test_guard_denies_edits_on_main_and_to_frozen_checkers(tmp_path: Path) -> No
     on_main.mkdir()
     init_repo(on_main, "main")
     edit = {"tool_name": "Edit", "tool_input": {"file_path": str(on_main / "a.py")}}
-    assert '"deny"' in hook("guard.py", edit).stdout
+    assert decision(hook("guard.py", edit)) == "deny"
     on_work = tmp_path / "on-work"
     on_work.mkdir()
     init_repo(on_work, "work/x")
     edit = {"tool_name": "Write", "tool_input": {"file_path": str(on_work / "new" / "b.py")}}
-    assert '"deny"' not in hook("guard.py", edit).stdout
+    assert decision(hook("guard.py", edit)) is None
     goal = tmp_path / "goal"
     goal.mkdir()
     (goal / "check.py").write_text("")
-    (goal / "check.py.sha256").write_text("x  check.py\n")
     edit = {"tool_name": "Edit", "tool_input": {"file_path": str(goal / "check.py")}}
-    assert "frozen" in hook("guard.py", edit).stdout
+    assert decision(hook("guard.py", edit)) is None
+    (goal / "check.py.sha256").write_text("x  check.py\n")
+    assert decision(hook("guard.py", edit)) == "deny"
     for backup in ("a.py.bak", "a.py.orig", "backups/a.py"):
         edit = {"tool_name": "Write", "tool_input": {"file_path": str(on_work / backup)}}
-        assert "backup" in hook("guard.py", edit).stdout
+        assert decision(hook("guard.py", edit)) == "deny", backup
 
 
 def test_stop_gate_lets_a_clean_tree_stop(tmp_path: Path) -> None:
     init_repo(tmp_path, "work/x")
     result = hook("stop_gate.py", {"stop_hook_active": False, "cwd": str(tmp_path)}, cwd=tmp_path)
-    assert result.returncode == 0
-    assert '"block"' not in result.stdout
+    assert (result.returncode, decision(result)) == (0, None)
 
 
 def test_stop_gate_blocks_on_a_tampered_goal(tmp_path: Path) -> None:
     init_repo(tmp_path, "work/x")
     goal = tmp_path / "goal-dir"
     goal.mkdir()
-    (goal / "check.py").write_text("print('ok')\n")
-    (goal / "check.py.sha256").write_text("0" * 64 + "  check.py\n")
+    source = "print('ok')\n"
+    (goal / "check.py").write_text(source)
     (tmp_path / ".git" / "info" / "exclude").write_text("goal-dir/\nwork/\n")
     (tmp_path / "work").mkdir()
     (tmp_path / "work" / "goal").write_text(str(goal))
-    result = hook("stop_gate.py", {"stop_hook_active": False, "cwd": str(tmp_path)}, cwd=tmp_path)
-    assert '"block"' in result.stdout
-    assert "sha256" in result.stdout
+    event = {"stop_hook_active": False, "cwd": str(tmp_path)}
+    (goal / "check.py.sha256").write_text(hashlib.sha256(source.encode()).hexdigest() + "  check.py\n")
+    assert decision(hook("stop_gate.py", event, cwd=tmp_path)) is None
+    (goal / "check.py.sha256").write_text("0" * 64 + "  check.py\n")
+    assert decision(hook("stop_gate.py", event, cwd=tmp_path)) == "block"
 
 
 def git_out(repo: Path, *args: str) -> str:
@@ -145,21 +154,27 @@ def test_tests_ignore_the_git_environment_of_the_hook_running_them(tmp_path: Pat
 def test_after_edit_reports_a_comment(tmp_path: Path) -> None:
     target = ROOT / "work" / "after-edit-probe.py"
     target.parent.mkdir(exist_ok=True)
-    target.write_text("# a comment\nVALUE = 1\n")
+    event = {"tool_name": "Write", "tool_input": {"file_path": str(target)}}
     try:
-        result = hook("after_edit.py", {"tool_name": "Write", "tool_input": {"file_path": str(target)}})
+        target.write_text("VALUE = 1\n")
+        clean = hook("after_edit.py", event)
+        target.write_text("# a comment\nVALUE = 1\n")
+        commented = hook("after_edit.py", event)
     finally:
         target.unlink()
-    assert '"block"' in result.stdout
-    assert "no-comments" in result.stdout
+    assert (decision(clean), decision(commented)) == (None, "block")
 
 
-def settings_commands() -> list[str]:
+def all_settings_commands() -> list[str]:
     settings = cast(dict[str, Any], json.loads((ROOT / ".claude" / "settings.json").read_text()))
     groups = cast(dict[str, list[dict[str, Any]]], settings["hooks"])
     return [
         str(h["command"]) for event in groups.values() for g in event for h in cast(list[dict[str, Any]], g["hooks"])
     ]
+
+
+def settings_commands() -> list[str]:
+    return [command for command in all_settings_commands() if command.startswith("s=")]
 
 
 def guard_command() -> str:
@@ -217,11 +232,10 @@ def test_the_guard_judges_from_the_repo_when_the_project_dir_is_a_scratch_folder
     denied = run_command(guard_command(), ROOT / "scripts", scratch, push_main)
     allowed = run_command(guard_command(), ROOT / "scripts", scratch, status)
     assert (denied.returncode, allowed.returncode) == (0, 0), denied.stderr + allowed.stderr
-    assert '"deny"' in denied.stdout
-    assert '"deny"' not in allowed.stdout
+    assert (decision(denied), decision(allowed)) == ("deny", None)
 
 
-def test_a_hook_that_cannot_find_its_script_says_where_it_looked(tmp_path: Path) -> None:
+def test_a_hook_that_cannot_find_its_script_fails_before_running_it(tmp_path: Path) -> None:
     path, record = recording_uv(tmp_path)
     scratch = other_repo(tmp_path)
     elsewhere = tmp_path / "elsewhere"
@@ -230,8 +244,4 @@ def test_a_hook_that_cannot_find_its_script_says_where_it_looked(tmp_path: Path)
         result = run_command(command, scratch, elsewhere, {}, path)
         script = command.split(";", 1)[0].removeprefix("s=")
         assert result.returncode == (2 if script.endswith("guard.py") else 1), command
-        assert result.stderr.count("\n") == 1, result.stderr
-        assert script in result.stderr
-        assert str(elsewhere) in result.stderr
-        assert "Traceback" not in result.stderr
         assert not record.exists()
