@@ -89,7 +89,7 @@ An agent picking up a feature request:
   - A push runs the gate through the pre-push hook, and a red gate refuses the push.
   - A push straight to main is refused before it leaves the machine.
   - The full gate runs ruff lint and format, ast-grep, pyright, pytest and gitleaks, and every Python tool in it runs through `uv run --frozen`.
-- **Status:** in progress
+- **Status:** done
 - **Source:** the toolchain review of 2026-12-08 (questions 1–4 and the TOML, YAML and Bash comment follow-up)
 
 ### FR-3: Work is merged and landed
