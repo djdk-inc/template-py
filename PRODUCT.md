@@ -79,7 +79,7 @@ An agent picking up a feature request:
 
 <!-- New feature requests go here, in the format above. -->
 
-### FR-NNN: The template's own rules run as tools
+### FR-2: The template's own rules run as tools
 
 - **Outcome:** every rule the toolchain review checked (no comments, directives as checks, hooks for pushing and landing, ruff, ast-grep and uv in the gate) is enforced by a tool a test runs, not by prose.
 - **Why:** the 2026-12-08 toolchain review found comments left in the tree, directives kept as prose, and gate steps invoked more than one way; the fixes landed piecemeal and nothing proves them together.
