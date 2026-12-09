@@ -2,6 +2,8 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from scripts.gate import (
     COMMITS,
     ROOT,
@@ -11,6 +13,7 @@ from scripts.gate import (
     full_plan,
     plan_for,
     pushed_commits,
+    pushed_ranges,
     semgrep,
     skipped,
 )
@@ -115,3 +118,39 @@ def test_the_commit_msg_hook_rejects_a_personal_identity_even_on_an_empty_commit
     assert "personal-email-address" in personal.stdout + personal.stderr
     clean = commit_msg_hook(message, f"5825474+owner{AT}users.noreply.github.com")
     assert clean.returncode == 0, clean.stdout + clean.stderr
+
+
+def test_a_branchs_first_push_scans_the_identity_of_its_new_commits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    (tmp_path / "objects").mkdir()
+    monkeypatch.setenv("GIT_OBJECT_DIRECTORY", str(tmp_path / "objects"))
+    monkeypatch.setenv("GIT_ALTERNATE_OBJECT_DIRECTORIES", f"{common}/objects")
+    personal = {
+        f"GIT_{role}_{part}": value
+        for role in ("AUTHOR", "COMMITTER")
+        for part, value in (("NAME", "someone"), ("EMAIL", f"someone{AT}gmail.com"))
+    }
+    sha = subprocess.run(
+        ["git", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "first push"],
+        cwd=ROOT,
+        env=os.environ | personal,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    ranges = pushed_ranges(f"refs/heads/work/new {sha} refs/heads/work/new {'0' * 40}\n", "HEAD")
+    assert ranges == [("HEAD", sha)]
+    record = tmp_path / "commits.txt"
+    commit_record([("HEAD", sha)], record)
+    assert record.read_text().count("author: ") == 1
+    result = scan(record, tmp_path / "absent.yml")
+    assert result.returncode != 0
+    assert "personal-email-address" in result.stdout + result.stderr
