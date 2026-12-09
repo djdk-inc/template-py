@@ -183,3 +183,16 @@ HOW TO USE THIS FILE
 - A second commit, 86f8e1c, reached a branch's first push with a personal address: same race, since its branch predated the fix and its partial plan ran the conformance step too. Replayed through the fixed gate it is red; a first push (remote sha all zeros) is covered by its own test.
 - The commit-time check is a `commit-msg` job (`gate.py --commit-msg`): it scans the pending author, committer (`git var`) and message with the same rules. It is not a pre-commit job because lefthook skips pre-commit jobs when nothing is staged, so an empty commit would pass; `commit-msg` runs for every commit, and `--author` and `-c user.*` reach it through `git var`.
 - Known gap: lefthook skips the pre-push job when the push changes no files (a push of only empty commits), with no config key to force it (`--force` is a CLI flag only). `commit-msg` covers the identity of such commits when they are made here; a rebase or cherry-pick that rewrites the committer is not covered.
+
+## Goals replace gates: landed
+
+`goals/land.md`, `goals/test_land.py`, `scripts/pre-push`, `.claude/settings.json`, `scripts/hooks/stop_gate.py`, `enforcement.toml`, `scripts/gate.py`
+
+- The Python hooks interrupted sessions more than they helped. They ran uv and Python on every tool call and stop. One crashed on a stale `CLAUDE_PROJECT_DIR`. They blocked turns over other sessions' worktrees. The interrupts eval measured 0.9 interrupts per session and a self-advance rate of 0.25 over 2026-12-01..08.
+- The new pattern: each rule becomes an outcome with a test. The test checks real state and names the next action. Claude runs the actions, steered by a `/goal`. Hooks are plain-shell one-liners that point at the test. Enforcement lives at git: pre-push and `land`. "Landed" is the first rule moved over. The others stay as they are until this pattern has proved itself.
+- The test identifies the branch's tip from pre-push's gate record, which now names the pushed ref. The branch is deleted at the end, so the outcome must still be checkable without it. land's own gate run records `refs/heads/main`, and `land --auto` reads only that the record exists, so the format change breaks neither.
+- "On origin/main" means `git cherry` finds every commit's patch there, or a merge of the branch into main would change nothing. `cherry` alone misses squashes and conflicting context. `merge-tree` alone fails once main rewrites the same lines later. Either one is enough.
+- The guard's "no push to main" rule moved into pre-push. There it is checked by git for every client, not only for Claude's Bash tool. land skips hooks on its push to main because it has just gated that same commit in its scratch tree, so pre-push allows main only from that tree.
+- The Stop hook's cheap check is exact, not a heuristic. While the session stands on its branch, the branch exists, so the outcome cannot hold. The hook nudges once, and `stop_hook_active` lets the next stop through. It no longer runs the gate at stop: the gate runs at push, which is the only point where it decides anything.
+- The goal's fixtures live beside the goal and run in the gate (`goals/test_*.py` joins the test selection). This is so a goal and its test change together.
+

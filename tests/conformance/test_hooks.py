@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -32,8 +33,6 @@ def test_guard_denies_bypassing_the_gate() -> None:
     assert denied("git commit -nm x")
     assert denied("git push --no-verify origin work/x")
     assert denied("git push --force origin main")
-    assert denied("git push origin main")
-    assert denied("git push origin HEAD:main")
     assert denied("git config core.hooksPath /dev/null")
     assert denied("git -c core.hookspath=/dev/null push origin work/x")
     assert denied("LEFTHOOK=0 git commit -m x")
@@ -154,12 +153,58 @@ def test_after_edit_reports_a_comment(tmp_path: Path) -> None:
     assert "no-comments" in result.stdout
 
 
-def settings_commands() -> list[str]:
+def all_settings_commands() -> list[str]:
     settings = cast(dict[str, Any], json.loads((ROOT / ".claude" / "settings.json").read_text()))
     groups = cast(dict[str, list[dict[str, Any]]], settings["hooks"])
     return [
         str(h["command"]) for event in groups.values() for g in event for h in cast(list[dict[str, Any]], g["hooks"])
     ]
+
+
+def settings_commands() -> list[str]:
+    return [command for command in all_settings_commands() if command.startswith("s=")]
+
+
+def land_stop_command() -> str:
+    found = [c for c in all_settings_commands() if "goals/test_land.py" in c]
+    assert len(found) == 1, "no single Stop hook points at goals/test_land.py"
+    return found[0]
+
+
+def git_only_path(tmp_path: Path) -> str:
+    bin_dir = tmp_path / "git-only"
+    bin_dir.mkdir(exist_ok=True)
+    for tool in ("git", "cat", "tr"):
+        found = shutil.which(tool)
+        assert found, tool
+        if not (bin_dir / tool).exists():
+            (bin_dir / tool).symlink_to(found)
+    return str(bin_dir)
+
+
+def stop(cwd: Path, tmp_path: Path, active: bool = False) -> subprocess.CompletedProcess[str]:
+    event = {"hook_event_name": "Stop", "stop_hook_active": active, "cwd": str(cwd)}
+    return run_command(land_stop_command(), cwd, cwd, event, git_only_path(tmp_path))
+
+
+def test_the_land_stop_hook_nudges_once_from_a_branch_with_only_git(tmp_path: Path) -> None:
+    repo = other_repo(tmp_path)
+    (repo / "goals").mkdir()
+    (repo / "goals" / "test_land.py").write_text("")
+    nudged = stop(repo, tmp_path)
+    assert nudged.returncode == 2
+    assert "python3 goals/test_land.py work/x" in nudged.stderr
+    assert nudged.stderr.count("\n") == 1
+    assert stop(repo, tmp_path, active=True).returncode == 0
+
+
+def test_the_land_stop_hook_is_quiet_on_main_and_where_the_goal_is_absent(tmp_path: Path) -> None:
+    repo = other_repo(tmp_path)
+    assert (stop(repo, tmp_path).returncode, stop(repo, tmp_path).stderr) == (0, "")
+    (repo / "goals").mkdir()
+    (repo / "goals" / "test_land.py").write_text("")
+    subprocess.run(["git", "checkout", "-q", "-b", "main"], cwd=repo, check=True)
+    assert (stop(repo, tmp_path).returncode, stop(repo, tmp_path).stderr) == (0, "")
 
 
 def guard_command() -> str:

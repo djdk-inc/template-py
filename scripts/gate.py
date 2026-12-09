@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOG_DIR = ROOT / "work" / "gate"
 DOCS = re.compile(r"(\.md$|^LICENSE$|^docs/)")
-TEST_FILE = re.compile(r"^tests/(?!conformance/|support/)(.+/)?test_[^/]+\.py$")
+TEST_FILE = re.compile(r"^(tests/(?!conformance/|support/)(.+/)?|goals/)test_[^/]+\.py$")
 EVALS = re.compile(r"^evals/")
 BUDGET = re.compile(r"perf|budget")
 NULL_SHA = re.compile(r"^0+$")
@@ -106,7 +106,7 @@ def changed_files(ranges: list[tuple[str, str]] | None) -> tuple[str, ...] | Non
 def test_files(root: Path) -> list[str]:
     return sorted(
         str(path.relative_to(root))
-        for path in (root / "tests").rglob("test_*.py")
+        for path in [*(root / "tests").rglob("test_*.py"), *(root / "goals").glob("test_*.py")]
         if not str(path.relative_to(root)).startswith("tests/conformance/")
     )
 

@@ -62,6 +62,26 @@ def test_a_red_push_fails_and_writes_no_record(tmp_path: Path) -> None:
     assert not (repo / ".git" / "land" / "gate").exists()
 
 
+def test_the_gate_record_names_the_pushed_branch(tmp_path: Path) -> None:
+    repo, head = wrapper_repo(tmp_path, 0)
+    assert push(repo, f"refs/heads/work/x {head} refs/heads/work/x {'0' * 40}\n") == 0
+    assert (repo / ".git" / "land" / "gate" / head).read_text().split()[1] == "refs/heads/work/x"
+
+
+def test_main_moves_only_from_the_land_tree(tmp_path: Path) -> None:
+    repo, head = wrapper_repo(tmp_path, 0)
+    to_main = f"refs/heads/x {head} refs/heads/main {'0' * 40}\n"
+    refused = subprocess.run(
+        ["bash", "scripts/pre-push"], cwd=repo, input=to_main, text=True, capture_output=True, check=False
+    )
+    assert refused.returncode == 1
+    assert "land <branch>" in refused.stderr
+    assert push(repo, f"(delete) {'0' * 40} refs/heads/main {head}\n") == 1
+    tree = repo / ".git" / "land" / "tree"
+    subprocess.run(["git", "worktree", "add", "-q", "--detach", str(tree)], cwd=repo, check=True)
+    assert push(tree, to_main) == 0
+
+
 def test_a_push_of_only_deletes_or_tags_is_not_gated(tmp_path: Path) -> None:
     repo, head = wrapper_repo(tmp_path, 1)
     stdin = f"(delete) {'0' * 40} refs/heads/x {head}\nrefs/tags/v1 {head} refs/tags/v1 {'0' * 40}\n"

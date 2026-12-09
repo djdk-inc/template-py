@@ -22,7 +22,7 @@ directives_through = 26
 19 = { name = "Absence is not a pass", enforced_by = ["tests/conformance/test_enforcement.py", "tests/conformance/test_gate_selection.py", "tests/conformance/test_canaries.py"] }
 20 = { name = "Budgets are tests", enforced_by = ["budgets.toml", "tests/conformance/test_budgets.py", "scripts/gate.py"] }
 21 = { name = "One task, one VM", prose_reason = "a dispatch property of the frontend agent's sessions, not checkable inside one repo" }
-22 = { name = "Frontend owns the queue and landing", enforced_by = [".claude/settings.json", "scripts/hooks/guard.py"] }
+22 = { name = "Frontend owns the queue and landing", enforced_by = [".claude/settings.json", "scripts/pre-push", "goals/test_land.py"] }
 23 = { name = "Fast gate", enforced_by = ["scripts/gate.py", "tests/support/ports.py", "tests/conformance/test_gate_selection.py", "tests/conformance/test_ports.py"] }
 24 = { name = "In-flight board", prose_reason = "the board lives in the claude.ai artifact store, outside any repo" }
 25 = { name = "No CI: the pre-push gate is the merge gate", enforced_by = ["lefthook.toml", "scripts/pre-push", "scripts/gate", "scripts/gate.py", "scripts/setup.py", ".claude/settings.json", "scripts/hooks/guard.py", "tests/conformance/test_no_ci.py"] }
@@ -35,10 +35,6 @@ reason = "the pre-push hook is the merge gate; skipping a git hook is a defect (
 [[guard.bash]]
 pattern = '(^|\s)git\s+push\b.*(\s--force|\s-[a-zA-Z]*f[a-zA-Z]*\b|\s\+\S)'
 reason = "a force push replaces what the gate passed; push a new commit instead (directives 05, 25)"
-
-[[guard.bash]]
-pattern = '(^|\s)git\s+push\b[^|;&]*[\s:](refs/heads/)?main(\s|$)'
-reason = "main moves only through the shared `land <branch...>`, which gates the combined tree first; without land, push the branch and a person merges it (directives 22, 23, 25)"
 
 [[guard.bash]]
 pattern = '(?i)core\.hookspath'
