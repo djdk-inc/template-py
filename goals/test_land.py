@@ -2,24 +2,86 @@ import shutil
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
+from enum import IntEnum
 from pathlib import Path
 
 import pygit2
+import pytest
 from pygit2 import Commit, Oid, Repository, Signature
 from pygit2.enums import FetchPrune, SortMode
 
 MAIN = "refs/remotes/origin/main"
 PUSH = "`git push -u origin HEAD` (pre-push runs the gate); fix what it reports and push again"
+USAGE = 64
+
+
+class State(IntEnum):
+    LANDED = 0
+    NO_MAIN = 1
+    NO_BRANCH = 2
+    UNCOMMITTED = 3
+    GATE_RED = 4
+    NOT_PUSHED = 5
+    NOT_LANDED = 6
+    UNGATED = 7
+    LEFT_BEHIND = 8
 
 
 @dataclass(frozen=True)
-class Verdict:
-    ok: bool
-    reason: str
-    action: str = ""
+class Landing:
+    branch: str
+    main: Oid | None
+    tip: Oid | None
+    local: Oid | None
+    remote: Oid | None
+    worktrees: tuple[Path, ...]
+    dirty: tuple[Path, ...]
+    gated: bool
+    on_main: bool
+    checkout: Path
+
+    @property
+    def state(self) -> State:
+        if self.main is None:
+            return State.NO_MAIN
+        if self.tip is None:
+            return State.NO_BRANCH
+        if self.dirty:
+            return State.UNCOMMITTED
+        if not self.on_main:
+            if not self.gated:
+                return State.GATE_RED
+            return State.NOT_PUSHED if self.remote != self.tip else State.NOT_LANDED
+        if not self.gated:
+            return State.UNGATED
+        if self.worktrees or self.local or self.remote:
+            return State.LEFT_BEHIND
+        return State.LANDED
+
+    def cleanup(self) -> str:
+        steps = [f"git worktree remove {tree}" for tree in self.worktrees]
+        steps += [f"git branch -D {self.branch}"] if self.local else []
+        steps += [f"git push origin --delete {self.branch}"] if self.remote else []
+        return "`" + " && ".join([f"cd {self.checkout}", *steps]) + "`"
+
+    def next_action(self) -> str:
+        return {
+            State.LANDED: "none",
+            State.NO_MAIN: "`git fetch origin`, then run this again",
+            State.NO_BRANCH: f"commit on {self.branch}, then {PUSH}",
+            State.UNCOMMITTED: f"commit the changes in {', '.join(map(str, self.dirty))}",
+            State.GATE_RED: PUSH,
+            State.NOT_PUSHED: PUSH,
+            State.NOT_LANDED: f"`land {self.branch}`",
+            State.UNGATED: f"{self.branch} reached origin/main without a gate record; say how",
+            State.LEFT_BEHIND: self.cleanup(),
+        }[self.state]
 
     def line(self) -> str:
-        return f"PASS land: {self.reason}" if self.ok else f"FAIL land: {self.reason}; next: {self.action}"
+        state = self.state
+        verdict = "PASS" if state is State.LANDED else "FAIL"
+        tip = str(self.tip)[:10] if self.tip else "none"
+        return f"{verdict} land: {self.branch} {state.name.lower()} (tip {tip}); next: {self.next_action()}"
 
 
 def common(repo: Repository) -> Repository:
@@ -61,7 +123,11 @@ def checkouts(repo: Repository) -> Iterator[Repository]:
 
 
 def worktrees_of(repo: Repository, branch: str) -> list[Repository]:
-    return [tree for tree in checkouts(repo) if not tree.head_is_detached and tree.head.shorthand == branch]
+    return [
+        tree
+        for tree in checkouts(repo)
+        if not (tree.head_is_unborn or tree.head_is_detached) and tree.head.shorthand == branch
+    ]
 
 
 def own_commits(repo: Repository, tip: Oid, base: Oid | None) -> list[Commit]:
@@ -90,42 +156,35 @@ def fetch(repo: Repository) -> None:
     repo.remotes["origin"].fetch(prune=FetchPrune.PRUNE)
 
 
-def check(repo: Repository, branch: str) -> Verdict:
+def observe(repo: Repository, branch: str) -> Landing:
     main = commit_at(repo, MAIN)
-    if main is None:
-        return Verdict(False, "origin/main does not exist here", "`git fetch origin`, then run this again")
     local = commit_at(repo, f"refs/heads/{branch}")
     remote = commit_at(repo, f"refs/remotes/origin/{branch}")
     tip = local or remote or last_gated_tip(repo, branch)
-    if tip is None:
-        return Verdict(False, f"{branch} has no branch and no gate record", f"commit on {branch}, then {PUSH}")
     trees = worktrees_of(repo, branch)
-    dirty = [tree for tree in trees if tree.status(untracked_files="all")]
-    if dirty:
-        return Verdict(
-            False, f"{branch} has uncommitted changes in {Path(dirty[0].workdir)}", f"commit them on {branch}"
-        )
-    short = str(tip.id)[:10]
-    if not on_main(repo, main, tip):
-        if not gated(repo, tip.id):
-            return Verdict(False, f"the gate has not passed on {branch} at {short}", PUSH)
-        if remote is None or remote.id != tip.id:
-            return Verdict(False, f"{branch} at {short} passed the gate but is not on origin", PUSH)
-        return Verdict(False, f"{branch} at {short} passed the gate but is not on origin/main", f"`land {branch}`")
-    if not gated(repo, tip.id):
-        return Verdict(False, f"{branch} at {short} reached origin/main with no gate record", PUSH)
-    left = [f"worktree {Path(tree.workdir)}" for tree in trees]
-    left += [f"local branch {branch}"] if local else []
-    left += [f"origin/{branch}"] if remote else []
-    if left:
-        steps = [f"git worktree remove {Path(tree.workdir)}" for tree in trees]
-        steps += [f"git branch -D {branch}"] if local else []
-        steps += [f"git push origin --delete {branch}"] if remote else []
-        cleanup = " && ".join([f"cd {Path(common(repo).workdir)}", *steps])
-        return Verdict(False, f"{branch} is on origin/main but left behind: {', '.join(left)}", f"`{cleanup}`")
-    return Verdict(
-        True, f"{branch} is on origin/main ({str(main.id)[:10]}), gated at {short}, nothing of it left behind"
+    return Landing(
+        branch=branch,
+        main=main.id if main else None,
+        tip=tip.id if tip else None,
+        local=local.id if local else None,
+        remote=remote.id if remote else None,
+        worktrees=tuple(Path(tree.workdir) for tree in trees),
+        dirty=tuple(Path(tree.workdir) for tree in trees if tree.status(untracked_files="all")),
+        gated=tip is not None and gated(repo, tip.id),
+        on_main=main is not None and tip is not None and on_main(repo, main, tip),
+        checkout=Path(common(repo).workdir),
     )
+
+
+def main(argv: list[str], cwd: Path) -> int:
+    here = Repository(pygit2.discover_repository(str(cwd)) or str(cwd))
+    branch = argv[0] if argv else "" if here.head_is_detached else here.head.shorthand
+    if branch in ("", "main"):
+        sys.stderr.write("usage: uv run --frozen python goals/test_land.py <branch> (from main, name the branch)\n")
+        return USAGE
+    landing = observe(here, branch)
+    sys.stdout.write(landing.line() + "\n")
+    return landing.state
 
 
 SIGNATURE = Signature("t", "t@example.invalid")
@@ -144,129 +203,206 @@ def clone(tmp_path: Path) -> Repository:
     return repo
 
 
-def commit(tree: Repository, text: str) -> None:
+def commit(tree: Repository, text: str) -> Oid:
     (Path(tree.workdir) / "change.txt").write_text(f"{text}\n", encoding="utf-8")
     tree.index.add("change.txt")
     tree.index.write()
-    tree.create_commit("HEAD", SIGNATURE, SIGNATURE, text, tree.index.write_tree(), [tree.head.target])
+    return tree.create_commit("HEAD", SIGNATURE, SIGNATURE, text, tree.index.write_tree(), [tree.head.target])
 
 
 def work(repo: Repository, branch: str, *texts: str) -> Repository:
     start = commit_at(repo, MAIN)
     assert start is not None
     name = branch.replace("/", "-")
-    worktree = repo.add_worktree(name, str(Path(repo.workdir).parent / name), repo.branches.local.create(branch, start))
+    worktree = repo.add_worktree(
+        name,
+        str(Path(repo.workdir).parent / name),
+        repo.branches.local.create(branch, start),
+    )
     tree = Repository(worktree.path)
     for text in texts or (branch,):
         commit(tree, text)
     return tree
 
 
-def push_gated(tree: Repository, branch: str) -> Oid:
+def head(tree: Repository) -> Oid:
+    return tree.head.peel(Commit).id
+
+
+def push(tree: Repository, branch: str) -> Oid:
     tree.remotes["origin"].push([f"refs/heads/{branch}:refs/heads/{branch}"])
+    return head(tree)
+
+
+def gate(tree: Repository, branch: str) -> Oid:
     records = gate_records(tree)
     records.mkdir(parents=True, exist_ok=True)
-    sha = tree.head.peel(Commit).id
-    (records / str(sha)).write_text(f"2026-12-09T00:00:00Z refs/heads/{branch}\n", encoding="utf-8")
-    return sha
+    (records / str(head(tree))).write_text(f"2026-12-09T00:00:00Z refs/heads/{branch}\n", encoding="utf-8")
+    return head(tree)
 
 
-def land(repo: Repository, sha: Oid, squash: bool = False) -> None:
+def push_gated(tree: Repository, branch: str) -> Oid:
+    gate(tree, branch)
+    return push(tree, branch)
+
+
+def land(repo: Repository, sha: Oid, squash: bool = False) -> Oid:
     origin = Repository(repo.remotes["origin"].url or "")
-    main = origin.references["refs/heads/main"].peel(Commit)
+    start = origin.references["refs/heads/main"].peel(Commit)
     tip = origin[sha].peel(Commit)
-    picks = [tip] if squash else own_commits(origin, tip.id, origin.merge_base(main.id, tip.id))
-    head = main
+    picks = [tip] if squash else own_commits(origin, tip.id, origin.merge_base(start.id, tip.id))
+    landed = start
     for pick in picks:
         merged = (
-            origin.merge_commits(head, pick)
+            origin.merge_commits(landed, pick)
             if squash
-            else origin.merge_trees(pick.parents[0].tree, head.tree, pick.tree)
+            else origin.merge_trees(pick.parents[0].tree, landed.tree, pick.tree)
         )
-        landed = origin.create_commit(None, SIGNATURE, SIGNATURE, pick.message, merged.write_tree(origin), [head.id])
-        head = origin[landed].peel(Commit)
-    origin.references["refs/heads/main"].set_target(head.id)
+        created = origin.create_commit(
+            None,
+            SIGNATURE,
+            SIGNATURE,
+            pick.message,
+            merged.write_tree(origin),
+            [landed.id],
+        )
+        landed = origin[created].peel(Commit)
+    origin.references["refs/heads/main"].set_target(landed.id)
     fetch(repo)
+    return landed.id
 
 
 def clean_up(repo: Repository, tree: Repository, branch: str) -> None:
-    name = branch.replace("/", "-")
     shutil.rmtree(tree.workdir)
-    repo.lookup_worktree(name).prune(True)
+    repo.lookup_worktree(branch.replace("/", "-")).prune(True)
     repo.branches.local.delete(branch)
     repo.remotes["origin"].push([f":refs/heads/{branch}"])
 
 
-def test_not_landed(tmp_path: Path) -> None:
-    repo = clone(tmp_path)
-    push_gated(work(repo, "work/a"), "work/a")
-    verdict = check(repo, "work/a")
-    assert not verdict.ok
-    assert "is not on origin/main" in verdict.line()
-    assert verdict.line().endswith("next: `land work/a`")
+def test_no_main(tmp_path: Path) -> None:
+    repo = pygit2.init_repository(str(tmp_path / "alone"), initial_head="main")
+    seen = observe(repo, "work/a")
+    assert seen.main is None
+    assert seen.state is State.NO_MAIN
 
 
-def test_gate_red(tmp_path: Path) -> None:
-    repo = clone(tmp_path)
-    tree = work(repo, "work/a")
-    push_gated(tree, "work/a")
-    commit(tree, "red")
-    verdict = check(repo, "work/a")
-    assert not verdict.ok
-    assert verdict.reason == f"the gate has not passed on work/a at {str(tree.head.target)[:10]}"
-    assert "git push -u origin HEAD" in verdict.action
+def test_never_started(tmp_path: Path) -> None:
+    seen = observe(clone(tmp_path), "work/none")
+    assert (seen.tip, seen.local, seen.remote, seen.worktrees) == (None, None, None, ())
+    assert seen.state is State.NO_BRANCH
 
 
 def test_uncommitted(tmp_path: Path) -> None:
     repo = clone(tmp_path)
     tree = work(repo, "work/a")
     (Path(tree.workdir) / "more.txt").write_text("x\n", encoding="utf-8")
-    assert check(repo, "work/a").reason == f"work/a has uncommitted changes in {Path(tree.workdir)}"
+    seen = observe(repo, "work/a")
+    assert seen.dirty == (Path(tree.workdir),)
+    assert seen.state is State.UNCOMMITTED
+
+
+def test_gate_red(tmp_path: Path) -> None:
+    repo = clone(tmp_path)
+    tree = work(repo, "work/a")
+    pushed = push_gated(tree, "work/a")
+    red = commit(tree, "red")
+    seen = observe(repo, "work/a")
+    assert (seen.tip, seen.remote, seen.gated, seen.on_main) == (
+        red,
+        pushed,
+        False,
+        False,
+    )
+    assert seen.state is State.GATE_RED
+
+
+def test_not_pushed(tmp_path: Path) -> None:
+    repo = clone(tmp_path)
+    tip = gate(work(repo, "work/a"), "work/a")
+    seen = observe(repo, "work/a")
+    assert (seen.tip, seen.remote, seen.gated) == (tip, None, True)
+    assert seen.state is State.NOT_PUSHED
+
+
+def test_not_landed(tmp_path: Path) -> None:
+    repo = clone(tmp_path)
+    tip = push_gated(work(repo, "work/a"), "work/a")
+    seen = observe(repo, "work/a")
+    assert (seen.tip, seen.remote, seen.gated, seen.on_main) == (tip, tip, True, False)
+    assert seen.state is State.NOT_LANDED
+
+
+def test_landed_without_the_gate(tmp_path: Path) -> None:
+    repo = clone(tmp_path)
+    land(repo, push(work(repo, "work/a"), "work/a"))
+    seen = observe(repo, "work/a")
+    assert (seen.on_main, seen.gated) == (True, False)
+    assert seen.state is State.UNGATED
 
 
 def test_left_behind(tmp_path: Path) -> None:
     repo = clone(tmp_path)
-    land(repo, push_gated(work(repo, "work/a"), "work/a"))
-    verdict = check(repo, "work/a")
-    assert not verdict.ok
-    assert "left behind: worktree" in verdict.reason
-    assert "local branch work/a, origin/work/a" in verdict.reason
-    assert "git branch -D work/a && git push origin --delete work/a" in verdict.action
+    tree = work(repo, "work/a")
+    tip = push_gated(tree, "work/a")
+    land(repo, tip)
+    seen = observe(repo, "work/a")
+    assert (seen.on_main, seen.gated) == (True, True)
+    assert (seen.worktrees, seen.local, seen.remote) == (
+        (Path(tree.workdir),),
+        tip,
+        tip,
+    )
+    assert seen.state is State.LEFT_BEHIND
 
 
 def test_landed(tmp_path: Path) -> None:
     repo = clone(tmp_path)
     tree = work(repo, "work/a")
-    land(repo, push_gated(tree, "work/a"))
+    tip = push_gated(tree, "work/a")
+    landed = land(repo, tip)
     clean_up(repo, tree, "work/a")
-    verdict = check(repo, "work/a")
-    assert verdict.ok, verdict.line()
-    assert verdict.line().startswith("PASS land: work/a is on origin/main")
+    seen = observe(repo, "work/a")
+    assert (seen.tip, seen.main, seen.local, seen.remote, seen.worktrees) == (
+        tip,
+        landed,
+        None,
+        None,
+        (),
+    )
+    assert (seen.on_main, seen.gated) == (True, True)
+    assert seen.state is State.LANDED
 
 
 def test_landed_then_main_moved_on_the_same_lines(tmp_path: Path) -> None:
     repo = clone(tmp_path)
     land(repo, push_gated(work(repo, "work/a"), "work/a"))
     land(repo, push_gated(work(repo, "work/b", "rewritten"), "work/b"))
-    assert "left behind" in check(repo, "work/a").reason
+    assert observe(repo, "work/a").on_main
 
 
 def test_landed_as_a_squash(tmp_path: Path) -> None:
     repo = clone(tmp_path)
-    land(repo, push_gated(work(repo, "work/a", "one", "two"), "work/a"), squash=True)
-    assert "left behind" in check(repo, "work/a").reason
+    tip = push_gated(work(repo, "work/a", "one", "two"), "work/a")
+    landed = land(repo, tip, squash=True)
+    assert repo[landed].peel(Commit).parents[0].id != tip
+    assert observe(repo, "work/a").on_main
 
 
-def test_never_started(tmp_path: Path) -> None:
+def test_exit_code_is_the_state(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repo = clone(tmp_path)
-    assert "has no branch and no gate record" in check(repo, "work/none").reason
+    tree = work(repo, "work/a")
+    tip = push_gated(tree, "work/a")
+    assert main([], Path(tree.workdir)) == State.NOT_LANDED
+    land(repo, tip)
+    clean_up(repo, tree, "work/a")
+    assert main(["work/a"], Path(repo.workdir)) == State.LANDED
+    assert main([], Path(repo.workdir)) == USAGE
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split(" ", 3)[:3] for line in lines] == [
+        ["FAIL", "land:", "work/a"],
+        ["PASS", "land:", "work/a"],
+    ]
 
 
 if __name__ == "__main__":
-    here = Repository(pygit2.discover_repository(str(Path.cwd())) or ".")
-    named = sys.argv[1] if len(sys.argv) > 1 else "" if here.head_is_detached else here.head.shorthand
-    if named in ("", "main"):
-        raise SystemExit("usage: uv run --frozen python goals/test_land.py <branch> (from main, name the branch)")
-    verdict = check(here, named)
-    sys.stdout.write(verdict.line() + "\n")
-    sys.exit(0 if verdict.ok else 1)
+    sys.exit(main(sys.argv[1:], Path.cwd()))
