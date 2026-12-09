@@ -60,6 +60,7 @@ ZERO_INTERRUPTS = (
 )
 ACCEPTANCE = (VERDICT, TRUNK_ONLY_THROUGH_LAND, RECORD, STOP, RELEASE, ZERO_INTERRUPTS)
 NULL = "0" * 40
+FIXTURE_VERSION, RELEASED_VERSION = "41.0.0", "41.0.1"
 GOAL_COMMAND = re.compile(r"`([^`]+)`")
 
 
@@ -239,7 +240,7 @@ def fake_tools(tmp_path: Path, origin: Path) -> tuple[Path, Path]:
 def test_a_release_lands_through_land(tmp_path: Path, acceptance: str) -> None:
     repo = clone(tmp_path)
     here = Path(repo.workdir)
-    (here / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "0.1.0"\n')
+    (here / "pyproject.toml").write_text(f'[project]\nname = "x"\nversion = "{FIXTURE_VERSION}"\n')
     repo.index.add("pyproject.toml")
     repo.index.write()
     start = repo.create_commit("HEAD", SIGNATURE, SIGNATURE, "x", repo.index.write_tree(), [repo.head.target])
@@ -261,13 +262,14 @@ def test_a_release_lands_through_land(tmp_path: Path, acceptance: str) -> None:
     origin = origin_of(repo)
     trunk = origin.branches.local[TRUNK].peel(Commit)
     assert trunk.parents[0].id == start
-    assert origin.references["refs/tags/v0.1.1"].peel(Commit).id == trunk.id
-    assert tomllib.loads(trunk.tree["pyproject.toml"].peel(Blob).data.decode())["project"]["version"] == "0.1.1"
+    assert origin.references[f"refs/tags/v{RELEASED_VERSION}"].peel(Commit).id == trunk.id
+    released = tomllib.loads(trunk.tree["pyproject.toml"].peel(Blob).data.decode())["project"]
+    assert released["version"] == RELEASED_VERSION
     assert [name for name in origin.branches.local if name.startswith("release/")] == []
     assert [name for name in repo.branches.local if name.startswith("release/")] == []
     assert [line.split()[:4] for line in calls.read_text().splitlines()][:2] == [
-        ["land", "release/v0.1.1"],
-        ["gh", "release", "create", "v0.1.1"],
+        ["land", f"release/v{RELEASED_VERSION}"],
+        ["gh", "release", "create", f"v{RELEASED_VERSION}"],
     ]
 
 
