@@ -192,10 +192,9 @@ def test_the_land_stop_hook_nudges_once_from_a_branch_with_only_git(tmp_path: Pa
     (repo / "goals").mkdir()
     (repo / "goals" / "test_land.py").write_text("")
     nudged = stop(repo, tmp_path)
-    assert nudged.returncode == 2
-    assert "uv run --frozen python goals/test_land.py work/x" in nudged.stderr
-    assert nudged.stderr.count("\n") == 1
-    assert stop(repo, tmp_path, active=True).returncode == 0
+    assert (nudged.returncode, nudged.stderr != "") == (2, True)
+    let_through = stop(repo, tmp_path, active=True)
+    assert (let_through.returncode, let_through.stderr) == (0, "")
 
 
 def test_the_land_stop_hook_is_quiet_on_main_and_where_the_goal_is_absent(tmp_path: Path) -> None:

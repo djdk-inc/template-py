@@ -38,7 +38,8 @@ def wrapper_repo(tmp_path: Path, gate_exit: int) -> tuple[Path, str]:
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
     shutil.copy(ROOT / "scripts" / "pre-push", repo / "scripts" / "pre-push")
-    (repo / "scripts" / "gate").write_text(f"#!/bin/sh\ncat >/dev/null\nexit {gate_exit}\n", encoding="utf-8")
+    stub = f'#!/bin/sh\ncat >/dev/null\ntouch "$(git rev-parse --git-common-dir)/gate-ran"\nexit {gate_exit}\n'
+    (repo / "scripts" / "gate").write_text(stub, encoding="utf-8")
     (repo / "scripts" / "gate").chmod(0o755)
     for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
         subprocess.run(["git", *args], cwd=repo, check=True)
@@ -70,16 +71,17 @@ def test_the_gate_record_names_the_branch_pushed_to(tmp_path: Path) -> None:
 
 def test_main_moves_only_from_the_land_tree(tmp_path: Path) -> None:
     repo, head = wrapper_repo(tmp_path, 0)
+    common = repo / ".git"
     to_main = f"refs/heads/x {head} refs/heads/main {'0' * 40}\n"
-    refused = subprocess.run(
-        ["bash", "scripts/pre-push"], cwd=repo, input=to_main, text=True, capture_output=True, check=False
-    )
-    assert refused.returncode == 1
-    assert "land <branch>" in refused.stderr
+    assert push(repo, to_main) == 1
     assert push(repo, f"(delete) {'0' * 40} refs/heads/main {head}\n") == 1
-    tree = repo / ".git" / "land" / "tree"
+    assert not (common / "gate-ran").exists()
+    assert not (common / "land" / "gate").exists()
+    tree = common / "land" / "tree"
     subprocess.run(["git", "worktree", "add", "-q", "--detach", str(tree)], cwd=repo, check=True)
     assert push(tree, to_main) == 0
+    assert (common / "gate-ran").is_file()
+    assert (common / "land" / "gate" / head).read_text().split()[1] == "refs/heads/main"
 
 
 def test_a_push_of_only_deletes_or_tags_is_not_gated(tmp_path: Path) -> None:

@@ -14,6 +14,7 @@ The agent brief for this repo. Rules that code can check live in code; this file
 - A merge conflict goes back to the workstream that owns it; never resolve it by taking another workstream's files.
 - Keep end-to-end tests that drive the project as a user does. A unit test covers non-obvious pure logic only; delete tests that restate config, constants or library behavior.
 - Every user-reported bug becomes a test or eval case that fails before the fix.
+- Tests assert ground truth: exit codes, shas, refs, paths, files, parsed values and side effects. Never a phrase of a message, log or description; a message is for its reader.
 - Delete `tests/rendering/` and its `rendering` marker if the project has no rendered surface.
 - Never replace a published release artifact.
 
