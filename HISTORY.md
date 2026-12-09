@@ -162,3 +162,15 @@ HOW TO USE THIS FILE
 - Each hook now takes the git root of its cwd when that root holds its script, else `CLAUDE_PROJECT_DIR`. The cwd comes first because it follows the session after a directory change; the variable stays as the fallback for a session that moved out of the repo.
 - When neither holds the script, the hook prints one line naming the script, both places it looked, and the fix. The guard exits 2, so the call is denied (directive 19). The other hooks exit 1: an exit 2 from the Stop hook would block every stop with no way out.
 - The resolver is inline in each command, not a shared script, because a shared script would be lost the same way.
+
+## Interrupts are measured before hooks change (2026-12-08)
+
+`evals/interrupts.py`, `evals/fixtures/interrupts/`, `tests/e2e/test_interrupts.py`
+
+- Ground: the dev system halted on its own hooks. A stale project dir crashed the guard on every tool call, and the directive-26 Stop block forced actions that the auto-mode classifier then denied. Moving the hooks from blocking to steering needs a baseline.
+- The eval reads transcripts only. It counts six kinds of interrupt and names the rule that fired for each: guard rule, Stop-hook directive, classifier reason, or the settings deny rule.
+- Each kind is recognized by the shape Claude Code writes, not by guessing: `toolDenialKind`, `hook_blocking_error`, `hook_non_blocking_error` and `hook_cancelled` attachments, and the `PreToolUse:<tool> hook error:` prefix. A body that reads as an error (traceback, missing file) is a crash; any other body is a decision.
+- A "has been denied" result arrives in a median of 28 ms, so the eval treats it as a deny rule firing, not a person, and matches it to `permissions.deny` in the settings file.
+- Excerpts go through the owner rules in `~/.config/semgrep/owner.yml`, the same ones the gate's identity scan uses, so a report never names the owner. Emails, tokens, key assignments and home paths are redacted as well.
+- A run's report quotes the owner's own sessions, so it stays outside this public repo; only the eval, its synthetic fixtures and its test are committed.
+- The fixtures are synthetic, one session per kind. The redaction test builds its email, token and home path at run time so that the test file passes the identity scan.

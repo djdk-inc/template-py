@@ -1,0 +1,6 @@
+{"type":"user","timestamp":"2026-11-20T12:00:00Z","message":{"role":"user","content":"Old work."}}
+{"type":"assistant","timestamp":"2026-11-20T12:00:01Z","message":{"role":"assistant","content":[{"type":"text","text":"Should I start?"}]}}
+{"type":"user","timestamp":"2026-12-07T09:00:00Z","message":{"role":"user","content":"What is two plus two?"}}
+{"type":"assistant","timestamp":"2026-12-07T09:00:01Z","isSidechain":true,"message":{"role":"assistant","content":[{"type":"tool_use","id":"s1","name":"Bash","input":{"command":"rm -rf x"}}]}}
+{"type":"user","timestamp":"2026-12-07T09:00:02Z","isSidechain":true,"toolDenialKind":"automode-blocked","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"s1","is_error":true,"content":"Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Destructive or Unwanted Actions]."}]}}
+{"type":"assistant","timestamp":"2026-12-07T09:00:03Z","message":{"role":"assistant","content":[{"type":"text","text":"Four."}]}}

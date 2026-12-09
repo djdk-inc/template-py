@@ -1,0 +1,4 @@
+{"type":"user","timestamp":"2026-12-07T10:00:00Z","message":{"role":"user","content":"Which database should I use?"}}
+{"type":"assistant","timestamp":"2026-12-07T10:00:01Z","message":{"role":"assistant","content":[{"type":"text","text":"It depends on the workload.\nWhich project is this for?"}]}}
+{"type":"user","timestamp":"2026-12-07T10:01:00Z","message":{"role":"user","content":"The demo one."}}
+{"type":"assistant","timestamp":"2026-12-07T10:01:01Z","message":{"role":"assistant","content":[{"type":"text","text":"Here is the plan.\nShould I apply it?"}]}}
