@@ -1,6 +1,6 @@
+import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 from scripts.gate import ROOT, STEP_ENV, plan_for, pushed_ranges, semgrep, skipped
@@ -81,12 +81,8 @@ def test_semgrep_runs_only_when_its_rules_file_holds_a_rule(tmp_path: Path) -> N
 def test_an_empty_semgrep_rung_is_skipped_and_named(tmp_path: Path) -> None:
     rules = tmp_path / "semgrep.yml"
     rules.write_text("rules: []\n")
-    (line,) = skipped(rules)
-    assert line.startswith("semgrep — no rules in ") and line.endswith("semgrep.yml")
-    plan = subprocess.run(
-        [sys.executable, "scripts/gate.py", "--full", "--dry-run"], cwd=ROOT, capture_output=True, text=True, check=True
-    ).stdout
-    assert "concurrent: semgrep" in plan
+    assert skipped(rules) == [("semgrep", rules)]
+    assert "semgrep" in names((), full=True)[1]
 
 
 def test_a_semgrep_rule_runs_and_rejects_its_canary(tmp_path: Path) -> None:
@@ -99,7 +95,7 @@ def test_a_semgrep_rule_runs_and_rejects_its_canary(tmp_path: Path) -> None:
     canary.write_text("eval('1')\n")
     (step,) = semgrep([str(canary)], rules)
     result = subprocess.run(
-        step.cmd, cwd=ROOT, env={**os.environ, **STEP_ENV}, capture_output=True, text=True, check=False
+        [*step.cmd, "--json"], cwd=ROOT, env={**os.environ, **STEP_ENV}, capture_output=True, text=True, check=False
     )
     assert result.returncode != 0
-    assert "canary-no-eval fired" in result.stdout + result.stderr
+    assert [hit["check_id"].rsplit(".", 1)[-1] for hit in json.loads(result.stdout)["results"]] == ["canary-no-eval"]

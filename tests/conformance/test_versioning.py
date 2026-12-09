@@ -1,23 +1,19 @@
 import subprocess
-import sys
 import tomllib
 from pathlib import Path
 
-from scripts.check import diff_failures
+import pytest
+
+from scripts.check import Failure, Rule, diff_failures
+from scripts.release import parse_args
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def test_release_refuses_a_major_bump() -> None:
-    result = subprocess.run(
-        [sys.executable, "scripts/release.py", "--bump", "major", "--dry-run"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode != 0
-    assert "named release" in result.stdout + result.stderr
+    assert [parse_args(["--bump", bump]).bump for bump in ("patch", "minor")] == ["patch", "minor"]
+    with pytest.raises(SystemExit):
+        parse_args(["--bump", "major", "--dry-run"])
 
 
 def test_version_is_x_y_z() -> None:
@@ -41,6 +37,4 @@ def test_a_docs_or_test_only_change_does_not_bump_the_version(tmp_path: Path) ->
     assert diff_failures(tmp_path, "base...HEAD") == []
     (tmp_path / "README.md").write_text("y\n")
     commit("docs")
-    assert diff_failures(tmp_path, "base...HEAD") == [
-        "base...HEAD: a docs- or test-only change bumps the version; it moves only at release"
-    ]
+    assert diff_failures(tmp_path, "base...HEAD") == [Failure(Rule.DOCS_ONLY_BUMP, "base...HEAD")]

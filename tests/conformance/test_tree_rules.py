@@ -2,6 +2,8 @@ import subprocess
 from pathlib import Path
 
 from scripts.check import (
+    Failure,
+    Rule,
     backup_failures,
     config_failures,
     data_failures,
@@ -24,7 +26,13 @@ def test_this_tree_passes_every_rule() -> None:
 def test_config_is_toml_in_one_home() -> None:
     assert config_failures(["pyproject.toml", "sgconfig.yml", "rules/x.yml", ".github/workflows/ci.yml"]) == []
     bad = ["setup.cfg", "ruff.toml", "app.ini", "config/app.yaml", "settings.xml"]
-    assert [line.split(":")[0] for line in config_failures(bad)] == bad
+    assert [(f.rule, f.path) for f in config_failures(bad)] == [
+        (Rule.SECOND_CONFIG_HOME, "setup.cfg"),
+        (Rule.SECOND_CONFIG_HOME, "ruff.toml"),
+        (Rule.CONFIG_IS_TOML, "app.ini"),
+        (Rule.CONFIG_IS_TOML, "config/app.yaml"),
+        (Rule.CONFIG_IS_TOML, "settings.xml"),
+    ]
 
 
 def test_data_is_pointed_to_never_bundled(tmp_path: Path) -> None:
@@ -34,32 +42,42 @@ def test_data_is_pointed_to_never_bundled(tmp_path: Path) -> None:
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "rows.csv").write_bytes(b"x")
     paths = ["data/rows.jsonl", "tests/rows.csv", "big.txt", "uv.lock", "small.py"]
-    assert [line.split(":")[0] for line in data_failures(tmp_path, paths, 10)] == ["data/rows.jsonl", "big.txt"]
+    assert [(f.rule, f.path) for f in data_failures(tmp_path, paths, 10)] == [
+        (Rule.DATA_BUNDLED, "data/rows.jsonl"),
+        (Rule.FILE_TOO_BIG, "big.txt"),
+    ]
 
 
 def test_backups_are_commits_never_copies() -> None:
     bad = ["a.py.bak", "a.orig", "notes~", "backups/a.py", "dist.zip", "a.bak.py"]
-    assert [line.split(":")[0] for line in backup_failures([*bad, "src/python/main.py", "backup.py"])] == bad
+    assert backup_failures([*bad, "src/python/main.py", "backup.py"]) == [
+        Failure(Rule.BACKUP_COPY, path) for path in bad
+    ]
 
 
 def test_src_holds_code_only_split_by_language() -> None:
     good = ["src/python/main.py", "src/python/pkg/py.typed", "scripts/gate.py"]
     bad = ["src/main.py", "src/python/data.json", "src/go/main.go", "scripts/x.ts"]
-    assert [line.split(":")[0] for line in layout_failures([*good, *bad])] == bad
+    assert [(f.rule, f.path) for f in layout_failures([*good, *bad])] == [
+        (Rule.SRC_LAYOUT, "src/main.py"),
+        (Rule.SRC_LAYOUT, "src/python/data.json"),
+        (Rule.SRC_LAYOUT, "src/go/main.go"),
+        (Rule.PYTHON_ONLY, "scripts/x.ts"),
+    ]
 
 
 def test_claude_md_is_a_one_line_shim(tmp_path: Path) -> None:
     (tmp_path / "CLAUDE.md").write_text("Read AGENTS.md\n")
     assert shim_failures(tmp_path) == []
     (tmp_path / "CLAUDE.md").write_text("Read AGENTS.md\n\nAlso: never push main.\n")
-    assert shim_failures(tmp_path) != []
+    assert shim_failures(tmp_path) == [Failure(Rule.CLAUDE_SHIM, "CLAUDE.md")]
 
 
 def test_a_derived_project_replaces_every_placeholder(tmp_path: Path) -> None:
     (tmp_path / "README.md").write_text("# <Project name>\n`<Kept> in code` and <branch...>\n```\n<Fenced>\n```\n")
     assert placeholder_failures(tmp_path, ["README.md"], "template-py") == []
     assert placeholder_failures(tmp_path, ["README.md"], "real-app") == [
-        "README.md: unreplaced placeholder <Project name>"
+        Failure(Rule.PLACEHOLDER, "README.md", found="<Project name>")
     ]
 
 
@@ -84,7 +102,7 @@ def commit(path: Path, message: str) -> None:
 def test_src_changes_carry_product_or_history(tmp_path: Path) -> None:
     root = repo(tmp_path)
     (root / "src/python/main.py").write_text("y\n")
-    assert "src/ changed" in " ".join(diff_failures(root, "base...HEAD"))
+    assert diff_failures(root, "base...HEAD") == [Failure(Rule.SRC_WITHOUT_REASON, "base...HEAD")]
     (root / "PRODUCT.md").write_text("y\n")
     assert diff_failures(root, "base...HEAD") == []
 
@@ -95,13 +113,11 @@ def test_new_scripts_and_rules_carry_a_history_section(tmp_path: Path) -> None:
     (root / "rules/new.yml").write_text("id: x\n")
     (root / "scripts/old.py").write_text("changed\n")
     commit(root, "new rule")
-    assert diff_failures(root, "base...HEAD") == [
-        "base...HEAD: new rules/new.yml without a HISTORY.md section saying why"
-    ]
+    assert diff_failures(root, "base...HEAD") == [Failure(Rule.NEW_FILE_WITHOUT_HISTORY, "rules/new.yml")]
     (root / "HISTORY.md").write_text("y\n")
     assert diff_failures(root, "base...HEAD") == []
 
 
 def test_an_unreadable_base_fails_closed(tmp_path: Path) -> None:
     root = repo(tmp_path)
-    assert "cannot read the diff" in " ".join(diff_failures(root, f"{'b' * 40}...HEAD"))
+    assert [f.rule for f in diff_failures(root, f"{'b' * 40}...HEAD")] == [Rule.DIFF_UNREADABLE]

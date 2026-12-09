@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import subprocess
@@ -27,11 +28,24 @@ def pre_push_jobs() -> list[dict[str, object]]:
     return list(data["pre-push"]["jobs"])
 
 
-def test_the_pre_push_hook_is_the_gate() -> None:
+def test_the_pre_push_hook_is_the_gate(tmp_path: Path) -> None:
     gate = next(job for job in pre_push_jobs() if str(job["run"]).endswith("scripts/pre-push"))
     assert gate["use_stdin"] is True
     assert str(gate["run"]).startswith("unset $(git rev-parse --local-env-vars);")
-    assert "scripts/gate.py --pre-push" in (ROOT / "scripts" / "gate").read_text(encoding="utf-8")
+    record = tmp_path / "uv-args"
+    (tmp_path / "uv").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {record}\n')
+    (tmp_path / "uv").chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    subprocess.run(["bash", "scripts/gate", "--extra"], cwd=ROOT, env=env, input="", text=True, check=True)
+    assert record.read_text().split() == [
+        "run",
+        "--frozen",
+        "--quiet",
+        "python",
+        "scripts/gate.py",
+        "--pre-push",
+        "--extra",
+    ]
 
 
 TRUNK = "trunk"
