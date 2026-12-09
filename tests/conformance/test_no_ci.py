@@ -62,9 +62,9 @@ def test_a_red_push_fails_and_writes_no_record(tmp_path: Path) -> None:
     assert not (repo / ".git" / "land" / "gate").exists()
 
 
-def test_the_gate_record_names_the_pushed_branch(tmp_path: Path) -> None:
+def test_the_gate_record_names_the_branch_pushed_to(tmp_path: Path) -> None:
     repo, head = wrapper_repo(tmp_path, 0)
-    assert push(repo, f"refs/heads/work/x {head} refs/heads/work/x {'0' * 40}\n") == 0
+    assert push(repo, f"HEAD {head} refs/heads/work/x {'0' * 40}\n") == 0
     assert (repo / ".git" / "land" / "gate" / head).read_text().split()[1] == "refs/heads/work/x"
 
 
