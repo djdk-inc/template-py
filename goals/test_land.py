@@ -66,11 +66,14 @@ class Landing:
             return State.LEFT_BEHIND
         return State.LANDED
 
-    def cleanup(self) -> str:
+    def cleanup_commands(self) -> list[str]:
         steps = [f"git worktree remove {tree}" for tree in self.worktrees]
         steps += [f"git branch -D {self.branch}"] if self.local else []
         steps += [f"git push {self.remote} --delete {self.branch}"] if self.pushed else []
-        return "`" + " && ".join([f"cd {self.checkout}", *steps]) + "`"
+        return [f"git -C {self.checkout} {step.removeprefix('git ')}" for step in steps]
+
+    def cleanup(self) -> str:
+        return "`" + " && ".join(self.cleanup_commands()) + "`"
 
     def next_action(self) -> str:
         push = f"`git push -u {self.remote} HEAD` (pre-push runs the gate); fix what it reports and push again"
