@@ -23,6 +23,8 @@ The test counts the branch as on origin/main when every commit has a patch-equiv
 
 ```
 /goal `uv run --frozen python goals/test_land.py <this session's branch>` exits 0. Get there yourself: commit, `git push -u origin HEAD`, `land <branch>`, then remove the branch's worktree and branches. Each FAIL line names the next action. Run every action yourself, and ask only when you need access you don't have.
+
+A headless session takes the same line: `claude -p "<the /goal line>" --permission-mode auto`.
 ```
 
 **Hooks.** These enforce the outcome. Neither one runs the test.
