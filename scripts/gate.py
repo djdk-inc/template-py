@@ -23,6 +23,7 @@ SEMGREP = (*UV, "semgrep", "scan", "--error", "--metrics=off", "--disable-versio
 SEMGREP_RULE = re.compile(r"^\s*-\s+id:", flags=re.MULTILINE)
 OWNER_RULES = Path.home() / ".config" / "semgrep" / "owner.yml"
 COMMITS = LOG_DIR / "commits.txt"
+PENDING = LOG_DIR / "commit-msg.txt"
 COMMIT_FORMAT = "author: %an <%ae>%ncommitter: %cn <%ce>%n%B%n"
 STEP_ENV = {
     "SEMGREP_SETTINGS_FILE": "work/semgrep/settings.yml",
@@ -145,15 +146,29 @@ def pushed_commits(base: str, head: str) -> str:
         return git(["log", f"--format={COMMIT_FORMAT}", head])
 
 
+def record_path(record: Path) -> str:
+    return str(record.relative_to(ROOT)) if record.is_relative_to(ROOT) else str(record)
+
+
 def commit_record(ranges: list[tuple[str, str]], record: Path = COMMITS) -> list[str]:
     text = "".join(pushed_commits(base, head) for base, head in ranges)
     record.parent.mkdir(parents=True, exist_ok=True)
     record.write_text(text, encoding="utf-8")
-    return [str(record.relative_to(ROOT)) if record.is_relative_to(ROOT) else str(record)]
+    return [record_path(record)]
 
 
-def identity(paths: list[str], ranges: list[tuple[str, str]]) -> tuple[Step, ...]:
-    return semgrep([*paths, *commit_record(ranges)])
+def pending_commit(message: Path, record: Path = PENDING) -> list[str]:
+    author, committer = (
+        git(["var", name]).strip().rsplit(" ", 2)[0] for name in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT")
+    )
+    record.parent.mkdir(parents=True, exist_ok=True)
+    text = message.read_text(encoding="utf-8")
+    record.write_text(f"author: {author}\ncommitter: {committer}\n{text}", encoding="utf-8")
+    return [record_path(record)]
+
+
+def identity(paths: list[str]) -> tuple[Step, ...]:
+    return semgrep([*paths, record_path(COMMITS)])
 
 
 def lint(paths: list[str]) -> tuple[Step, Step]:
@@ -174,7 +189,7 @@ def plan_for(
     live = [path for path in changed if not DOCS.search(path)]
     if not live:
         documents = [path for path in changed if (root / path).is_file()]
-        return Plan(changed, "documents", identity(documents, ranges or []), ())
+        return Plan(changed, "documents", identity(documents), ())
     if any(not (TEST_FILE.search(path) or EVALS.search(path)) for path in live):
         return full_plan(changed, ranges)
     tests = [path for path in live if TEST_FILE.search(path) and (root / path).is_file()]
@@ -187,7 +202,7 @@ def plan_for(
         Step("conformance", (*PYTEST, "-n", "auto", "tests/conformance")),
         Step("gitleaks", GITLEAKS),
     ]
-    steps.extend(identity([path for path in changed if (root / path).is_file()], ranges or []))
+    steps.extend(identity([path for path in changed if (root / path).is_file()]))
     tested, after = suite(tests)
     steps.extend(tested)
     if any(EVALS.search(path) for path in live):
@@ -207,7 +222,7 @@ def full_plan(changed: tuple[str, ...], ranges: list[tuple[str, str]] | None = N
         Step("evals", (*UV, "python", "evals/run.py")),
         Step("lock", ("uv", "lock", "--check")),
         Step("gitleaks", GITLEAKS),
-        *identity(["."], ranges or []),
+        *identity(["."]),
         Step("audit", (*UV, "python", "scripts/audit.py")),
     )
     return Plan(changed, "full", steps, after)
@@ -285,14 +300,24 @@ def ranges_for(argv: list[str]) -> list[tuple[str, str]] | None:
     return [(base, "HEAD")]
 
 
+def commit_check(message: Path) -> int:
+    codes = [
+        subprocess.run(step.cmd, cwd=ROOT, env={**os.environ, **STEP_ENV}, check=False).returncode
+        for step in semgrep(pending_commit(message))
+    ]
+    return max(codes, default=0)
+
+
 def main(argv: list[str]) -> int:
+    if "--commit-msg" in argv:
+        return commit_check(Path(argv[argv.index("--commit-msg") + 1]).resolve())
     ranges = ranges_for(argv)
-    plan = plan_for(
-        changed_files(ranges), "--full" in argv, ranges=ranges if ranges is not None else [(default_base(), "HEAD")]
-    )
+    pushed = ranges if ranges is not None else [(default_base(), "HEAD")]
+    plan = plan_for(changed_files(ranges), "--full" in argv, ranges=pushed)
     if "--dry-run" in argv:
         describe(plan)
         return 0
+    commit_record(pushed)
     return 0 if run_gate(plan) else 1
 
 

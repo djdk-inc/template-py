@@ -36,6 +36,12 @@ name = "gate"
 use_stdin = true
 run = "unset $(git rev-parse --local-env-vars); scripts/pre-push"
 
+[commit-msg]
+
+[[commit-msg.jobs]]
+name = "identity"
+run = "uv run --frozen --quiet python scripts/gate.py --commit-msg {1}"
+
 [post-merge]
 
 [[post-merge.jobs]]

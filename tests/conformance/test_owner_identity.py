@@ -2,7 +2,18 @@ import os
 import subprocess
 from pathlib import Path
 
-from scripts.gate import ROOT, SEMGREP_RULES, STEP_ENV, commit_record, plan_for, pushed_commits, semgrep, skipped
+from scripts.gate import (
+    COMMITS,
+    ROOT,
+    SEMGREP_RULES,
+    STEP_ENV,
+    commit_record,
+    full_plan,
+    plan_for,
+    pushed_commits,
+    semgrep,
+    skipped,
+)
 
 AT = "@"
 CANARIES = {
@@ -66,3 +77,41 @@ def test_the_commit_record_holds_every_author_and_committer(tmp_path: Path) -> N
     text = record.read_text()
     assert text.count("author: ") == count
     assert text.count("committer: ") == count
+
+
+def record_state() -> tuple[int, bytes] | None:
+    return (COMMITS.stat().st_mtime_ns, COMMITS.read_bytes()) if COMMITS.exists() else None
+
+
+def test_building_a_plan_leaves_the_pushed_commit_record_alone() -> None:
+    before = record_state()
+    plan_for(("README.md",), False)
+    plan_for(("src/python/main.py",), False)
+    full_plan(())
+    assert record_state() == before, "a plan built by a concurrent test blanked the record the gate's semgrep scans"
+
+
+def commit_msg_hook(message: Path, email: str) -> subprocess.CompletedProcess[str]:
+    env = os.environ | {
+        f"GIT_{role}_{part}": value
+        for role in ("AUTHOR", "COMMITTER")
+        for part, value in (("NAME", "someone"), ("EMAIL", email))
+    }
+    return subprocess.run(
+        [str(ROOT / ".venv" / "bin" / "lefthook"), "run", "commit-msg", str(message)],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_the_commit_msg_hook_rejects_a_personal_identity_even_on_an_empty_commit(tmp_path: Path) -> None:
+    message = tmp_path / "COMMIT_EDITMSG"
+    message.write_text("an empty commit\n")
+    personal = commit_msg_hook(message, f"someone{AT}gmail.com")
+    assert personal.returncode != 0, personal.stdout
+    assert "personal-email-address" in personal.stdout + personal.stderr
+    clean = commit_msg_hook(message, f"5825474+owner{AT}users.noreply.github.com")
+    assert clean.returncode == 0, clean.stdout + clean.stderr

@@ -174,3 +174,11 @@ HOW TO USE THIS FILE
 - Excerpts go through the owner rules in `~/.config/semgrep/owner.yml`, the same ones the gate's identity scan uses, so a report never names the owner. Emails, tokens, key assignments and home paths are redacted as well.
 - A run's report quotes the owner's own sessions, so it stays outside this public repo; only the eval, its synthetic fixtures and its test are committed.
 - The fixtures are synthetic, one session per kind. The redaction test builds its email, token and home path at run time so that the test file passes the identity scan.
+## The identity scan reads a record nothing else writes
+
+`scripts/gate.py`, `lefthook.toml`, `tests/conformance/test_owner_identity.py`
+
+- c40b888 landed on main with the owner's name as author and committer, which the owner rules flag. Its push gate and its `land` gate both passed. Building a plan wrote `work/gate/commits.txt` as a side effect, and conformance tests that build plans with no pushed range (`test_gate_selection.py`, `test_no_ci.py`) ran concurrently with the gate's own semgrep step and blanked the record before semgrep read it. The land scratch tree kept the evidence: an empty `commits.txt` beside a green `semgrep.log`.
+- Building a plan is now pure. `main` writes the record once, before any step starts.
+- The commit-time check is a `commit-msg` job (`gate.py --commit-msg`): it scans the pending author, committer (`git var`) and message with the same rules. It is not a pre-commit job because lefthook skips pre-commit jobs when nothing is staged, so an empty commit would pass; `commit-msg` runs for every commit, and `--author` and `-c user.*` reach it through `git var`.
+- Known gap: lefthook skips the pre-push job when the push changes no files (a push of only empty commits), with no config key to force it (`--force` is a CLI flag only). `commit-msg` covers the identity of such commits when they are made here; a rebase or cherry-pick that rewrites the committer is not covered.
