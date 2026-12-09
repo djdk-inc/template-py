@@ -183,3 +183,13 @@ HOW TO USE THIS FILE
 - A second commit, 86f8e1c, reached a branch's first push with a personal address: same race, since its branch predated the fix and its partial plan ran the conformance step too. Replayed through the fixed gate it is red; a first push (remote sha all zeros) is covered by its own test.
 - The commit-time check is a `commit-msg` job (`gate.py --commit-msg`): it scans the pending author, committer (`git var`) and message with the same rules. It is not a pre-commit job because lefthook skips pre-commit jobs when nothing is staged, so an empty commit would pass; `commit-msg` runs for every commit, and `--author` and `-c user.*` reach it through `git var`.
 - Known gap: lefthook skips the pre-push job when the push changes no files (a push of only empty commits), with no config key to force it (`--force` is a CLI flag only). `commit-msg` covers the identity of such commits when they are made here; a rebase or cherry-pick that rewrites the committer is not covered.
+
+## The toolchain review's findings are one FR with a test per line
+
+`tests/e2e/test_fr_2_toolchain.py`, `PRODUCT.md` (FR-2)
+
+- The 2026-12-08 review asked four things of the template: why comments remained, whether the development directives had become checks, whether git and Claude hooks covered pushing and landing, and whether ruff, ast-grep and uv ran in the gate. The fixes landed across several branches (comment rules for Bash, YAML and TOML; `uv run --frozen` everywhere; the directive map in `enforcement.toml`), and nothing proved them together. FR-2 states each finding as an acceptance line, and the test file holds one test per line.
+- The tests run the real tools, not their config: ast-grep and `scripts/check.py` on planted files, `scripts/pre-push` with a stub `uv` that exits red or green, `guard.py` on real push commands, and the steps `gate.full_plan` builds. A test that read config would pass on a rule nothing runs.
+- Run against the pre-review tree (87b9b88), 4 of the 9 fail: Bash, YAML and TOML comments pass the checkers, and the gate runs a Python tool without `--frozen`. The other 5 (the directive map, the pre-push gate, the push-to-main refusal and the FR link) were already true; the tests keep them that way.
+- `test_fr_2_names_every_acceptance_line_in_product_md` ties the test file to the FR text, so an acceptance line edited in PRODUCT.md without its test fails the suite.
+- The push-to-main refusal is tested through `guard.py`. If that rule moves to the pre-push hook, the test moves with it.
