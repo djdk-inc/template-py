@@ -193,7 +193,7 @@ def test_the_land_stop_hook_nudges_once_from_a_branch_with_only_git(tmp_path: Pa
     (repo / "goals" / "test_land.py").write_text("")
     nudged = stop(repo, tmp_path)
     assert nudged.returncode == 2
-    assert "python3 goals/test_land.py work/x" in nudged.stderr
+    assert "uv run --frozen python goals/test_land.py work/x" in nudged.stderr
     assert nudged.stderr.count("\n") == 1
     assert stop(repo, tmp_path, active=True).returncode == 0
 
