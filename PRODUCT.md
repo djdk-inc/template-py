@@ -90,5 +90,5 @@ An agent picking up a feature request:
   - The Stop hook, with only git, cat and tr on `PATH`, blocks a session's first stop on a branch other than the trunk and lets the next one through; on the trunk, or without `goals/test_land.py`, it stays quiet.
   - `scripts/release.py` moves the trunk only through `land`: it bumps the version on a `release/vX.Y.Z` branch, lands it, tags the landed commit, and deletes the branch.
   - A session given the `/goal` line in `goals/land.md` takes a trivial change from branch to landed with zero interrupts.
-- **Status:** in progress
+- **Status:** done
 - **Source:** the owner's "goals instead of gates" brief, 2026-12-08
