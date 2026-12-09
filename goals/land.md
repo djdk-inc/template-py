@@ -29,3 +29,5 @@ The test counts the branch as on origin/main when every commit has a patch-equiv
 
 - pre-push (git) is the gate. It reads the trunk from the remote's `HEAD` and refuses a push to it from anywhere except land's scratch tree, so the trunk moves only through `land`. With no remote `HEAD` it refuses every push before running the gate. The gate record it writes names the branch.
 - Stop (Claude) runs plain shell and git. If the session stands on a branch other than the trunk (read from the remote's `HEAD`), in a tree that has `goals/test_land.py`, the branch still exists, so the outcome cannot hold. The hook nudges Claude once toward the test. When `stop_hook_active` is set it lets the stop through.
+
+**Acceptance.** PRODUCT.md's FR "Work is merged and landed" lists the acceptance lines; `goals/test_land_acceptance.py` has one test per line, named by it. Releases go through `land` too: `scripts/release.py` lands `release/vX.Y.Z`, then tags the landed commit.

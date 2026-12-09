@@ -43,7 +43,7 @@ uv run --frozen python scripts/gate.py --full          # everything; without --f
 git push -u origin HEAD                                # the pre-push gate runs; a green push is ready to land
 land work/a work/b                                     # gate the stacked branches, fast-forward main (optional toolchain)
 uv run --frozen python scripts/goal.py new <name> --outcome '<command>'   # a frozen goal checker (directive 01)
-uv run --frozen python scripts/release.py --bump patch|minor [--dry-run]  # from main only (directive 14)
+uv run --frozen python scripts/release.py --bump patch|minor [--dry-run]  # from the trunk; lands release/vX.Y.Z through land, then tags (directive 14)
 ```
 
 - Every workstream runs in its own session, branch and worktree (development directive 16).

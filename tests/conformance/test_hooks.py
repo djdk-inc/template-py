@@ -1,7 +1,6 @@
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -176,54 +175,6 @@ def all_settings_commands() -> list[str]:
 
 def settings_commands() -> list[str]:
     return [command for command in all_settings_commands() if command.startswith("s=")]
-
-
-def land_stop_command() -> str:
-    found = [c for c in all_settings_commands() if "goals/test_land.py" in c]
-    assert len(found) == 1, "no single Stop hook points at goals/test_land.py"
-    return found[0]
-
-
-def git_only_path(tmp_path: Path) -> str:
-    bin_dir = tmp_path / "git-only"
-    bin_dir.mkdir(exist_ok=True)
-    for tool in ("git", "cat", "tr"):
-        found = shutil.which(tool)
-        assert found, tool
-        if not (bin_dir / tool).exists():
-            (bin_dir / tool).symlink_to(found)
-    return str(bin_dir)
-
-
-def stop(cwd: Path, tmp_path: Path, active: bool = False) -> subprocess.CompletedProcess[str]:
-    event = {"hook_event_name": "Stop", "stop_hook_active": active, "cwd": str(cwd)}
-    return run_command(land_stop_command(), cwd, cwd, event, git_only_path(tmp_path))
-
-
-def test_the_land_stop_hook_nudges_once_from_a_branch_with_only_git(tmp_path: Path) -> None:
-    repo = other_repo(tmp_path)
-    (repo / "goals").mkdir()
-    (repo / "goals" / "test_land.py").write_text("")
-    nudged = stop(repo, tmp_path)
-    assert (nudged.returncode, nudged.stderr != "") == (2, True)
-    let_through = stop(repo, tmp_path, active=True)
-    assert (let_through.returncode, let_through.stderr) == (0, "")
-
-
-def test_the_land_stop_hook_is_quiet_on_the_trunk_and_where_the_goal_is_absent(tmp_path: Path) -> None:
-    repo = other_repo(tmp_path)
-    assert (stop(repo, tmp_path).returncode, stop(repo, tmp_path).stderr) == (0, "")
-    (repo / "goals").mkdir()
-    (repo / "goals" / "test_land.py").write_text("")
-    for args in (
-        ["update-ref", "refs/remotes/origin/trunk", "HEAD"],
-        ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"],
-        ["checkout", "-q", "-b", "trunk"],
-    ):
-        subprocess.run(["git", *args], cwd=repo, check=True)
-    assert (stop(repo, tmp_path).returncode, stop(repo, tmp_path).stderr) == (0, "")
-    subprocess.run(["git", "checkout", "-q", "-b", "main"], cwd=repo, check=True)
-    assert stop(repo, tmp_path).returncode == 2
 
 
 def guard_command() -> str:

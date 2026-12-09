@@ -85,33 +85,6 @@ def test_a_red_push_fails_and_writes_no_record(tmp_path: Path) -> None:
     assert not (repo / ".git" / "land" / "gate").exists()
 
 
-def test_the_gate_record_names_the_branch_pushed_to(tmp_path: Path) -> None:
-    repo, head = wrapper_repo(tmp_path, 0)
-    assert push(repo, f"HEAD {head} refs/heads/work/x {'0' * 40}\n") == 0
-    assert (repo / ".git" / "land" / "gate" / head).read_text().split()[1] == "work/x"
-
-
-def test_the_trunk_moves_only_from_the_land_tree(tmp_path: Path) -> None:
-    repo, head = wrapper_repo(tmp_path, 0)
-    common = repo / ".git"
-    to_main = f"refs/heads/x {head} refs/heads/{TRUNK} {'0' * 40}\n"
-    assert push(repo, to_main) == 1
-    assert push(repo, f"(delete) {'0' * 40} refs/heads/{TRUNK} {head}\n") == 1
-    assert not (common / "gate-ran").exists()
-    assert not (common / "land" / "gate").exists()
-    tree = common / "land" / "tree"
-    subprocess.run(["git", "worktree", "add", "-q", "--detach", str(tree)], cwd=repo, check=True)
-    assert push(tree, to_main) == 0
-    assert (common / "gate-ran").is_file()
-    assert (common / "land" / "gate" / head).read_text().split()[1] == TRUNK
-
-
-def test_a_push_with_no_remote_head_is_refused_before_the_gate(tmp_path: Path) -> None:
-    repo, head = wrapper_repo(tmp_path, 0, remote_head=False)
-    assert push(repo, f"refs/heads/x {head} refs/heads/x {'0' * 40}\n") == 1
-    assert not (repo / ".git" / "gate-ran").exists()
-
-
 def test_a_push_of_only_deletes_or_tags_is_not_gated(tmp_path: Path) -> None:
     repo, head = wrapper_repo(tmp_path, 1)
     stdin = f"(delete) {'0' * 40} refs/heads/x {head}\nrefs/tags/v1 {head} refs/tags/v1 {'0' * 40}\n"
