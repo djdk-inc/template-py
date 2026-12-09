@@ -50,19 +50,19 @@ def parse_args(argv: list[str]) -> Options:
     return options
 
 
-def bump(root: Path, next_version: str) -> None:
+def bump(root: Path, next_version: str) -> list[str]:
     pyproject = root / "pyproject.toml"
-    raw = pyproject.read_text(encoding="utf-8")
-    name = str(tomllib.loads(raw)["project"]["name"])
-    edits = (
-        (pyproject, re.compile(r'^(version = ")[^"]+"', flags=re.MULTILINE)),
-        (root / "uv.lock", re.compile(rf'(\[\[package\]\]\nname = "{re.escape(name)}"\nversion = ")[^"]+"')),
-    )
+    lock = root / "uv.lock"
+    name = str(tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["name"])
+    edits = [(pyproject, re.compile(r'^(version = ")[^"]+"', flags=re.MULTILINE))]
+    if lock.is_file():
+        edits.append((lock, re.compile(rf'(\[\[package\]\]\nname = "{re.escape(name)}"\nversion = ")[^"]+"')))
     for path, pattern in edits:
         updated, count = pattern.subn(rf'\g<1>{next_version}"', path.read_text(encoding="utf-8"), count=1)
         if count != 1:
             raise SystemExit(f"could not find {name}'s version in {path.name}")
         path.write_text(updated, encoding="utf-8")
+    return [path.name for path, _ in edits]
 
 
 def trunk_of(root: Path) -> tuple[str, str]:
@@ -113,14 +113,14 @@ def main() -> None:
     if lander is None:
         raise SystemExit("land is not on PATH: the trunk moves only through land (TEMPLATE_DEV_TOOLS=1 installs it)")
     git(["switch", "--quiet", "-c", branch], root)
-    bump(root, next_version)
+    bumped = bump(root, next_version)
     run(["uv", "run", "--frozen", "python", "scripts/build.py"], root)
     run(["uv", "run", "--frozen", "python", "scripts/gate.py", "--full"], root)
     release_dir = root / "release"
     release_dir.mkdir(parents=True, exist_ok=True)
     archive_base = str(release_dir / f"{name}-{next_version}")
     artifact = Path(shutil.make_archive(archive_base, "zip", root_dir=root / "dist", base_dir="."))
-    git(["add", "pyproject.toml", "uv.lock"], root)
+    git(["add", *bumped], root)
     git(["commit", "--quiet", "-m", f"release: {tag} ({options.bump})"], root)
     git(["push", "--quiet", "-u", remote, branch], root)
     run([lander, branch], root)
