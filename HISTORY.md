@@ -30,6 +30,7 @@ HOW TO USE THIS FILE
 `scripts/release.py`, `.github/workflows/ci.yml`
 
 - A release path that depends on a single external CI is a single point of failure: on 2026-12-03 a GitHub billing flag froze a full day of finished work in another project at the old build. Releases are therefore cut locally — bump, build, gate, tag, push, `gh release create` — and the workflow is kept only as a manual mirror that re-runs the gate.
+- The first real release attempt (v0.1.1, 2026-12-09) found the path had never worked: the bump rewrote `pyproject.toml`'s version but not `uv.lock`, which records the project's own version, so the release's own gate failed at `uv sync --locked` before building anything. `bump` now rewrites the project's version line in both files. It does not call `uv lock`: a relock re-resolves every dependency, which needs the index (`--offline` failed once `pygit2` was not cached) and can move a pinned version inside a release. `tests/unit/test_release.py` bumps a copy and has uv itself check the lock offline.
 
 ## Per-run test scratch and hostile fixtures
 
