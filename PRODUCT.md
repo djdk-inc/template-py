@@ -114,5 +114,5 @@ An agent picking up a feature request:
   - Every hook stub runs the pinned lefthook through `uv run --frozen`, whichever checkout installed it.
   - With `uv` missing from `PATH`, a hook refuses the commit or push instead of passing.
   - `scripts/setup.py` leaves the hooks directory holding lefthook's stubs and none of git's `.sample` hooks.
-- **Status:** in progress
+- **Status:** done
 - **Source:** the owner's report "our git hooks are broken, we should be using just lefthook", 2026-12-10
