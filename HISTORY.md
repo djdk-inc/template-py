@@ -218,8 +218,10 @@ HOW TO USE THIS FILE
 
 ## Hook stubs run lefthook through uv (2026-12-10)
 
-`lefthook.toml`, `tests/conformance/test_no_ci.py`
+`lefthook.toml`, `scripts/setup.py`, `tests/e2e/test_fr_4_hooks.py`, `PRODUCT.md` (FR-4)
 
 - Every worktree shares `.git/hooks`. lefthook re-installs the stubs whenever a checkout's config checksum differs from `.git/info/lefthook.checksum`, and a stub written without the `lefthook` key hard-codes the installing checkout's `.venv` lefthook path. The stubs found on 2026-12-10 named `template-py-worktrees/fr-2-unit/.venv/...`, a deleted worktree, so hooks fell back to whatever `lefthook` was on `PATH` (a global 2.3.2, not the pinned 2.2.4). Where no lefthook was on `PATH` (a GUI git client, a minimal agent shell), the stub printed `Can't find lefthook in PATH` and exited 0: the pre-push gate passed without running.
 - The top-level `lefthook = "uv run --frozen --quiet lefthook"` makes every stub call the pinned lefthook from the checkout git runs the hook in, whichever checkout installed it. The stub's other branches stay but are unreachable. Without `uv` on `PATH` the stub exits 127, so a missing tool refuses the commit or push instead of skipping it.
 - `.venv/bin/lefthook` was the other candidate. It fails a fresh `git worktree add`: post-checkout runs before the new tree has a `.venv`, and `scripts/worktree.py` treats the non-zero exit as a failed add. `uv run --frozen` builds the venv on first use.
+- `scripts/setup.py` deletes git's `*.sample` hooks before `lefthook install`, so the hooks directory holds only what `lefthook.toml` names. It deletes nothing else: `land` reads an optional `land-stacked` hook from the same directory.
+- The tests reproduce the failure as it happened: stubs installed from a second worktree that is then deleted. Run against main's `lefthook.toml` and `setup.py`, all three FR-4 tests fail; checking those files out also showed the flip itself, as post-checkout re-synced the shared stubs from the older config.

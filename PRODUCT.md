@@ -105,3 +105,14 @@ An agent picking up a feature request:
   - A session given the `/goal` line in `goals/land.md` takes a trivial change from branch to landed with zero interrupts.
 - **Status:** done
 - **Source:** the owner's "goals instead of gates" brief, 2026-12-08
+
+### FR-4: Git hooks run only through lefthook
+
+- **Outcome:** every git hook is a lefthook stub that runs the pinned lefthook, and a hook that cannot run refuses the commit or push instead of passing.
+- **Why:** on 2026-12-10 the shared `.git/hooks` stubs named a deleted worktree's lefthook; with no lefthook on `PATH` each hook printed `Can't find lefthook in PATH` and exited 0, so the pre-push gate was skipped.
+- **Acceptance:**
+  - Every hook stub runs the pinned lefthook through `uv run --frozen`, whichever checkout installed it.
+  - With `uv` missing from `PATH`, a hook refuses the commit or push instead of passing.
+  - `scripts/setup.py` leaves the hooks directory holding lefthook's stubs and none of git's `.sample` hooks.
+- **Status:** in progress
+- **Source:** the owner's report "our git hooks are broken, we should be using just lefthook", 2026-12-10
