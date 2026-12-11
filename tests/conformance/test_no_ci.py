@@ -48,6 +48,35 @@ def test_the_pre_push_hook_is_the_gate(tmp_path: Path) -> None:
     ]
 
 
+def installed_pre_push(tmp_path: Path) -> Path:
+    repo = tmp_path / "hooked"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    shutil.copy(ROOT / "lefthook.toml", repo / "lefthook.toml")
+    subprocess.run([str(ROOT / ".venv" / "bin" / "lefthook"), "install"], cwd=repo, check=True, capture_output=True)
+    return repo / ".git" / "hooks" / "pre-push"
+
+
+def run_hook(hook: Path, path: str) -> subprocess.CompletedProcess[str]:
+    env = {**os.environ, "PATH": path}
+    cwd = hook.parent.parent.parent
+    return subprocess.run(
+        [str(hook), "origin", "url"], cwd=cwd, env=env, input="", capture_output=True, text=True, check=False
+    )
+
+
+def test_the_installed_hook_runs_the_pinned_lefthook_or_fails(tmp_path: Path) -> None:
+    hook = installed_pre_push(tmp_path)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    record = tmp_path / "uv-args"
+    (bin_dir / "uv").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {record}\n', encoding="utf-8")
+    (bin_dir / "uv").chmod(0o755)
+    assert run_hook(hook, f"{bin_dir}:/usr/bin:/bin").returncode == 0
+    assert record.read_text().split() == ["run", "--frozen", "--quiet", "lefthook", "run", "pre-push", "origin", "url"]
+    assert run_hook(hook, "/usr/bin:/bin").returncode != 0
+
+
 TRUNK = "trunk"
 
 
