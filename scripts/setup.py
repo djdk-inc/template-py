@@ -88,10 +88,14 @@ def install(binary: Binary) -> None:
     checksums.unlink()
 
 
-def install_hooks() -> str:
-    if not (ROOT / ".git").exists():
+def install_hooks(root: Path = ROOT) -> str:
+    if not (root / ".git").exists():
         return "hooks: skipped (not a git checkout)"
-    subprocess.run([str(BIN / "lefthook"), "install"], cwd=ROOT, check=True, capture_output=True)
+    git_path = ["git", "rev-parse", "--path-format=absolute", "--git-path", "hooks"]
+    hooks = Path(subprocess.run(git_path, cwd=root, check=True, capture_output=True, text=True).stdout.strip())
+    for sample in hooks.glob("*.sample"):
+        sample.unlink()
+    subprocess.run([str(BIN / "lefthook"), "install"], cwd=root, check=True, capture_output=True)
     return "hooks: lefthook installed"
 
 

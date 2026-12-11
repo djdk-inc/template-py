@@ -1,5 +1,7 @@
 #:schema https://lefthook.dev/schema.json
 
+lefthook = "uv run --frozen --quiet lefthook"
+
 [pre-commit]
 parallel = false
 
