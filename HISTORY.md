@@ -225,3 +225,10 @@ HOW TO USE THIS FILE
 - `.venv/bin/lefthook` was the other candidate. It fails a fresh `git worktree add`: post-checkout runs before the new tree has a `.venv`, and `scripts/worktree.py` treats the non-zero exit as a failed add. `uv run --frozen` builds the venv on first use.
 - `scripts/setup.py` deletes git's `*.sample` hooks before `lefthook install`, so the hooks directory holds only what `lefthook.toml` names. It deletes nothing else: `land` reads an optional `land-stacked` hook from the same directory.
 - The tests reproduce the failure as it happened: stubs installed from a second worktree that is then deleted. Run against main's `lefthook.toml` and `setup.py`, all three FR-4 tests fail; checking those files out also showed the flip itself, as post-checkout re-synced the shared stubs from the older config.
+
+## FRs are outcomes on a user workflow (2026-12-12)
+
+`PRODUCT.md`, `AGENTS.md`
+
+- The owner's ask: an FR reads as the state the user ends in, and each FR hangs on a user workflow whose diagram carries the data between steps, so a user or developer sees at a glance how the journey reaches its outcomes.
+- The diagrams are Mermaid because GitHub renders it in place; a picture file would drift from the text beside it.

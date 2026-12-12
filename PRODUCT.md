@@ -5,10 +5,26 @@ Every user-visible behavior of <project name>. Update this file in the same chan
 <!--
 HOW TO USE THIS FILE
 - Replace every <placeholder> with the project's real content, then delete this comment.
-- One numbered section per feature area, in the shape of section 1 below.
+- One workflow per user journey under User workflows, then one numbered section per feature area, in the shape of section 1 below.
 - State defaults, limits, and edge cases as rules a reader can test.
 - A feature is not done until its section here matches what shipped.
 -->
+
+## User workflows
+
+Each workflow is one user journey, from the trigger that starts it to the result it ends on, and every feature request belongs to one. Its diagram shows the user's steps as nodes, each tagged with the FR whose outcome it delivers, and the data each step hands on as edge labels, with stores as cylinders. A user or a developer should see from the diagram alone how the journey starts, how it ends, and how the series of outcomes gets there.
+
+### W1: <Workflow name>
+
+Starts when <trigger>. Ends when <the result the user has>. The shape, for a tiny import-and-report app:
+
+```mermaid
+flowchart LR
+    T([User drops a CSV]) -->|rows: date, amount| A[Import rows · FR-001]
+    A -->|ledger rows| DB[(ledger.db)]
+    DB -->|totals by month| B[Build report · FR-002]
+    B -->|report.html| E([User reads the monthly report])
+```
 
 ## 1. <First feature>
 
@@ -54,7 +70,8 @@ Copy this block for each request into this file and write its heading as `### FR
 ```md
 ### FR-<NNN>: <short title>
 
-- **Outcome:** <the user-visible result, in one sentence>
+- **Outcome:** When <trigger>, <who> ends up with <result>. One sentence naming the end state, not the work.
+- **Workflow:** W<n>: the node in that workflow's diagram tagged with this FR
 - **Why:** <the problem it solves, with the evidence or report that raised it>
 - **Acceptance:**
   - <checkable condition 1>
@@ -70,7 +87,7 @@ An agent picking up a feature request:
 1. Read this file, `AGENTS.md`, and `HISTORY.md` first.
 2. Take the lowest-numbered request with status `proposed`, unless the owner names one.
 3. Set its status to `in progress` in the same change that starts the work.
-4. Build it end to end: code, tests or evals that fail before and pass after and name the FR (`tests/conformance/test_fr_coverage.py` fails a `done` FR no test or eval names), and the numbered section above updated to describe the shipped behavior.
+4. Build it end to end: code, tests or evals that fail before and pass after and name the FR (`tests/conformance/test_fr_coverage.py` fails a `done` FR no test or eval names), and the numbered section and the FR's workflow diagram above updated to describe the shipped behavior.
 5. On completion, set the status to `done`, and add the reasoning to `HISTORY.md` — the code carries no comments, so the reasons live there.
 6. Push the branch. There is no CI: the pre-push hook is the gate, and it is never skipped. A pushed, green branch is ready to land, and `main` moves only through the shared `land <branch...>`.
 7. A request you cannot finish stays `in progress` with one line under it saying what blocks it. Never silently drop one; `dropped` needs the owner's word and a reason.
