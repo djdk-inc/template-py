@@ -59,7 +59,9 @@ Copy this block for each request into this file and write its heading as `### FR
 - **Acceptance:**
   - <checkable condition 1>
   - <checkable condition 2>
-- **Status:** proposed | in progress | done | dropped
+- **Status:** open | done
+- **PR:** <full URL of the PR or merge commit that delivered it, or `none yet`>
+- **Eval:** <path or URL of the test or checker that proves the Acceptance, or `none yet`>
 - **Source:** <link or pointer to the originating report, issue, or conversation>
 ```
 
@@ -68,12 +70,12 @@ Copy this block for each request into this file and write its heading as `### FR
 An agent picking up a feature request:
 
 1. Read this file, `AGENTS.md`, and `HISTORY.md` first.
-2. Take the lowest-numbered request with status `proposed`, unless the owner names one.
-3. Set its status to `in progress` in the same change that starts the work.
+2. Take the lowest-numbered request with status `open`, unless the owner names one.
+3. Note what exists so far as `open (partly done: <one line>)` when a request is only partly built.
 4. Build it end to end: code, tests or evals that fail before and pass after and name the FR (`tests/conformance/test_fr_coverage.py` fails a `done` FR no test or eval names), and the numbered section above updated to describe the shipped behavior.
-5. On completion, set the status to `done`, and add the reasoning to `HISTORY.md` — the code carries no comments, so the reasons live there.
+5. On completion, set the status to `done` with its `PR:` and `Eval:` links (an FR is `done` only when both exist; development directive 31), and add the reasoning to `HISTORY.md` — the code carries no comments, so the reasons live there.
 6. Push the branch. There is no CI: the pre-push hook is the gate, and it is never skipped. A pushed, green branch is ready to land, and `main` moves only through the shared `land <branch...>`.
-7. A request you cannot finish stays `in progress` with one line under it saying what blocks it. Never silently drop one; `dropped` needs the owner's word and a reason.
+7. A request you cannot finish stays `open` with one line under it saying what blocks it. Never silently drop one; removing a request needs the owner's word and a reason in `HISTORY.md`.
 
 ### Queue
 
@@ -90,6 +92,8 @@ An agent picking up a feature request:
   - A push straight to main is refused before it leaves the machine.
   - The full gate runs ruff lint and format, ast-grep, pyright, pytest and gitleaks, and every Python tool in it runs through `uv run --frozen`.
 - **Status:** done
+- **PR:** https://github.com/djdk-inc/template-py/commit/7254ef345835ea79f8d58da55b4543842e4bd5fc
+- **Eval:** `tests/e2e/test_fr_2_toolchain.py`
 - **Source:** the toolchain review of 2026-12-08 (questions 1–4 and the TOML, YAML and Bash comment follow-up)
 
 ### FR-3: Work is merged and landed
@@ -104,6 +108,8 @@ An agent picking up a feature request:
   - `scripts/release.py` moves the trunk only through `land`: it bumps the version on a `release/vX.Y.Z` branch, lands it, tags the landed commit, and deletes the branch.
   - A session given the `/goal` line in `goals/land.md` takes a trivial change from branch to landed with zero interrupts.
 - **Status:** done
+- **PR:** https://github.com/djdk-inc/template-py/commit/638e8b01f632d9190a346e4415e8ebc395831547
+- **Eval:** `goals/test_land_acceptance.py`
 - **Source:** the owner's "goals instead of gates" brief, 2026-12-08
 
 ### FR-4: Git hooks run only through lefthook
@@ -115,4 +121,6 @@ An agent picking up a feature request:
   - With `uv` missing from `PATH`, a hook refuses the commit or push instead of passing.
   - `scripts/setup.py` leaves the hooks directory holding lefthook's stubs and none of git's `.sample` hooks.
 - **Status:** done
+- **PR:** https://github.com/djdk-inc/template-py/commit/0174ababc679a3f4c04f81e1679b158c8818442b
+- **Eval:** `tests/e2e/test_fr_4_hooks.py`
 - **Source:** the owner's report "our git hooks are broken, we should be using just lefthook", 2026-12-10

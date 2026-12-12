@@ -225,3 +225,10 @@ HOW TO USE THIS FILE
 - `.venv/bin/lefthook` was the other candidate. It fails a fresh `git worktree add`: post-checkout runs before the new tree has a `.venv`, and `scripts/worktree.py` treats the non-zero exit as a failed add. `uv run --frozen` builds the venv on first use.
 - `scripts/setup.py` deletes git's `*.sample` hooks before `lefthook install`, so the hooks directory holds only what `lefthook.toml` names. It deletes nothing else: `land` reads an optional `land-stacked` hook from the same directory.
 - The tests reproduce the failure as it happened: stubs installed from a second worktree that is then deleted. Run against main's `lefthook.toml` and `setup.py`, all three FR-4 tests fail; checking those files out also showed the flip itself, as post-checkout re-synced the shared stubs from the older config.
+
+## FR status carries its PR and its eval (2026-12-12)
+
+`PRODUCT.md`, `tests/conformance/test_fr_coverage.py`
+
+- Development directive 31: an FR is `open` or `done`, and `done` only when its `PR:` and `Eval:` links both exist. A status with nothing behind it was a claim a reader could not check.
+- The four-way `proposed | in progress | done | dropped` became `open | done`, with `open (partly done: <one line>)` for a half-built request; the conformance test now fails a `done` FR with no PR or eval. FR-2 to FR-4 landed as merge commits, not PRs, so their `PR:` links point at those commits.

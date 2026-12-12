@@ -17,6 +17,7 @@ The agent brief for this repo. Rules that code can check live in code; this file
 - Tests assert ground truth: exit codes, shas, refs, paths, files, parsed values and side effects. Never a phrase of a message, log or description; a message is for its reader.
 - Delete `tests/rendering/` and its `rendering` marker if the project has no rendered surface.
 - Never replace a published release artifact.
+- No orphaned or standalone processes: the project runs as one root app that starts and owns every worker, and a scheduler (launchd, cron) starts only that root app, so permissions flow down one hierarchy (development directive 32).
 
 ## Checked rules
 
@@ -28,7 +29,7 @@ What each check enforces is in its failure message.
 - Same-change rules (`scripts/check.py --diff`, run by the gate on the pushed range): `src/` changes carry `PRODUCT.md` or `HISTORY.md`; new `scripts/` and `rules/` files carry `HISTORY.md`; a docs- or test-only change never bumps the version.
 - Code rules: ruff and pyright strict (`pyproject.toml`), including the security rules, `print`, and `argparse` (CLIs use Typer); ast-grep bans comments in Python, Bash and YAML (`rules/`). Every rule has a canary in `tests/conformance/test_canaries.py`.
 - Every tool runs as `uv run --frozen <tool>` (`tests/conformance/test_frozen_uv.py`); gitleaks runs as `.venv/bin/gitleaks`. semgrep is for governance, policy and taste: a rule moves prose → semgrep → ast-grep or ruff. `tools/semgrep.yml` holds the identity rules (development directive 15): no personal email address or home path in any changed file or pushed commit's author, committer or message, documents included, checked at each commit (`commit-msg`) and each push (`tests/conformance/test_owner_identity.py`). The owner's own name, address and private project names live in `~/.config/semgrep/owner.yml`, outside every repo; the gate adds it when present and prints `skipped: owner rules` when not.
-- Feature requests: `PRODUCT.md` → Feature requests. A `done` FR is named by a test or eval, and every FR has a known status (`tests/conformance/test_fr_coverage.py`). `land` numbers `FR-NNN` headings.
+- Feature requests: `PRODUCT.md` → Feature requests. Every FR carries `Status:` (`open` or `done`), `PR:` and `Eval:`; an FR is `done` only with both links, and a `done` FR is named by a test or eval (`tests/conformance/test_fr_coverage.py`, development directive 31). `land` numbers `FR-NNN` headings.
 - Evals (`evals/run.py`): a regression, a failure, or a newly passing case missing from `evals/baseline.json` fails the gate.
 - Tests: each run gets its own `work/test-tmp/<run>` as `TMPDIR` (`tests/conftest.py`); servers bind port 0 or `free_port()` (`tests/conformance/test_ports.py`).
 - Budgets live in `budgets.toml`, each read by a check (`tests/conformance/test_budgets.py`).
