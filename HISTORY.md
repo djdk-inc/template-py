@@ -232,3 +232,9 @@ HOW TO USE THIS FILE
 
 - Development directive 31: an FR is `open` or `done`, and `done` only when its `PR:` and `Eval:` links both exist. A status with nothing behind it was a claim a reader could not check.
 - The four-way `proposed | in progress | done | dropped` became `open | done`, with `open (partly done: <one line>)` for a half-built request; the conformance test now fails a `done` FR with no PR or eval. FR-2 to FR-4 landed as merge commits, not PRs, so their `PR:` links point at those commits.
+## FRs are outcomes on a user workflow (2026-12-12)
+
+`PRODUCT.md`, `AGENTS.md`
+
+- The owner's ask: an FR reads as the state the user ends in, and each FR hangs on a user workflow whose diagram carries the data between steps, so a user or developer sees at a glance how the journey reaches its outcomes.
+- The diagrams are Mermaid because GitHub renders it in place; a picture file would drift from the text beside it.
