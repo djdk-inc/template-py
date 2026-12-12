@@ -18,6 +18,7 @@ The agent brief for this repo. Rules that code can check live in code; this file
 - Delete `tests/rendering/` and its `rendering` marker if the project has no rendered surface.
 - Never replace a published release artifact.
 - No orphaned or standalone processes: the project runs as one root app that starts and owns every worker, and a scheduler (launchd, cron) starts only that root app, so permissions flow down one hierarchy (development directive 32).
+- The Mac is scarce: development, testing, feature updates and FRs run in cloud sessions by default, the Mac only for steps that can't (login walls, phone or Mobilerun, Mac apps); FRs that depend on each other or share code and context go in one session, split only where truly independent (development directive 33).
 
 ## Checked rules
 
