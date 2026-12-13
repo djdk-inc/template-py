@@ -215,6 +215,7 @@ HOW TO USE THIS FILE
 - `test_every_fr_2_acceptance_line_in_product_md_has_a_test` ties the test file to the FR text, so an acceptance line edited in PRODUCT.md without its test fails the suite.
 - FR-2 first landed as four linear commits, so no one commit reverted it. It was unlanded and re-landed as one merge commit; reverting that merge takes FR-2 back to in progress.
 - Checked as a project made from the template would use it: a fresh clone with a local bare remote refused a commit with Python and YAML comments, refused a push of a `src/` change with no PRODUCT.md or HISTORY.md line, and pushed the same change green once PRODUCT.md described it.
+- The owner accepted FR-2 as done without failing tests pushed first. The behavior predated the tests, and the pre-push gate refuses a red push, so the board's old "commit and push them" step could not be met. in-flight v0.16.1 rewords that step: commit the failing tests before the fix, push them with it.
 
 ## Hook stubs run lefthook through uv (2026-12-10)
 
