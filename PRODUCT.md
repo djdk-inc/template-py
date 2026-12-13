@@ -85,7 +85,7 @@ The owner publishes feature requests here and sticks an agent on them. This sect
 
 ### Format
 
-Every new feature is workshopped with the owner before it is built (development directive 46): the FR's wording as an outcome, whether the eval decides that outcome, the user workflow, the system and data flow as an annotated drawing, how it works in plain words, how testing works, dependencies (secrets, identities, logins, devices, network), a quick technical sketch, edge cases in concrete nouns and verbs, and scope kept to the least that delivers the outcome. No build starts until the owner signs off; the sign-off moves its status to `building`.
+Every new feature is workshopped with the owner before it is built (development directive 46): the FR's wording as an outcome, whether the eval decides that outcome, the user workflow, the system and data flow as an annotated drawing, how it works in plain words, how testing works, dependencies (secrets, identities, logins, devices, network), a quick technical sketch, edge cases in concrete nouns and verbs, and scope kept to the least that delivers the outcome. Once scope is settled, and before the evals are written, every noun and verb is grounded: who, what, when, where, why and how, each answered with a real thing (the service account's email, the repo's URL, the exact command and who runs it). The workshop is a review loop: rounds on the FR until the owner and Claude are both satisfied the brief is right, then rounds on the evals the same way. No build starts until both sign off; the sign-off moves its status to `building`.
 
 Copy this block for each request and write its heading as `### FR-NNN: <title>`, with `FR-NNN` in place of the number: the shared `land` gives each `FR-NNN` heading the next free number as the branch lands, so no two workstreams claim the same one (development directive 16). Tag its workflow step `FR-NNN` too, and put the number there once `land` has given it (`frlint` prints a note until you do). Refer to an FR without leading zeros (FR7).
 
@@ -100,8 +100,8 @@ Copy this block for each request and write its heading as `### FR-NNN: <title>`,
 - Your touch points: none per use | {the one thing only you do, and how often}
 
 **Nouns and verbs**
-- {noun}: proper name, direct link, where it lives (repo, file, account, table).
-- {verb}: the concrete action, who or what does it, what changes.
+- {noun}: proper name, direct link, where it lives (repo, file, account, table); who owns it, when and why it is used, how it is reached.
+- {verb}: the concrete action, who or what runs it (the exact command or identity), what changes, when, where, why.
 - Edge cases: {input or state} → {what happens}.
 
 **How it works** (3 to 5 sentences, plain words)
