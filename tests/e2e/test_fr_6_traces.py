@@ -1221,3 +1221,86 @@ def test_fr_6_sixth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
     assert "Nguy" not in label and "Lan" not in label, label
     kept = {"note": "Your order 4829137765 has shipped", "user": "bot", "next": "?page=2&per_page=50"}
     assert shown(kept) == json.dumps(kept)
+
+
+SEVENTH = """
+import os
+from traces import Recorder
+
+MUT = os.environ.get("MUT", "")
+
+
+def ship(rec: Recorder, memo: str) -> str:
+    row = {"line1": "5474 Pine St", "city": "Seattle", "state": "WA", "zip": "98105"}
+    a = rec.read("crm", "customer/7", lambda: row)
+    rec.call("mail.send", {"body": f"Bill to: {a['line1']}, {a['city']}, {a['state']} {a['zip']}"}, lambda: 1)
+    return "sent"
+
+
+def invoice(rec: Recorder) -> str:
+    rec.read("cart", "c/1", lambda: {"total": 12})
+    if MUT == "early":
+        raise TypeError("new crash before the clock")
+    rec.now()
+    raise ZeroDivisionError("old crash after the clock")
+"""
+SEVENTH_NAMES = ("ship", "invoice")
+
+
+def test_fr_6_a_whole_address_before_its_parts_replays_and_an_earlier_crash_fails(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "seventh"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\n\n'
+        '[tool.traces.commands]\nship = "seventh:ship"\ninvoice = "seventh:invoice"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "seventh.py").write_text(SEVENTH, encoding="utf-8")
+    inputs = {"ship": {"memo": "ship to 5474 Pine St, Seattle, WA 98105"}}
+    for name in SEVENTH_NAMES:
+        script = f"import seventh\nfrom traces import run\nrun({name!r}, seventh.{name}, {inputs.get(name, {})!r})\n"
+        subprocess.run(
+            [sys.executable, "-c", script], cwd=tmp_path, env=env(), capture_output=True, text=True, check=False
+        )
+    text = "".join(p.read_text(encoding="utf-8") for p in (tmp_path / "traces").iterdir())
+    assert "Pine" not in text and "98105" not in text
+    assert mutated(tmp_path, "") == dict.fromkeys(SEVENTH_NAMES, "PASS")
+    assert mutated(tmp_path, "early") == {"ship": "PASS", "invoice": "FAIL"}
+
+
+def test_fr_6_seventh_judge_shapes_are_redacted_and_plain_values_stay() -> None:
+    from traces.redact import Json, Redactor
+
+    def shown(value: object, names: list[str] | None = None) -> str:
+        return json.dumps(Redactor(names=names or []).value(cast(Json, value)), ensure_ascii=False)
+
+    record = {
+        "provider": "Priya Raman",
+        "approved_by": "Tom Lee",
+        "assigned_to": "Ana Ruiz",
+        "bank_account": "000123456789",
+        "routing_number": "021000021",
+        "note": "See Priya Raman at 9:30.",
+    }
+    out = shown(record)
+    for word in ("Priya", "Raman", "Lee", "Ruiz", "000123456789", "021000021"):
+        assert word not in out, out
+    free = [
+        "pw: Hunter22!",
+        "password was set to Tr0ub4dor&3",
+        "password Bluebird77",
+        "sent to account 000123456789 today",
+        "Driver's license WDL12345678",
+        "DL# D1234567",
+        "call me at 555-0143",
+        "Lockbox combo 3916",
+        "221B Baker Street, London NW1 6XE",
+    ]
+    out = shown(free)
+    for word in ("Hunter22", "Tr0ub4dor", "Bluebird77", "000123456789", "WDL1", "D1234567", "0143", "3916", "6XE"):
+        assert word not in out, out
+    assert "London" in out
+    kept = ["password reset link sent", "SMS SM2843878627 sent", "zip 98105 is fine. Verification code is"]
+    assert shown(kept) == json.dumps(kept)
+    titled = shown({"doctor": "Dr. Priya Raman", "note": "Dr. Lee will call"})
+    assert "Dr. Lee" in titled and "Priya" not in titled, titled
+    cjk = shown({"customer": "李伟", "note": "李伟先生"})
+    assert "李伟" not in cjk, cjk

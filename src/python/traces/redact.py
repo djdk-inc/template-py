@@ -49,7 +49,8 @@ CARD_KEYS = re.compile(
 )
 ID_KEYS = re.compile(
     r"(?:^|_)(?:ssn|sin|social_?security(?:_?number)?|passport(?:_?number|_?no)?|national_?id|tax_?id|tin|"
-    r"drivers?_?licen[cs]e(?:_?(?:number|no))?|dl_?number|licen[cs]e_?number|dob|date_?of_?birth|birth_?date|birthday)$"
+    r"drivers?_?licen[cs]e(?:_?(?:number|no))?|dl_?number|licen[cs]e_?number|dob|date_?of_?birth|birth_?date|birthday|"
+    r"(?:bank_?)?account_?(?:number|no)|bank_?account|routing_?(?:number|no)?|aba|iban|sort_?code|bsb)$"
 )
 PEOPLE = (
     r"contact|recipient|sender|customer|client|driver|courier|owner|guest|attendee|passenger|traveler|traveller|"
@@ -58,7 +59,9 @@ PEOPLE = (
     r"dentist|nurse|rider|agent|tenant|landlord|student|teacher|coach|caller|invitee|participant|signer|"
     r"children|kids?|people|persons|family|household|guardian|physician|visitor|applicant|receiver|holder|"
     r"recipient|consignee|insured|subscriber|claimant|resident|occupant|caregiver|attorney|lawyer|witness|"
-    r"ship_?to|bill_?to|deliver_?to|addressee|emergency_?contact|next_?of_?kin|who"
+    r"ship_?to|bill_?to|deliver_?to|addressee|emergency_?contact|next_?of_?kin|who|provider|clinician|therapist|"
+    r"technician|sales_?rep|rep|instructor|worker|pcp|shopper|dasher|staff|surgeon|pharmacist|counselor|counsellor|"
+    r"hygienist|dietitian|tutor|cleaner|nanny|sitter|walker|plumber|electrician|contractor|handyman|stylist|trainer"
 )
 NAME_KEYS = re.compile(
     rf"(?:^|_)(?:(?:{PEOPLE})s?(?:_?(?:name|names|full_?name|first_?name|last_?name))?|"
@@ -78,7 +81,7 @@ NOT_NAME_KEYS = re.compile(
     r"header|stage|status|plugin|extension|skill|agent_?type|unit|account|workspace|org_?unit|calendar|playlist|"
     r"album|song|track|show|movie|book|game|font|asset|resource|bundle|release|version|tier|sku|currency)_?names?$"
 )
-GENERIC_NAME_KEY = re.compile(r"._name$")
+GENERIC_NAME_KEY = re.compile(r"._name$|._by$|(?:^|_)assigned_to$")
 ADDRESS_KEYS = re.compile(
     r"(?:^|_)(?:address|street|addr|address_?line_?\d?|address_?\d|street_?\d|line_?[12]|postal_?code|post_?code|zip(?:_?code)?|ship_?to|"
     r"bill_?to|delivery_?address|home_?address|mailing_?address|billing_?address|shipping_?address|pickup_?address|"
@@ -148,7 +151,8 @@ LOWER_ADDRESS = re.compile(
 )
 PO_BOX = re.compile(r"(?i)\bP\.?\s?O\.?\s+Box\s+\d+")
 CODE_WORDS = (
-    r"code|otp|pin|passcode|verification|one[- ]time|security code|2fa|mfa|bestätigungscode|sicherheitscode|"
+    r"code|otp|pin|passcode|verification|one[- ]time|security code|2fa|mfa|combo|lockbox|"
+    r"bestätigungscode|sicherheitscode|"
     r"anmeldecode|verifizierungscode|zugangscode|código|codigo|codice|kod|код|코드|인증번호"
 )
 CJK_CODE_WORDS = r"認証コード|確認コード|ワンタイムパスワード|コード|验证码|驗證碼|校验码"
@@ -162,15 +166,16 @@ CODE = re.compile(
 )
 CODE_FIRST = re.compile(
     rf"(?i)(?<![\d$.])(\d{{3}}[- ]\d{{3}}|\d{{4,8}})(?!\d|\.\d)"
-    rf"(?=\s+(?:is|=|:|as|est|es|ist|é|è)\s+[^\n]{{0,48}}?\b(?:{CODE_WORDS})\b)"
+    rf"(?=\s+(?:is|=|:|as|est|es|ist|é|è)\s+(?:(?![.!?]\s)[^\n]){{0,48}}?\b(?:{CODE_WORDS})\b)"
 )
 NOT_CODE_BEFORE = re.compile(rf"(?i)\b{NOT_CODE_WORDS}\s+$")
 CODE_ENTER = re.compile(
     r"(?i)(\b(?:enter|use|type|input)\s+)(\d{4,8})\b(?=[^\n]{0,40}\b(?:verify|confirm|code|pin|sign|log|access))"
 )
 PASSWORD_TEXT = re.compile(
-    r"(?i)((?<![^\W_])(?:password|passwd|pwd|passphrase|pin)(?:\"?\s*[:=]\s*\"?|\s+is\s+))(?!is\b|was\b|not\b)"
-    r"([^\s,;\"]+)"
+    r"(?i)((?<![^\W_])(?:password|passwd|pwd|pw|passphrase|pin)(?:\"?\s*[:=]\s*\"?"
+    r"|\s+(?:is|was)\s+(?:(?:set|changed|reset)\s+to\s+)?|\s+(?:set|changed|reset)\s+to\s+"
+    r"|\s+(?=[^\s,;\"]*\d)(?=[^\s,;\"]*[A-Za-z])))(?!is\b|was\b|not\b|set\b)([^\s,;\"]+)"
 )
 SSN = re.compile(r"(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])|(?<!\d)(?<!\d )\d{3} \d{2} \d{4}(?!\d| \d)")
 URL_PASSWORD = re.compile(r"(://[^:/\s@<>]+:)([^@/\s<>]+)(?=@)")
@@ -194,18 +199,32 @@ JP_ADDRESS = re.compile(
     r"(?:,[ \t]*[A-Z][\w-]+)*(?:[ \t]+\d{3}-\d{4})?|〒\d{3}-\d{4}"
 )
 ADDRESS_REMNANT = re.compile(
-    r"(<address-\d+>)(?:,?[ \t]*[^\W\d_][\w'.]*(?:[ \t]+[^\W\d_][\w'.]*){0,2}(?:[ \t]*-[ \t]*[A-Z]{2})?,?[ \t]*"
-    r"|[ \t]?(?:(?:VIC|NSW|QLD|SA|WA|TAS|ACT|NT)[ \t]+)?)"
-    r"(?:[A-Z]{1,2}\d[A-Z\d]?[ \t]?\d[A-Z]{2}|\d[A-Z]?[ \t]\d[A-Z]{2}|\d{3}-\d{4}|\d{5}-\d{3}|\d{4,5}(?:-\d{3,4})?)"
+    r"(<address-\d+>(?:,?[ \t]*[^\W\d_](?:[^\W\d_]|['.])*(?![\w])"
+    r"(?:[ \t]+[^\W\d_](?:[^\W\d_]|['.])*(?![\w])){0,2}(?:[ \t]*-[ \t]*[A-Z]{2})?,?[ \t]*"
+    r"|[ \t]?(?:(?:VIC|NSW|QLD|SA|WA|TAS|ACT|NT)[ \t]+)?))"
+    r"((?:[A-Z]{1,2}\d[A-Z\d]?[ \t]?\d[A-Z]{2}|\d{3}-\d{4}|\d{5}-\d{3}|\d{4,5}(?:-\d{3,4})?))"
     r"(?![\w-])"
 )
+ACCOUNT_TEXT = re.compile(r"(?i)\b((?:bank |checking |savings )?account\s*[:#]?\s*)(\d{8,17})(?!\d)")
+LOCAL_PHONE = re.compile(
+    r"(?i)(\b(?:call|text|phone|tel|cell|mobile|ph)\b\.?:?\s*(?:me\s+)?(?:at\s+|on\s+)?)(\d{3}-\d{4})(?![\w-])"
+)
+UNIT_START = re.compile(r",\s*(?:#|Apt\b|Apartment\b|Unit\b|Suite\b|Ste\b|Fl\b|Floor\b)", re.IGNORECASE)
+CITY_STATE = re.compile(
+    r"\s+[A-Z][A-Za-z.'-]+(?:\s[A-Z][A-Za-z.'-]+){0,2},?\s+[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?$"
+    r"|,?\s+[A-Z]{2}\s+\d{5}(?:-\d{4})?$"
+)
+ZIP_END = re.compile(r"(?<!\d)\d{5}(?:-\d{4})?$")
+TITLES = {"dr", "mr", "mrs", "ms", "mx", "prof", "rev", "fr", "sir", "dame", "hon", "jr", "sr"}
+CJK = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]")
 IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,3})?\b")
 NI_NUMBER = re.compile(r"\b[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z] ?\d{2} ?\d{2} ?\d{2} ?[A-D]\b")
 ID_TEXT = re.compile(
     r"(?i)\b((?:SSN|social security(?: number| no\.?)?|SIN|social insurance(?: number)?|"
     r"passport(?: number| no\.?| #)?|date of birth|DOB|born(?: on)?|"
     r"(?:bank )?account(?: number| no\.?| #)|acct(?: #| no\.?)?|routing(?: number| no\.?)?|ABA|sort code|IBAN|"
-    r"national insurance(?: number)?|NI number|tax id|TIN|ITIN|EIN)\s*[:#]?\s*)"
+    r"national insurance(?: number)?|NI number|tax id|TIN|ITIN|EIN|driver'?s? licen[cs]e(?: number| no\.?| #)?|"
+    r"DL ?(?:#|number|no\.?))\s*[:#]?\s*)"
     r"([A-Z0-9](?:[A-Z0-9./-]| (?=[A-Z0-9]*\d)){3,22}[A-Z0-9])"
 )
 DATE_WORDS = r"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
@@ -242,6 +261,14 @@ NOT_SECRET_ID = re.compile(
     r"(?:ch|py|pi|pm|cus|evt|in|ii|sub|si|price|prod|txn|po|tr|re|dp|seti|src|card|ba|acct|file|cs_test|cs_live|"
     r"pk_test|pk_live|plink|inv|ord|msg|req|job|run)_"
 )
+
+
+def iban_ok(text: str) -> bool:
+    compact = text.replace(" ", "").upper()
+    if sum(c.isdigit() for c in compact) < 6 or not 15 <= len(compact) <= 34:
+        return False
+    moved = compact[4:] + compact[:4]
+    return int("".join(str(int(c, 36)) for c in moved)) % 97 == 1
 
 
 def luhn(digits: str) -> bool:
@@ -319,7 +346,7 @@ def configured_names() -> list[str]:
 def name_parts(literal: str) -> list[str]:
     found: list[str] = []
     for word in NAME_PART.findall(literal):
-        if not capital(word):
+        if not capital(word) or word.lower() in TITLES:
             continue
         found.append(word)
         found += [piece for piece in re.split(f"[{APOSTROPHES}]", word) if piece != word and capital(piece)]
@@ -387,6 +414,7 @@ class Redactor:
     first: dict[str, set[tuple[int, str]]] = field(default_factory=lambda: {})
     compiled: dict[tuple[tuple[int, str], ...], list[re.Pattern[str]]] = field(default_factory=lambda: {})
     origin: dict[str, tuple[str, str]] = field(default_factory=lambda: {})
+    cjk: set[str] = field(default_factory=lambda: set())
 
     def __post_init__(self) -> None:
         for name in self.names:
@@ -419,7 +447,8 @@ class Redactor:
             for variant in cased:
                 if variant not in self.exact:
                     self.exact[variant] = owner
-                    self.index(variant, 3 if variant.islower() and len(variant) >= 4 else 0)
+                    table = 4 if CJK.search(variant) else 3 if variant.islower() and len(variant) >= 4 else 0
+                    self.index(variant, table)
             if owner[0] == "name" and len(literal) >= 4 and lower not in self.exact:
                 self.exact[lower] = owner
                 self.index(lower, 3)
@@ -453,6 +482,9 @@ class Redactor:
         return self.placeholder(*self.remember(kind, value))
 
     def index(self, literal: str, table: int) -> None:
+        if table == 4:
+            self.cjk.add(literal)
+            return
         words = WORD.findall(literal)
         if words:
             self.first.setdefault(words[0].lower(), set()).add((table, literal))
@@ -461,6 +493,8 @@ class Redactor:
         found: set[tuple[int, str]] = set()
         for word in {w.lower() for w in WORD.findall(text)}:
             found |= self.first.get(word, set())
+        if self.cjk and CJK.search(text):
+            found |= {(4, literal) for literal in self.cjk}
         if not found:
             return []
         key = tuple(sorted(found))
@@ -473,6 +507,7 @@ class Redactor:
             (1, re.IGNORECASE, letter_before, letter_after),
             (2, 0, r"(?<![\d$.])(?<!\d-)", r"(?!\d|[.,]\d|-\d)"),
             (3, 0, r"(?<![\w?&.])(?<!\w-)", r"(?![\w=/]|-\w)"),
+            (4, 0, "", ""),
         ):
             words = [literal for t, literal in key if t == table]
             if words:
@@ -484,7 +519,7 @@ class Redactor:
         return made
 
     def literals(self, text: str) -> str:
-        if not self.first:
+        if not self.first and not self.cjk:
             return text
         out: list[str] = []
         for part in re.split(f"({PLACEHOLDER.pattern}|{EMAIL.pattern})", text):
@@ -539,18 +574,24 @@ class Redactor:
         text = self.sub(EXPIRY_TEXT, lambda m: m[1] + self.learn("card", m[2]), text, value=2)
         text = self.sub(CVV_TEXT, lambda m: m[1] + self.learn("code", m[2]), text, value=2)
         text = self.sub(DOB_TEXT, lambda m: m[1] + self.learn("id", m[2]), text, value=2)
-        text = self.sub(IBAN, lambda m: self.learn("id", m[0]) if sum(c.isdigit() for c in m[0]) >= 6 else m[0], text)
+        text = self.sub(IBAN, lambda m: self.learn("id", m[0]) if iban_ok(m[0]) else m[0], text)
         text = self.sub(ID_TEXT, self.id_text, text, value=2)
+        text = self.sub(ACCOUNT_TEXT, lambda m: m[1] + self.learn("id", m[2]), text, value=2)
         text = self.sub(NI_NUMBER, lambda m: self.learn("id", m[0]), text)
         text = self.sub(CARD, self.card, text)
         text = self.sub(PO_BOX, lambda m: self.learn("address", m[0]), text)
-        text = self.sub(ADDRESS, lambda m: self.learn("address", m[0]), text)
-        text = self.sub(NO_TYPE_ADDRESS, lambda m: self.learn("address", m[0]), text)
-        text = self.sub(LOWER_ADDRESS, lambda m: self.learn("address", m[0]), text)
+        text = self.sub(ADDRESS, self.address, text)
+        text = self.sub(NO_TYPE_ADDRESS, self.address, text)
+        text = self.sub(LOWER_ADDRESS, self.address, text)
         text = self.sub(EU_ADDRESS, lambda m: self.learn("address", m[0]), text)
         text = self.sub(JP_ADDRESS, lambda m: self.learn("address", m[0]), text)
-        text = ADDRESS_REMNANT.sub(r"\1", text) if "<address-" in text else text
+        text = (
+            self.sub(ADDRESS_REMNANT, lambda m: m[1] + self.learn("address", m[2]), text, value=2)
+            if "<address-" in text
+            else text
+        )
         text = self.sub(PHONE, self.phone, text)
+        text = self.sub(LOCAL_PHONE, lambda m: m[1] + self.learn("phone", m[2]), text, value=2)
         text = self.sub(TOKEN, self.token, text)
         text = HOUSE_PREFIX.sub("", text) if "<address-" in text else text
         return (
@@ -558,6 +599,18 @@ class Redactor:
             if "<name-" in text
             else text
         )
+
+    def address(self, match: re.Match[str]) -> str:
+        text = match[0]
+        cut = next((m.start() for m in re.finditer(",", text) if not UNIT_START.match(text, m.start())), None)
+        if cut is None and (tail := CITY_STATE.search(text)) and tail.start() > 0:
+            cut = tail.start()
+        if cut is None:
+            return self.learn("address", text)
+        street, tail_text = text[:cut], text[cut:]
+        if zip_code := ZIP_END.search(tail_text):
+            tail_text = tail_text[: zip_code.start()] + self.learn("address", zip_code[0])
+        return self.learn("address", street) + tail_text
 
     def id_text(self, match: re.Match[str]) -> str:
         return match[1] + self.learn("id", match[2]) if sum(c.isdigit() for c in match[2]) >= 4 else match[0]

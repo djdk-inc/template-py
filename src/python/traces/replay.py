@@ -309,7 +309,7 @@ def moved_on(trace: dict[str, Json], got: Outcome | None, beyond: bool, recorder
         )
     if got.status == "crash" and trace.get("outcome") != "crash":
         return False
-    for kind in ("reads", "calls"):
+    for kind in ("reads", "calls", "clock"):
         recorded = trace.get(kind)
         if got.status != "ok" and len(getattr(recorder, kind)) < (len(recorded) if isinstance(recorded, list) else 0):
             return False
