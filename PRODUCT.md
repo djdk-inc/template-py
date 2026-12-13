@@ -81,6 +81,7 @@ Every line is filled in when the request is workshopped, before the build starts
 ### FR-<NNN>: <short title>
 
 - **Outcome:** When <trigger>, <who> ends up with <result>. One sentence naming the end state, not the work.
+- **Group:** <the FR group: FRs that depend on each other or share code and context share a name, and one branch builds one group (development directive 44); leave the line out for a group of its own>
 - **Workflow:** W<n>: <the step in that workflow's diagram tagged with this FR>
 - **Substrate:** where it is built, proven and run: cloud, mac, device or owner, each but cloud with its reason in brackets, e.g. cloud, mac (his Chrome sign-in)
 - **Owner inputs:** none, or the numbers of the items under Owner inputs this FR needs, including what the live eval needs to run (real events to read and the ground truth to judge them by, access for the program that runs it) and what the shipped feature needs (a host for a scheduled run, write access to where it posts, the identity it reads with); a short note in brackets may follow a number
