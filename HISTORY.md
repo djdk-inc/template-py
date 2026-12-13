@@ -269,3 +269,11 @@ HOW TO USE THIS FILE
 - The owner asked for structural fixes to fan-out, to the shared Mac clobbering, and to the permission cards every coordinator-to-Mac message raised. The tools live in djdk-inc/development (`fanout manifest`, `lease`, `macjob`); a project carries only the rules and the skill that drives them.
 - The old Mac-scarce rule said to split only where truly independent; directive 33 was amended the same night to fan out every independent group, so the rule now points at the manifest instead.
 - No `macjobs.toml` ships in the template: a project opts in to Mac jobs by naming its own entries on main.
+
+## One FR group per branch (directive 44 of djdk-inc/development)
+
+`scripts/gate.py`, `pyproject.toml`, `PRODUCT.md`, `AGENTS.md`
+
+- On 2026-12-13 a groceries session carried six FRs as one stacked branch: every review finding meant rebasing the stack, and one clean room at the end found about 15 issues, so every FR waited on one long fix loop. A branch now builds one FR group, set on main with `Group:`, and lands on its own after its own clean room.
+- `frgroup` lives in djdk-inc/development, like `frlint`, so every project checks the same rule; the gate keeps the pre-push lines in `work/gate/pushed.txt` so each pushed branch is checked by the name it lands under, and runs it on documents-only pushes too, since a regroup is a documents change.
+- Branches open at the rollout are exempt by name on main; a branch cannot exempt itself, because the list is read from main.

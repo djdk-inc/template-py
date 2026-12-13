@@ -36,6 +36,22 @@ known = [
     "FR6 workflow",
 ]
 
+[tool.frgroup]
+exempt = [
+    "claude/clever-heisenberg-ehwg7p",
+    "claude/project-thread-0biz6b",
+    "claude/project-thread-2um3n3",
+    "claude/project-thread-8uxj4h",
+    "claude/project-thread-ort4nq",
+    "claude/project-thread-w638cb",
+    "claude/project-thread-yajpf6",
+    "dependabot/github_actions/actions/checkout-7.0.1",
+    "dependabot/uv/semgrep-1.188.0",
+    "prepare/go-ahead",
+    "prepare/leave-it",
+    "public/initial",
+]
+
 [tool.ruff]
 line-length = 120
 target-version = "py312"
