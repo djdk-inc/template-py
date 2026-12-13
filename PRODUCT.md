@@ -110,6 +110,18 @@ An agent picking up a feature request:
 - **Eval:** `tests/e2e/test_fr_5_preflight.py`; the checks themselves: djdk-inc/development `preflight/tests/test_cases.py`
 - **Source:** David, voice call, 2026-12-13
 
+### FR-6: Every new repo starts green
+
+- **Outcome:** a project made from this template passes preflight in its first cloud session with no edits, and a red preflight stops its edits, commits, pushes and landing until the cause is fixed (development FR-10, FR-11).
+- **Why:** on 2026-12-13, 11 of 13 repos needed a rollout PR to get preflight, and sessions read past red lines and failed late on shallow clones and git 2.43.
+- **Acceptance:**
+  - `preflight.toml` sets floors for uv, git (2.45, which `land` needs) and gh.
+  - While preflight's recorded state is red, the guard denies Edit and Write inside the repo and `git commit`, `git push` and `land`, quoting the red lines; reads, fixes, edits outside the repo, a green state and no state are allowed.
+- **Status:** done
+- **PR:** https://github.com/djdk-inc/template-py/pull/15
+- **Eval:** `tests/e2e/test_fr_6_starts_green.py`; the recorded state itself: djdk-inc/development `preflight/tests/test_guard.py`
+- **Source:** David, 2026-12-13: "structurally fix these and backport them into development / default environment / template-py"
+
 ### FR-2: The template's own rules run as tools
 
 - **Outcome:** every rule the toolchain review checked (no comments, directives as checks, hooks for pushing and landing, ruff, ast-grep and uv in the gate) is enforced by a tool a test runs, not by prose.
