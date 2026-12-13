@@ -85,44 +85,59 @@ The owner publishes feature requests here and sticks an agent on them. This sect
 
 ### Format
 
-Copy this block for each request into this file and write its heading as `### FR-NNN: <title>`, with `FR-NNN` in place of the number: the shared `land` gives each `FR-NNN` heading the next free number as the branch lands, so no two workstreams claim the same one (development directive 16). The example says `FR-<NNN>` only so `land` leaves it alone. Tag its workflow step `FR-NNN` too, and put the number there once `land` has given it (`frlint` prints a note until you do). Refer to an FR without leading zeros (FR7).
+Every new feature is workshopped with the owner before it is built (development directive 46): the FR's wording as an outcome, whether the eval decides that outcome, the user workflow, the system and data flow as an annotated drawing, how it works in plain words, how testing works, dependencies (secrets, identities, logins, devices, network), a quick technical sketch, edge cases in concrete nouns and verbs, and scope kept to the least that delivers the outcome. No build starts until the owner signs off; the sign-off moves its status to `building`.
 
-Every line is filled in when the request is workshopped, before the build starts: where it runs, what only the owner can give, and how both evals prove it. `frlint` (development directive 31) fails the gate when a line is missing or an eval names a file that does not exist.
+Copy this block for each request and write its heading as `### FR-NNN: <title>`, with `FR-NNN` in place of the number: the shared `land` gives each `FR-NNN` heading the next free number as the branch lands, so no two workstreams claim the same one (development directive 16). Tag its workflow step `FR-NNN` too, and put the number there once `land` has given it (`frlint` prints a note until you do). Refer to an FR without leading zeros (FR7).
 
 ```md
-### FR-<NNN>: <short title>
+### FR{n}: {short title}
 
-- **Outcome:** When <trigger>, <who> ends up with <result>. One sentence naming the end state, not the work.
-- **Group:** <the FR group: FRs that depend on each other or share code and context share a name, and one branch builds one group (development directive 44); leave the line out for a group of its own>
-- **Workflow:** W<n>: <the step in that workflow's diagram tagged with this FR>
-- **Substrate:** where it is built, proven and run: cloud, mac, device or owner, each but cloud with its reason in brackets, e.g. cloud, mac (his Chrome sign-in)
-- **Owner inputs:** none, or the numbers of the items under Owner inputs this FR needs, including what the live eval needs to run (real events to read and the ground truth to judge them by, access for the program that runs it) and what the shipped feature needs (a host for a scheduled run, write access to where it posts, the identity it reads with); a short note in brackets may follow a number
-- **Why:** <optional: the problem it solves, with the evidence or report that raised it>
-- **Acceptance:**
-  - <checkable condition 1>
-  - <checkable condition 2>
-- **Status:** open | done
-- **PR:** <full URL of the PR or merge commit that delivered it, or `none yet`>
-- **Eval:** `<path>` of the eval on recorded fixtures that any cloud session runs with no login, key or device, and the command it drives; or `none yet` only before the workshop
-- **Live eval:** `<path>` of the eval against the real system, (read-only) or (writes: <what>); read-only first; or `none yet`
-- **Source:** <optional: link or pointer to the originating report, issue, or conversation>
+**Outcome:** When {trigger}, {who} gets {result}. One sentence, outcome-worded.
+**Status:** open | workshopped | building | done · **PR:** {url} · **Eval:** {path} · **Live eval:** {path}
+
+**Workflow** (W{n}): the user's steps, start to end.
+1. {step}
+- Your touch points: none per use | {the one thing only you do, and how often}
+
+**Nouns and verbs**
+- {noun}: proper name, direct link, where it lives (repo, file, account, table).
+- {verb}: the concrete action, who or what does it, what changes.
+- Edge cases: {input or state} → {what happens}.
+
+**How it works** (3 to 5 sentences, plain words)
+
+**System and data flow:** annotated diagram; nodes are steps or stores, edges are the data handed on.
+
+**Acceptance** (each one checkable)
+1. {observable result}
+
+**Eval** (Inspect AI)
+- Dataset: {recorded fixtures, then randomized samples}
+- Solver: {what runs the real system}
+- Scorer: {what decides pass or fail, read from the real system}
+- Live: {read-only checks against the real substrate}
+- Clean room: {blind executor and judge, what's randomized}
+
+**Dependencies:** secrets, identities, logins, devices, network. Each one is either: ready | Claude sets it up | you, once.
+
+**Scope:** what this FR builds. Nothing else is listed; anything cut is gone.
 ```
 
-- `done` needs the PR link and both evals passing. `dropped (<who, when, why>)` keeps the heading and needs no other line.
-- Substrate defaults to cloud; the Mac, a device or the owner is named only for the step the cloud cannot do (development directive 33).
+- Every noun is the thing's proper name with a direct link, in the FR, its diagrams and its reports: "GCP service account `reader@<project>.iam.gserviceaccount.com`" linking to its console page, "Artifact Registry repo `approved-python`" with its console URL and its install URL; never "a service account" or "the repo".
+- `open` is filed, `workshopped` is designed and waiting for sign-off, `building` is signed off, `done` needs the PR and both evals passing. `dropped (<who, when, why>)` keeps the heading and needs no other line.
+- `Eval:` is the eval on recorded fixtures that any cloud session runs with no login, key or device; `Live eval:` runs against the real system and says (read-only) or (writes: <what>), read-only first; either is `none yet` only while the FR is `open`. Between them they check every Acceptance line; a line neither can check says so after it (`judge: <how>`), and the clean-room judge checks it. Evals are Python on Inspect AI.
 - A path in another repo is written after its name: djdk-inc/<repo> `path/to/eval.py`.
-- Recorded fixtures are captured from the real system where one exists (a saved page, an exported row, text read from a real capture); a hand-written stand-in says so in its file. The FR names the command or interface the fixture eval drives, since the build inherits it.
-- Between them the two evals check every Acceptance line; a line neither can check says so after it (`judge: <how>`), and the clean-room judge checks it.
-- An FR never assumes the answer to an owner input still `waiting`: it names the default it builds to, and the Acceptance line that input may change says `unless owner input <n> says otherwise`.
-- Why and Source are optional; every other line is required.
-- The workshop writes both evals, failing until the feature is built; `none yet` marks an FR filed but not yet workshopped. On the Eval lines, backtick the eval files and the command; a report the eval writes goes under `work/`, which `frlint` never treats as an eval file.
+- A `you, once` dependency is numbered under Owner inputs above and named in Dependencies as `owner input <n>`; an FR never assumes the answer to an owner input still `waiting`: it names the default it builds to.
+- Scope and the design add no approval or review step to the owner's day-to-day flow.
+- FRs that share code and context add `**Group:** <name>` under Outcome; one branch builds one group (development directive 44).
+- `frlint` (development directive 31) fails the gate when a field is missing, a `workshopped` or `building` FR has no fixture eval, a dependency carries no mark, or an eval names a file that does not exist. FRs written before this template keep the list form (`- **Name:** value`) and its contract.
 
 ### Agent pickup instructions
 
 An agent picking up a feature request:
 
 1. Read this file, `AGENTS.md`, and `HISTORY.md` first.
-2. Take the lowest-numbered request with status `open`, unless the owner names one.
+2. Take the lowest-numbered request with status `building`, unless the owner names one. An `open` or `workshopped` request is not built: it is workshopped with the owner, in the format above, until he signs off (development directive 46).
 3. Check its Owner inputs first: an item still `waiting` blocks only the steps that need it, so build and prove everything else, then name the item in one line.
 4. Note what exists so far as `open (partly done: <one line>)` when a request is only partly built.
 5. Build it end to end: the recorded-fixture eval first, then the code, then the live eval against the real system, read-only first; tests or evals that fail before and pass after and name the FR (`tests/conformance/test_fr_coverage.py` fails a `done` FR no test or eval names), and the numbered section and the FR's workflow diagram above updated to describe the shipped behavior.
