@@ -65,3 +65,53 @@ def test_fr_6_a_red_preflight_blocks_repo_writes_only(
     tool_input = {k: str(v).replace("REPO", str(repo)) for k, v in raw.items()}
     reason = guard(repo, {**event, "tool_input": tool_input})
     assert (reason is not None and RED in reason) is denied, reason
+
+
+DEVELOPMENT_GUARD = ROOT.parent / "development" / "preflight" / "__init__.py"
+
+
+@pytest.mark.skipif(not DEVELOPMENT_GUARD.is_file(), reason="needs a development checkout beside this repo")
+@pytest.mark.parametrize(
+    ("command", "denied"),
+    [
+        ("git commit -m x", True),
+        ("cd REPO && git push origin work", True),
+        ("echo hi > REPO/notes.txt", True),
+        ("sh -c 'git commit -m x'", True),
+        ("git status", False),
+        ("git fetch --unshallow origin", False),
+        ("ls REPO | head", False),
+    ],
+)
+def test_fr_6_a_red_preflight_hands_the_call_to_the_recorded_guard(tmp_path: Path, command: str, denied: bool) -> None:
+    repo = copy_with_state(tmp_path, json.dumps({"pass": False, "red": [RED], "blocking": [RED]}))
+    shutil.copy(DEVELOPMENT_GUARD, repo / ".git" / "preflight" / "guard.py")
+    event: dict[str, object] = {
+        "tool_name": "Bash",
+        "cwd": str(repo),
+        "tool_input": {"command": command.replace("REPO", str(repo))},
+    }
+    reason = guard(repo, event)
+    assert (reason is not None and RED in reason) is denied, reason
+
+
+def test_fr_6_an_unreadable_state_holds_repo_writes(tmp_path: Path) -> None:
+    repo = copy_with_state(tmp_path, "{not json")
+    reason = guard(repo, {"tool_name": "Bash", "tool_input": {"command": "git commit -m x"}})
+    assert reason is not None and "unreadable" in reason
+
+
+def test_fr_6_a_red_worktree_never_blocks_the_main_checkout(tmp_path: Path) -> None:
+    repo = copy_with_state(tmp_path, None)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "--allow-empty", "-m", "seed"], check=True)
+    other = tmp_path / "other"
+    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", "-b", "side", str(other)], check=True)
+    git_dir = subprocess.run(
+        ["git", "-C", str(other), "rev-parse", "--path-format=absolute", "--git-dir"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    (Path(git_dir) / "preflight").mkdir()
+    (Path(git_dir) / "preflight" / "state.json").write_text(json.dumps({"pass": False, "red": [RED]}))
+    assert guard(repo, {"tool_name": "Bash", "tool_input": {"command": "git commit -m x"}}) is None
