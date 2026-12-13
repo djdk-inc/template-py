@@ -21,7 +21,7 @@ def test_app_source_runs_the_full_suite() -> None:
     selection, steps = names(("src/python/main.py",))
     assert selection == "full"
     assert {"check", "lint", "format", "pyright", "ast-grep", "conformance", "tests", "evals"} <= set(steps)
-    assert {"lock", "gitleaks", "audit"} <= set(steps)
+    assert {"lock", "mirror", "gitleaks", "audit"} <= set(steps)
 
 
 def test_one_test_file_runs_that_file() -> None:

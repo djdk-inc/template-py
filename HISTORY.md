@@ -239,3 +239,7 @@ HOW TO USE THIS FILE
 
 - The owner's ask: an FR reads as the state the user ends in, and each FR hangs on a user workflow whose diagram carries the data between steps, so a user or developer sees at a glance how the journey reaches its outcomes.
 - The diagrams are Mermaid because GitHub renders it in place; a picture file would drift from the text beside it.
+
+## Every dependency comes from one approved set (FR-3 of djdk-inc/development)
+
+- The full gate runs `mirror check .`, which refuses any lock entry outside development's approved set (`mirror/approved.jsonl`); requests 2.34.2 and semgrep 1.188.0 bumped for their advisories. mcp and wcmatch stay where semgrep pins them, accepted with reasons in the approved set.

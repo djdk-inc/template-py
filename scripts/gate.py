@@ -18,6 +18,12 @@ NULL_SHA = re.compile(r"^0+$")
 UV = ("uv", "run", "--frozen")
 PYTEST = (*UV, "pytest", "-q", "-p", "no:cacheprovider")
 GITLEAKS = (".venv/bin/gitleaks", "git", "--redact", "--no-banner", ".")
+MIRROR = (
+    "sh",
+    "-c",
+    "command -v mirror >/dev/null || { echo 'mirror not installed: uv tool install --force "
+    "git+https://github.com/djdk-inc/development'; exit 1; }; exec mirror check .",
+)
 SEMGREP_RULES = ROOT / "tools" / "semgrep.yml"
 SEMGREP = (*UV, "semgrep", "scan", "--error", "--metrics=off", "--disable-version-check", "--quiet")
 SEMGREP_RULE = re.compile(r"^\s*-\s+id:", flags=re.MULTILINE)
@@ -224,6 +230,7 @@ def full_plan(changed: tuple[str, ...], ranges: list[tuple[str, str]] | None = N
         *tested,
         Step("evals", (*UV, "python", "evals/run.py")),
         Step("lock", ("uv", "lock", "--check")),
+        Step("mirror", MIRROR),
         Step("gitleaks", GITLEAKS),
         *identity(["."]),
         Step("audit", (*UV, "python", "scripts/audit.py")),

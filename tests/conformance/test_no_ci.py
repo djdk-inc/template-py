@@ -93,6 +93,6 @@ def test_a_push_of_only_deletes_or_tags_is_not_gated(tmp_path: Path) -> None:
 
 def test_the_full_gate_runs_every_check() -> None:
     commands = " ".join(" ".join(step.cmd) for step in (*SETUP, *full_plan(()).steps))
-    tools = {"sync --locked", "scripts/setup.py", "lock --check", "gitleaks", "scripts/audit.py"}
+    tools = {"sync --locked", "scripts/setup.py", "lock --check", "mirror check", "gitleaks", "scripts/audit.py"}
     tools |= {"ruff check", "ruff format --check", "pyright", "ast-grep scan", "pytest", "evals/run.py"}
     assert {tool for tool in tools if tool not in commands} == set()
