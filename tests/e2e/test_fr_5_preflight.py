@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FR = "FR-5"
-KEYS = {"repos", "deps", "tools", "secret", "gcloud"}
+KEYS = {"repos", "deps", "tools", "secret", "gcloud", "identity", "needs"}
 
 
 def session_start_commands() -> list[str]:
