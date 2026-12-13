@@ -20,9 +20,9 @@ Starts when <trigger>. Ends when <the result the user has>. The shape, for a tin
 
 ```mermaid
 flowchart LR
-    T([User drops a CSV]) -->|rows: date, amount| A[Import rows · FR-001]
+    T([User drops a CSV]) -->|rows: date, amount| A[Import rows · FR-1]
     A -->|ledger rows| DB[(ledger.db)]
-    DB -->|totals by month| B[Build report · FR-002]
+    DB -->|totals by month| B[Build report · FR-2]
     B -->|report.html| E([User reads the monthly report])
 ```
 
@@ -59,7 +59,7 @@ Not built yet.
 
 ## Owner inputs
 
-Everything only the owner can give (a login, a key or secret, a device, a file or export, a consent, a decision), found when each request is workshopped, so no request ends at "needs the owner" for something nobody planned for. Each request's **Owner inputs:** line names the numbers it needs. Number each item once, say how the owner gives it, and mark it `waiting` or `given`:
+Everything only the owner can give (a login, a key or secret, a device, a file or export, a consent, a decision), found when each request is workshopped, so no request ends at "needs the owner" for something nobody planned for. Each request's **Owner inputs:** line names the numbers it needs. Number each item once, say how the owner gives it (a private file a cloud run needs goes in by a named route, such as a managed secret or a Drive folder the run reads), and mark it `waiting` or `given`:
 
 <!-- 1. **<What the owner gives>** (<where it goes, how>): waiting -->
 
@@ -73,7 +73,7 @@ The owner publishes feature requests here and sticks an agent on them. This sect
 
 ### Format
 
-Copy this block for each request into this file and write its heading as `### FR-NNN: <title>`, with `FR-NNN` in place of the number: the shared `land` gives each `FR-NNN` heading the next free number as the branch lands, so no two workstreams claim the same one (development directive 16). The example says `FR-<NNN>` only so `land` leaves it alone. Refer to an FR without leading zeros (FR7).
+Copy this block for each request into this file and write its heading as `### FR-NNN: <title>`, with `FR-NNN` in place of the number: the shared `land` gives each `FR-NNN` heading the next free number as the branch lands, so no two workstreams claim the same one (development directive 16). The example says `FR-<NNN>` only so `land` leaves it alone. Tag its workflow step `FR-NNN` too, and put the number there once `land` has given it (`frlint` prints a note until you do). Refer to an FR without leading zeros (FR7).
 
 Every line is filled in when the request is workshopped, before the build starts: where it runs, what only the owner can give, and how both evals prove it. `frlint` (development directive 31) fails the gate when a line is missing or an eval names a file that does not exist.
 
@@ -81,23 +81,28 @@ Every line is filled in when the request is workshopped, before the build starts
 ### FR-<NNN>: <short title>
 
 - **Outcome:** When <trigger>, <who> ends up with <result>. One sentence naming the end state, not the work.
-- **Workflow:** W<n>: the node in that workflow's diagram tagged with this FR
-- **Substrate:** where it is built and proven: cloud, mac, device or owner, each but cloud with its reason in brackets, e.g. cloud, mac (his Chrome sign-in)
-- **Owner inputs:** none, or the numbers of the items under Owner inputs this FR needs
-- **Why:** <the problem it solves, with the evidence or report that raised it>
+- **Workflow:** W<n>: <the step in that workflow's diagram tagged with this FR>
+- **Substrate:** where it is built, proven and run: cloud, mac, device or owner, each but cloud with its reason in brackets, e.g. cloud, mac (his Chrome sign-in)
+- **Owner inputs:** none, or the numbers of the items under Owner inputs this FR needs, including what the live eval needs to run (real events to read and the ground truth to judge them by, access for the program that runs it) and what the shipped feature needs (a host for a scheduled run, write access to where it posts, the identity it reads with); a short note in brackets may follow a number
+- **Why:** <optional: the problem it solves, with the evidence or report that raised it>
 - **Acceptance:**
   - <checkable condition 1>
   - <checkable condition 2>
 - **Status:** open | done
 - **PR:** <full URL of the PR or merge commit that delivered it, or `none yet`>
-- **Eval:** <path of the eval on recorded fixtures that any cloud session runs with no login, key or device, or `none yet`>
-- **Live eval:** <path of the eval against the real system, and (read-only) or (writes: <what>); read-only first; or `none yet`>
-- **Source:** <link or pointer to the originating report, issue, or conversation>
+- **Eval:** `<path>` of the eval on recorded fixtures that any cloud session runs with no login, key or device, and the command it drives; or `none yet` only before the workshop
+- **Live eval:** `<path>` of the eval against the real system, (read-only) or (writes: <what>); read-only first; or `none yet`
+- **Source:** <optional: link or pointer to the originating report, issue, or conversation>
 ```
 
 - `done` needs the PR link and both evals passing. `dropped (<who, when, why>)` keeps the heading and needs no other line.
 - Substrate defaults to cloud; the Mac, a device or the owner is named only for the step the cloud cannot do (development directive 33).
 - A path in another repo is written after its name: djdk-inc/<repo> `path/to/eval.py`.
+- Recorded fixtures are captured from the real system where one exists (a saved page, an exported row, text read from a real capture); a hand-written stand-in says so in its file. The FR names the command or interface the fixture eval drives, since the build inherits it.
+- Between them the two evals check every Acceptance line; a line neither can check says so after it (`judge: <how>`), and the clean-room judge checks it.
+- An FR never assumes the answer to an owner input still `waiting`: it names the default it builds to, and the Acceptance line that input may change says `unless owner input <n> says otherwise`.
+- Why and Source are optional; every other line is required.
+- The workshop writes both evals, failing until the feature is built; `none yet` marks an FR filed but not yet workshopped. On the Eval lines, backtick the eval files and the command; a report the eval writes goes under `work/`, which `frlint` never treats as an eval file.
 
 ### Agent pickup instructions
 
