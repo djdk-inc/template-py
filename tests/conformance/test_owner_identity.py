@@ -68,8 +68,8 @@ def test_the_owners_private_rules_join_the_scan_and_their_absence_is_named(tmp_p
 def test_a_documents_only_push_is_scanned_with_its_commits() -> None:
     plan = plan_for(("README.md", "docs/README.md"), False, ranges=[("origin/main", "HEAD")])
     assert plan.selection == "documents"
-    (step,) = plan.steps
-    assert step.name == "semgrep"
+    step = next(step for step in plan.steps if step.name == "semgrep")
+    assert [step.name for step in plan.steps] == ["frgroup", "semgrep"]
     assert step.cmd[-3:] == ("README.md", "docs/README.md", "work/gate/commits.txt")
 
 
