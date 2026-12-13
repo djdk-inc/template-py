@@ -1120,3 +1120,102 @@ def test_fr_6_report_groups_reasons_that_differ_only_by_placeholder_number(tmp_p
     assert done.returncode == 0
     lines = [line for line in done.stdout.splitlines() if "screenshot" in line]
     assert len(lines) == 1 and lines[0].strip().startswith("2x"), done.stdout
+
+
+SIXTH = """
+import os
+from traces import Recorder
+
+MUT = os.environ.get("MUT", "")
+
+
+def pay(rec: Recorder, card: str) -> str:
+    rec.call("payments.charge", {"card_number": card, "amount": 9.99}, lambda: "ok")
+    return "paid"
+
+
+def quote(rec: Recorder) -> float:
+    c = rec.read("crm", "c1", lambda: {"customer": "Wesley Price", "email": "wes@example.org"})
+    items = rec.read("store", "items?page=1&per_page=50", lambda: {"items": [{"sku": "A1", "price": 4.99}], "page": 1})
+    rec.call("mail.send", {"to": c["email"], "total": items["items"][0]["price"]}, lambda: 1)
+    return items["items"][0]["price"]
+
+
+def verify(rec: Recorder) -> str:
+    code = rec.read("auth", "otp", lambda: "482913")
+    if MUT == "reorder":
+        typed = rec.read("ui", "typed", lambda: "482913")
+        rec.call("sms.send", {"code": code}, lambda: 1)
+    else:
+        rec.call("sms.send", {"code": code}, lambda: 1)
+        typed = rec.read("ui", "typed", lambda: "482913")
+    return "ok" if typed == code else "wrong"
+
+
+def stock(rec: Recorder) -> str:
+    rec.read("store", "cart", lambda: {"sku": "A1"})
+    if MUT != "skip":
+        left = rec.read("store", "stock", lambda: 0)
+        if left == 0:
+            raise ValueError("out of stock")
+    rec.call("payments.charge", {"amount": 4.99}, lambda: "ok")
+    return "charged"
+"""
+SIXTH_NAMES = ("pay", "quote", "verify", "stock")
+
+
+def sixth_project(tmp: Path) -> Path:
+    commands = "".join(f'{name} = "sixth:{name}"\n' for name in SIXTH_NAMES)
+    (tmp / "pyproject.toml").write_text(
+        '[project]\nname = "sixth"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\n\n'
+        f"[tool.traces.commands]\n{commands}",
+        encoding="utf-8",
+    )
+    (tmp / "sixth.py").write_text(SIXTH, encoding="utf-8")
+    inputs = {"pay": {"card": "4111 1111 1111 1111"}}
+    for name in SIXTH_NAMES:
+        script = f"import sixth\nfrom traces import run\nrun({name!r}, sixth.{name}, {inputs.get(name, {})!r})\n"
+        subprocess.run([sys.executable, "-c", script], cwd=tmp, env=env(), capture_output=True, text=True, check=False)
+    return tmp
+
+
+def test_fr_6_reads_and_calls_keep_their_order_and_one_card_or_surname_never_breaks_replay(tmp_path: Path) -> None:
+    tmp = sixth_project(tmp_path)
+    text = "".join(p.read_text(encoding="utf-8") for p in (tmp / "traces").iterdir())
+    assert "4111" not in text and "Wesley" not in text and '"price": 4.99' in text and "per_page=50" in text
+    assert mutated(tmp, "") == dict.fromkeys(SIXTH_NAMES, "PASS")
+    assert mutated(tmp, "reorder") == {**dict.fromkeys(SIXTH_NAMES, "PASS"), "verify": "FAIL"}
+    assert mutated(tmp, "skip") == {**dict.fromkeys(SIXTH_NAMES, "PASS"), "stock": "FAIL"}
+
+
+def test_fr_6_sixth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
+    from traces.redact import Json, Redactor
+
+    def shown(value: object) -> str:
+        return json.dumps(Redactor(names=[]).value(cast(Json, value)), ensure_ascii=False)
+
+    free = [
+        "Customer SSN: 123456789 on file",
+        "social security number 123456789",
+        '{"username": "dwhit", "password": "hunter2!x"}',
+        "DB_PASSWORD=Sup3rS3cret! APP_ENV=prod",
+        "leave it at 1200 ne 45th st apt 3",
+    ]
+    out = shown(free)
+    for word in ("123456789", "hunter2", "Sup3rS3cret", "45th"):
+        assert word not in out, out
+    assert "on file" in out and "APP_ENV=prod" in out
+    record = {
+        "default_address": {"address1": "9 Sunset Dr", "city": "Austin"},
+        "billing": {"line1": "3 Birch Pl"},
+        "street1": "8 Cedar Cir",
+        "first_name": "dana",
+        "last_name": "whitfield",
+        "owner": {"full_name": "dana whitfield"},
+        "email": "dw@example.org",
+    }
+    out = shown(record)
+    for word in ("Sunset", "Birch", "Cedar", "dana", "whitfield"):
+        assert word not in out, out
+    kept = {"note": "Your order 4829137765 has shipped", "user": "bot", "next": "?page=2&per_page=50"}
+    assert shown(kept) == json.dumps(kept)

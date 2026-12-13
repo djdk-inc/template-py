@@ -1,4 +1,8 @@
 import ast
+import json
+import shutil
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -30,3 +34,18 @@ def test_the_evals_replay_the_trace_corpus() -> None:
     cases = (ROOT / "evals" / "cases.py").read_text(encoding="utf-8")
     assert 'input="traces"' in cases
     assert list((ROOT / "evals" / "fixtures" / "traces").glob("*.json"))
+
+
+def test_the_replay_eval_fails_when_a_recorded_trace_no_longer_matches(tmp_path: Path) -> None:
+    copy = tmp_path / "repo"
+    skip = shutil.ignore_patterns(".git", ".venv", "work", "__pycache__", "node_modules", ".pytest_cache")
+    shutil.copytree(ROOT, copy, ignore=skip)
+    fixture = next((copy / "evals" / "fixtures" / "traces").glob("*.json"))
+    trace = json.loads(fixture.read_text(encoding="utf-8"))
+    trace["stdout"] = str(trace.get("stdout", "")) + "a line the build never printed\n"
+    fixture.write_text(json.dumps(trace), encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, "evals/run.py"], cwd=copy, capture_output=True, text=True, check=False, timeout=120
+    )
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "traces-001" in done.stderr

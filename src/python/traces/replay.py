@@ -187,6 +187,8 @@ def malformed(trace: dict[str, Json]) -> str | None:
             texts = [k for k in (*required, "error_type", "error_class", "error_status") if k in entry and k != "args"]
             if kind != "clock" and any(not isinstance(entry[k], str) for k in texts):
                 return f"{label} has a field that is not text"
+            if "step" in entry and (not isinstance(entry["step"], int) or isinstance(entry["step"], bool)):
+                return f"{label} step is not a whole number"
             if "error_attrs" in entry and not isinstance(entry["error_attrs"], dict):
                 return f"{label} error_attrs is not an object"
             if kind == "calls" and not isinstance(entry.get("args"), dict):
@@ -302,7 +304,9 @@ def served(trace: dict[str, Json]) -> set[str]:
 
 def moved_on(trace: dict[str, Json], got: Outcome | None, beyond: bool, recorder: Recorder) -> bool:
     if got is None:
-        return beyond
+        return beyond and all(
+            len(getattr(recorder, kind)) >= len(trace_list(trace, kind)) for kind in ("reads", "calls")
+        )
     if got.status == "crash" and trace.get("outcome") != "crash":
         return False
     for kind in ("reads", "calls"):
@@ -310,6 +314,11 @@ def moved_on(trace: dict[str, Json], got: Outcome | None, beyond: bool, recorder
         if got.status != "ok" and len(getattr(recorder, kind)) < (len(recorded) if isinstance(recorded, list) else 0):
             return False
     return got.status == "ok" or got.error != trace.get("error")
+
+
+def trace_list(trace: dict[str, Json], kind: str) -> list[Json]:
+    entries = trace.get(kind)
+    return entries if isinstance(entries, list) else []
 
 
 def replay(folder: Path, current: dict[str, int], commands: dict[str, str]) -> Summary:

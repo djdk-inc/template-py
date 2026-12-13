@@ -18,6 +18,11 @@ NAMES_FILE = Path("~/.config/traces/names.txt")
 KEY_FILE = Path("~/.config/traces/key")
 SHORT_NUMBER_KINDS = {"code", "card", "id", "address", "secret"}
 WORD = re.compile(r"[^\W_]+")
+IDENTIFIER = re.compile(r"[a-z_$][A-Za-z0-9_$.-]{0,63}")
+NOT_PHONE_BEFORE = re.compile(
+    r"(?i)\b(?:order|invoice|ref|reference|confirmation|tracking|ticket|case|po|receipt|booking)"
+    r"\s*(?:#|no\.?|number|id)?\s*[:#]?\s*$"
+)
 UPPER = "A-ZÀ-ÖØ-ÞĀ-ɏΑ-ΩА-Я"
 LOWER = "a-zß-öø-ÿĀ-ɏα-ωа-я'\u2019"
 JOINED = rf"(?:['\u2019-]?[{UPPER}][{LOWER}]+)*"
@@ -60,6 +65,7 @@ NAME_KEYS = re.compile(
     r"(?:first|last|full|given|family|middle|maiden|nick|display|legal|preferred|real|sur)_?name|names|username|"
     r"attn|signed_?by|name_?on_?card)$"
 )
+EXPLICIT_NAME_KEYS = re.compile(r"(?:^|_)(?:(?:first|last|full|given|family|middle|sur)_?name|surname)$")
 LOGIN_KEYS = re.compile(r"(?:^|_)(?:username|user_?name|login|handle|nick_?name|display_?name)$")
 NOT_NAME_KEYS = re.compile(
     r"(?:file|tab|sheet|product|item|store|app|step|command|tool|event|kind|host|package|model|branch|repo|"
@@ -74,7 +80,7 @@ NOT_NAME_KEYS = re.compile(
 )
 GENERIC_NAME_KEY = re.compile(r"._name$")
 ADDRESS_KEYS = re.compile(
-    r"(?:^|_)(?:address|street|addr|address_?line\d?|postal_?code|post_?code|zip(?:_?code)?|ship_?to|"
+    r"(?:^|_)(?:address|street|addr|address_?line_?\d?|address_?\d|street_?\d|line_?[12]|postal_?code|post_?code|zip(?:_?code)?|ship_?to|"
     r"bill_?to|delivery_?address|home_?address|mailing_?address|billing_?address|shipping_?address|pickup_?address|"
     r"dropoff_?address|residential_?address)$"
 )
@@ -136,7 +142,7 @@ NO_TYPE_ADDRESS = re.compile(
     r"(?<![\w$.])\d{1,6}(?:\s+[A-Za-z0-9.'-]+){1,4},\s*[A-Z][A-Za-z .'-]{1,30},\s*[A-Z]{2}\s+\d{5}(?:-\d{4})?"
 )
 LOWER_ADDRESS = re.compile(
-    r"(?<![\w$.])\d{2,6}(?:\s+[a-z][\w'-]*){1,3}\s+(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|lane|ln|"
+    r"(?<![\w$.])\d{2,6}(?:\s+(?:[a-z][\w'-]*|\d+(?:st|nd|rd|th)))(?:\s+(?:[a-z][\w'-]*|\d+(?:st|nd|rd|th))){0,2}\s+(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|lane|ln|"
     r"court|ct|place|pl|parkway|pkwy|terrace|crescent|way|dr|cir|circle|trl|trail|hwy|highway)\b\.?"
     r"(?:,?\s*(?:#|apt\.?|unit|suite|ste\.?)\s*[\w-]+)?(?:,?\s+[a-z]+(?:\s[a-z]+)?,?\s+[a-z]{2}(?:\s+\d{5})?(?!\w))?"
 )
@@ -163,7 +169,8 @@ CODE_ENTER = re.compile(
     r"(?i)(\b(?:enter|use|type|input)\s+)(\d{4,8})\b(?=[^\n]{0,40}\b(?:verify|confirm|code|pin|sign|log|access))"
 )
 PASSWORD_TEXT = re.compile(
-    r"(?i)(\b(?:password|passwd|pwd|passphrase|pin)(?:\s*[:=]\s*|\s+is\s+))(?!is\b|was\b|not\b)([^\s,;]+)"
+    r"(?i)((?<![^\W_])(?:password|passwd|pwd|passphrase|pin)(?:\"?\s*[:=]\s*\"?|\s+is\s+))(?!is\b|was\b|not\b)"
+    r"([^\s,;\"]+)"
 )
 SSN = re.compile(r"(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])|(?<!\d)(?<!\d )\d{3} \d{2} \d{4}(?!\d| \d)")
 URL_PASSWORD = re.compile(r"(://[^:/\s@<>]+:)([^@/\s<>]+)(?=@)")
@@ -195,10 +202,11 @@ ADDRESS_REMNANT = re.compile(
 IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,3})?\b")
 NI_NUMBER = re.compile(r"\b[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z] ?\d{2} ?\d{2} ?\d{2} ?[A-D]\b")
 ID_TEXT = re.compile(
-    r"(?i)\b((?:SIN|social insurance(?: number)?|passport(?: number| no\.?| #)?|date of birth|DOB|born(?: on)?|"
+    r"(?i)\b((?:SSN|social security(?: number| no\.?)?|SIN|social insurance(?: number)?|"
+    r"passport(?: number| no\.?| #)?|date of birth|DOB|born(?: on)?|"
     r"(?:bank )?account(?: number| no\.?| #)|acct(?: #| no\.?)?|routing(?: number| no\.?)?|ABA|sort code|IBAN|"
     r"national insurance(?: number)?|NI number|tax id|TIN|ITIN|EIN)\s*[:#]?\s*)"
-    r"([A-Z0-9](?:[A-Z0-9./-]| (?=[A-Z0-9])){3,22}[A-Z0-9])"
+    r"([A-Z0-9](?:[A-Z0-9./-]| (?=[A-Z0-9]*\d)){3,22}[A-Z0-9])"
 )
 DATE_WORDS = r"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
 DOB_TEXT = re.compile(
@@ -291,6 +299,8 @@ def normal(kind: str, value: str) -> str:
     if kind == "phone":
         digits = re.sub(r"\D", "", text)
         return digits[-9:] if len(digits) >= 9 else digits
+    if kind == "card" and re.fullmatch(r"[\d\s-]{13,23}", text):
+        return re.sub(r"\D", "", text)
     return text
 
 
@@ -313,6 +323,8 @@ def name_parts(literal: str) -> list[str]:
             continue
         found.append(word)
         found += [piece for piece in re.split(f"[{APOSTROPHES}]", word) if piece != word and capital(piece)]
+    if not found and all(PERSON_WORD.fullmatch(w) and w == w.lower() for w in literal.split()):
+        found = [w for w in NAME_PART.findall(literal) if len(w) >= 2]
     return [part for part in found if len(part) >= 2 or not part.isascii()]
 
 
@@ -349,7 +361,18 @@ def shaped(kind: str, text: str, name: str) -> bool:
     if GENERIC_NAME_KEY.search(name) and not NAME_KEYS.search(name):
         return person_shaped(text.strip())
     letters = re.search(r"[^\W\d_]", text)
+    if letters and lower_person(text, name):
+        return True
     return bool(letters) and (bool(LOGIN_KEYS.search(name)) or any(capital(w) for w in NAME_PART.findall(text)))
+
+
+def lower_person(text: str, name: str) -> bool:
+    words = text.split()
+    if not words or not all(PERSON_WORD.fullmatch(w) and w == w.lower() for w in words):
+        return False
+    if EXPLICIT_NAME_KEYS.search(name):
+        return len(words) <= 4
+    return not LOGIN_KEYS.search(name) and 2 <= len(words) <= 4
 
 
 @dataclass
@@ -391,11 +414,15 @@ class Redactor:
                 self.numbers[literal] = owner
                 self.index(literal, 2)
         elif owner[0] == "name" or len(literal) <= 3:
-            lower: set[str] = {literal.lower()} if owner[0] == "name" and len(literal) >= 4 else set()
-            for variant in {literal, literal.title(), literal.upper(), *lower}:
+            cased = {literal, literal.title(), literal.upper()}
+            lower = literal.lower()
+            for variant in cased:
                 if variant not in self.exact:
                     self.exact[variant] = owner
-                    self.index(variant, 0)
+                    self.index(variant, 3 if variant.islower() and len(variant) >= 4 else 0)
+            if owner[0] == "name" and len(literal) >= 4 and lower not in self.exact:
+                self.exact[lower] = owner
+                self.index(lower, 3)
         elif literal.lower() not in self.loose:
             self.loose[literal.lower()] = owner
             self.index(literal.lower(), 1)
@@ -445,6 +472,7 @@ class Redactor:
             (0, 0, letter_before, letter_after),
             (1, re.IGNORECASE, letter_before, letter_after),
             (2, 0, r"(?<![\d$.])(?<!\d-)", r"(?!\d|[.,]\d|-\d)"),
+            (3, 0, r"(?<![\w?&.])(?<!\w-)", r"(?![\w=/]|-\w)"),
         ):
             words = [literal for t, literal in key if t == table]
             if words:
@@ -576,6 +604,8 @@ class Redactor:
 
     def phone(self, match: re.Match[str]) -> str:
         digits = re.sub(r"\D", "", match[0])
+        if match[0].isdigit() and NOT_PHONE_BEFORE.search(match.string[max(0, match.start() - 40) : match.start()]):
+            return match[0]
         return self.learn("phone", match[0]) if 10 <= len(digits) <= 15 else match[0]
 
     def token(self, match: re.Match[str]) -> str:
@@ -659,7 +689,7 @@ class Redactor:
         if under_people and not business:
             for key in PART_KEYS & set(keys):
                 part = keys[key]
-                if isinstance(part, str) and shaped("name", part, "name"):
+                if isinstance(part, str) and shaped("name", part, f"{key}_name"):
                     self.learn("name", part)
         if isinstance(name, str) and name and personal and not business and shaped("name", name, "name"):
             self.learn("name", name)
@@ -692,10 +722,13 @@ class Redactor:
                 self.keyed(k, v)
             house = self.house_keys(value)
             return {
-                self.text(k): self.learn("address", str(v)) if k in house else self.value(v, k, depth + 1)
+                self.key(k): self.learn("address", str(v)) if k in house else self.value(v, k, depth + 1)
                 for k, v in value.items()
             }
         return value
+
+    def key(self, key: str) -> str:
+        return key if IDENTIFIER.fullmatch(key) else self.text(key)
 
     def house_keys(self, record: dict[str, Json]) -> set[str]:
         streets = [k for k in record if STREET_KEYS.search(snake(k))]

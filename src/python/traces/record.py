@@ -243,6 +243,7 @@ class Recorder:
     calls: list[dict[str, Json]] = field(default_factory=lambda: [])
     clock: list[dict[str, Json]] = field(default_factory=lambda: [])
     side_effects: int = 0
+    step: int = 0
 
     @property
     def replaying(self) -> bool:
@@ -257,7 +258,20 @@ class Recorder:
         got = {k: entry.get(k) for k in want}
         if not self.matcher.same(cast(Json, want), cast(Json, got)):
             raise Diverged(f"{kind[:-1]} {index + 1}: the build asked for {want}, the trace has {got}")
+        self.in_order(kind[:-1] if kind != "clock" else kind, index, entry)
         return entry
+
+    def in_order(self, label: str, index: int, entry: dict[str, Json]) -> None:
+        step = entry.get("step")
+        if isinstance(step, int) and not isinstance(step, bool) and step != self.step:
+            raise Diverged(
+                f"order: the build made {label} {index + 1} as step {self.step + 1}, the trace as step {step + 1}"
+            )
+        self.step += 1
+
+    def stamp(self) -> int:
+        self.step += 1
+        return self.step - 1
 
     def read[T](self, source: str, key: str, fetch: Callable[[], T]) -> T:
         want: dict[str, Json] = {"source": source, "key": self.redactor.text(key)}
@@ -270,9 +284,9 @@ class Recorder:
         try:
             value = fetch()
         except Exception as error:
-            self.reads.append({**want, **error_entry(error, self.redactor)})
+            self.reads.append({"step": self.stamp(), **want, **error_entry(error, self.redactor)})
             raise
-        self.reads.append({**want, "value": self.redactor.value(plain(value), key)})
+        self.reads.append({"step": self.stamp(), **want, "value": self.redactor.value(plain(value), key)})
         return value
 
     def call[T](self, tool: str, args: dict[str, object], do: Callable[[], T]) -> T:
@@ -287,9 +301,9 @@ class Recorder:
         try:
             result = do()
         except Exception as error:
-            self.calls.append({**want, **error_entry(error, self.redactor)})
+            self.calls.append({"step": self.stamp(), **want, **error_entry(error, self.redactor)})
             raise
-        self.calls.append({**want, "result": self.redactor.value(plain(result))})
+        self.calls.append({"step": self.stamp(), **want, "result": self.redactor.value(plain(result))})
         return result
 
     def now(self) -> datetime:
@@ -299,10 +313,11 @@ class Recorder:
             index = len(self.clock)
             if index >= len(recorded):
                 raise Diverged(f"clock {index + 1}: the build read the clock more often than the trace", True)
+            self.in_order("clock", index, recorded[index])
             self.clock.append(recorded[index])
             return datetime.fromisoformat(str(recorded[index]["at"]))
         moment = datetime.now(UTC)
-        self.clock.append({"at": moment.isoformat()})
+        self.clock.append({"step": self.stamp(), "at": moment.isoformat()})
         return moment
 
 
