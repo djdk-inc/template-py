@@ -1,8 +1,13 @@
+import hashlib
+import hmac
 import os
 import re
+import secrets
+import unicodedata
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import quote_plus, unquote_plus
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
 type Owner = tuple[str, str]
@@ -10,9 +15,15 @@ type Owner = tuple[str, str]
 KINDS = ("name", "email", "phone", "address", "code", "card", "secret", "id")
 PLACEHOLDER = re.compile(rf"<(?:{'|'.join(KINDS)})-\d+>")
 NAMES_FILE = Path("~/.config/traces/names.txt")
+KEY_FILE = Path("~/.config/traces/key")
 SHORT_NUMBER_KINDS = {"code", "card", "id", "address", "secret"}
 WORD = re.compile(r"[^\W_]+")
-CAPITAL_RUN = re.compile(r"\b[A-Z][a-z]+(?:[ \t]+[A-Z][a-z'\u2019]+){1,2}\b")
+UPPER = "A-ZÀ-ÖØ-Þ"
+LOWER = "a-zß-öø-ÿ'\u2019"
+JOINED = rf"(?:['\u2019-]?[{UPPER}][{LOWER}]+)*"
+CAPITAL_RUN = re.compile(
+    rf"(?<![^\W\d_])[{UPPER}][{LOWER}]+{JOINED}(?:[ \t]+[{UPPER}][{LOWER}]*{JOINED}){{1,3}}(?![^\W\d_])"
+)
 LEFTOVER = re.compile(r"[^\W_]{4,}")
 MAX_DEPTH = 200
 REPLAY_BASE = 1000
@@ -40,7 +51,8 @@ PEOPLE = (
     r"patient|member|buyer|seller|payee|payer|organizer|organiser|requester|assignee|reviewer|author|person|"
     r"user|account_?holder|cardholder|beneficiary|employee|manager|friend|spouse|partner|parent|child|doctor|"
     r"dentist|nurse|rider|agent|tenant|landlord|student|teacher|coach|caller|invitee|participant|signer|"
-    r"children|kids?|people|persons|family|household|"
+    r"children|kids?|people|persons|family|household|guardian|physician|visitor|applicant|receiver|holder|"
+    r"recipient|consignee|insured|subscriber|claimant|resident|occupant|caregiver|attorney|lawyer|witness|"
     r"ship_?to|bill_?to|deliver_?to|addressee|emergency_?contact|next_?of_?kin|who"
 )
 NAME_KEYS = re.compile(
@@ -51,12 +63,24 @@ NAME_KEYS = re.compile(
 LOGIN_KEYS = re.compile(r"(?:^|_)(?:username|user_?name|login|handle|nick_?name|display_?name)$")
 NOT_NAME_KEYS = re.compile(
     r"(?:file|tab|sheet|product|item|store|app|step|command|tool|event|kind|host|package|model|branch|repo|"
-    r"bucket|table|column|field|queue|topic|channel|project|service|domain|device)_?names?$"
+    r"bucket|table|column|field|queue|topic|channel|project|service|domain|device|brand|company|business|"
+    r"merchant|vendor|org|organization|organisation|team|plan|category|city|country|state|region|street|label|"
+    r"title|role|type|class|bank|school|venue|place|restaurant|hotel|airline|airport|station|course|dish|recipe|"
+    r"group|list|folder|doc|document|page|site|server|cluster|namespace|pod|image|container|job|workflow|zone|"
+    r"network|font|color|colour|style|theme|tag|metric|test|feature|flag|env|variable|var|param|attribute|attr|"
+    r"property|prop|method|function|func|module|library|lib|dataset|database|db|schema|index|key|secret|cookie|"
+    r"header|stage|status|plugin|extension|skill|agent_?type|unit|account|workspace|org_?unit|calendar|playlist|"
+    r"album|song|track|show|movie|book|game|font|asset|resource|bundle|release|version|tier|sku|currency)_?names?$"
 )
+GENERIC_NAME_KEY = re.compile(r"._name$")
 ADDRESS_KEYS = re.compile(
     r"(?:^|_)(?:address|street|addr|address_?line\d?|postal_?code|post_?code|zip(?:_?code)?|ship_?to|"
     r"bill_?to|delivery_?address|home_?address|mailing_?address)$"
 )
+STREET_KEYS = re.compile(r"(?:^|_)(?:street|street_?name|road|address_?line_?1|line_?1|address1)$")
+HOUSE_KEYS = re.compile(r"(?:house_?|street_?|building_?)?(?:num|number|no|nr)|house|building")
+HOUSE_PREFIX = re.compile(r"(?<![\w$.])\d{1,6}-(?=<address-\d+>)")
+POSTAL_KEYS = re.compile(r"(?:^|_)(?:postal|post|zip)_?code$")
 EMAIL_KEYS = re.compile(r"(?:^|_)(?:email|e_?mail|emails)(?:_?address)?$")
 PHONE_KEYS = re.compile(r"(?:^|_)(?:phone|mobile|cell_?phone|tel|telephone|sms|whatsapp|fax)(?:_?number)?s?$")
 PERSON_KEYS = (EMAIL_KEYS, PHONE_KEYS, ADDRESS_KEYS)
@@ -77,7 +101,11 @@ PHONE = re.compile(
     r"(?<![\w+$.])(?:\+?1[\s.-]?)?(?:\(\d{3}\)\s?|\d{3}[\s./-])\d{3}[\s.-]\d{4}(?!\d)"
     r"|(?<![\w+$.-])(?:\+?1)?[2-9]\d{2}[2-9]\d{6}(?!\w)"
     r"|(?<![\w+])\+\d{1,3}(?:[\s.-]?\(?\d{1,5}\)?){1,5}(?!\w)"
-    r"|(?<![\w+.])(?<!\d )(?:00\d{1,3}[\s.-]?|0)\d{2,4}[\s.-]\d{3,4}[\s.-]\d{3,4}(?!\w|[\s.-]\d)"
+    r"|(?<![\w+.])(?<!\d )(?:00\d{1,3}[\s.-]?|0)\d{1,4}[\s.-]\d{3,4}[\s.-]\d{3,4}(?!\w|[\s.-]\d)"
+    r"|(?<![\w+.])(?<!\d )0\d(?:[\s.-]\d{2}){4}(?!\w|[\s.-]\d)"
+    r"|(?<![\w+.])(?<!\d )0\d{1,4}[\s.-]\d{5,8}(?!\w|[\s.-]\d)"
+    r"|(?<![\w+.])\(0\d{1,4}\)\s?\d{3,4}[\s.-]?\d{3,4}(?!\w|[\s.-]\d)"
+    r"|(?<![\w+.])\(\d{2,3}\)\s?\d{4,5}-\d{4}(?!\w)"
     r"|(?<![\w+.])(?<!\d )07\d{3}[\s.-]?\d{6}(?!\w|[\s.-]\d)"
 )
 SURE_TYPES = (
@@ -92,7 +120,10 @@ CITY_TAIL = (
 )
 STATE_TAIL = r",?\s+[A-Z][A-Za-z.'-]+(?:[ \t][A-Z][A-Za-z.'-]+){0,2},?[ \t]+[A-Z]{2}(?:[ \t]+\d{5}(?:-\d{4})?)?(?!\w)"
 UNIT_WORDS = r"(?:Apt|Apartment|Unit|Suite|Ste|Fl|Floor|N|S|E|W|NE|NW|SE|SW)\b"
-STREET_START = r"(?<![\w$.])\d{1,6}[A-Za-z]?(?:\s+(?:[NSEW]|NE|NW|SE|SW))?(?:\s+[A-Z0-9][\w'.-]*){1,4}\s+"
+STREET_START = (
+    r"(?<![\w$.])(?:(?:Unit|Flat|Apt|Suite)\s*\d+[A-Za-z]?\s*/\s*)?\d{1,6}(?:-\d{1,6})?[A-Za-z]?"
+    r"(?:\s+(?:[NSEW]|NE|NW|SE|SW))?(?:\s+[A-Z0-9][\w'.-]*){1,4}\s+"
+)
 DIRECTION = r"(?:\s+(?:[NSEW]|NE|NW|SE|SW)\b)?"
 ADDRESS = re.compile(
     rf"{STREET_START}(?:{SURE_TYPES})\b\.?(?<!\.){DIRECTION}{UNIT}{CITY_TAIL}"
@@ -110,8 +141,13 @@ LOWER_ADDRESS = re.compile(
 PO_BOX = re.compile(r"(?i)\bP\.?\s?O\.?\s+Box\s+\d+")
 CODE_WORDS = r"code|otp|pin|passcode|verification|one[- ]time|security code"
 NOT_CODE_WORDS = r"(?:promo|coupon|discount|error|status|zip|area|country|currency|product|item|exit|http|tax|postal)"
-CODE_VALUE = r"(?:\d{3}[- ]\d{3}|(?:\d ){3,7}\d|\d{2}(?: \d{2}){2,3}(?!\d)|\d{4,8}|(?=[A-Z0-9]*\d)[A-Z0-9]{6,8})"
-CODE = re.compile(rf"(?i)(\b(?:{CODE_WORDS})\b[^\n\d]{{0,40}}?)(?<![\d$.])({CODE_VALUE})(?!\d|\.\d|[A-Za-z])")
+CODE_VALUE = (
+    r"(?:\d{2}(?:-\d{2}){2,3}(?![\d-])|\d{3}[- ]\d{3}|"
+    r"(?:\d ){3,7}\d|\d{2}(?: \d{2}){2,3}(?!\d)|\d{4,8}|(?=[A-Z0-9]*\d)[A-Z0-9]{6,8})"
+)
+CODE = re.compile(
+    rf"(?i)(\b(?:{CODE_WORDS})\b(?:<[^>\n]{{0,20}}>|[^\d<]){{0,60}}?)(?<![\d$.])({CODE_VALUE})(?!\d|\.\d|[A-Za-z])"
+)
 CODE_FIRST = re.compile(
     rf"(?i)(?<![\d$.])(\d{{3}}[- ]\d{{3}}|\d{{4,8}})(?!\d|\.\d)"
     rf"(?=\s+(?:is|=|:|as)\s+[^\n]{{0,48}}?\b(?:{CODE_WORDS})\b)"
@@ -123,7 +159,23 @@ CODE_ENTER = re.compile(
 PASSWORD_TEXT = re.compile(
     r"(?i)(\b(?:password|passwd|pwd|passphrase|pin)(?:\s*[:=]\s*|\s+is\s+))(?!is\b|was\b|not\b)([^\s,;]+)"
 )
-SSN = re.compile(r"(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])")
+SSN = re.compile(r"(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])|(?<!\d)(?<!\d )\d{3} \d{2} \d{4}(?!\d| \d)")
+URL_PASSWORD = re.compile(r"(://[^:/\s@<>]+:)([^@/\s<>]+)(?=@)")
+QUERY_VALUE = re.compile(r"(?<=[?&])([\w.-]+=)([^&\s#\"'<>]+)")
+INITIAL = re.compile(rf"(?<![^\W\d_])[{UPPER}]\.[ \t]?(?=<name-\d+>)")
+EU_STREET = (
+    r"rue|avenue|av\.|boulevard|bd|place|chemin|allée|impasse|quai|via|viale|piazza|corso|calle|avenida|carrer|"
+    r"avinguda|rua|praça|strada|plaza|paseo|camino|ulica|ul\."
+)
+POST_TAIL = r"(?:,?[ \t]*\d{4,5}[ \t]+[A-ZÀ-Þ][\wÀ-ÿ-]+)?"
+EU_ADDRESS = re.compile(
+    rf"(?i:(?<![\w$.])\d{{1,5}}[a-z]?,?[ \t]+(?:{EU_STREET})[ \t]+)(?:[\wÀ-ÿ'\u2019-]+[ \t]?){{1,4}}{POST_TAIL}"
+    rf"|(?<![\w])[A-ZÄÖÜ][\wäöüß-]*(?:straße|strasse|str\.|weg|platz|gasse|allee|ring|damm|ufer|laan|straat|gracht|"
+    rf"plein|vej|gade|gatan|vägen|veien)[ \t]+\d{{1,5}}[a-z]?{POST_TAIL}"
+    rf"|(?<![\w])(?:Calle|Via|Rua|Avenida|Carrer|Avinguda|Rue|Plaza|Paseo)[ \t]+"
+    rf"(?:[\wÀ-ÿ'\u2019-]+[ \t]){{1,4}},?[ \t]*"
+    rf"\d{{1,5}}[a-z]?{POST_TAIL}"
+)
 CARD = re.compile(
     r"(?<!\d)(?:3[47]\d{2}[ -]?\d{6}[ -]?\d{5}|[2-6]\d{3}(?:[ -]?\d{4}){2}[ -]?\d{1,4}(?:[ -]?\d{3})?)(?!\d)"
 )
@@ -143,6 +195,12 @@ NAME_PART = re.compile(rf"[^\W\d_]+(?:[{APOSTROPHES}][^\W\d_]+)*")
 CAPITAL = re.compile(r"(?<![^\W\d_])[A-ZÀ-Þ]")
 
 
+NOT_SECRET_ID = re.compile(
+    r"(?:ch|py|pi|pm|cus|evt|in|ii|sub|si|price|prod|txn|po|tr|re|dp|seti|src|card|ba|acct|file|cs_test|cs_live|"
+    r"pk_test|pk_live|plink|inv|ord|msg|req|job|run)_"
+)
+
+
 def luhn(digits: str) -> bool:
     total = 0
     for index, char in enumerate(reversed(digits)):
@@ -154,6 +212,8 @@ def luhn(digits: str) -> bool:
 
 
 def secret_like(text: str) -> bool:
+    if NOT_SECRET_ID.match(text) or not any(c.isupper() for c in text):
+        return False
     return any(
         len(part) >= 20
         and any(c.isdigit() for c in part)
@@ -166,6 +226,41 @@ def secret_like(text: str) -> bool:
 def snake(key: str) -> str:
     spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key.strip())
     return re.sub(r"[^a-z0-9]+", "_", spaced.lower()).strip("_")
+
+
+def trace_key(create: bool) -> bytes | None:
+    given = os.environ.get("TRACES_KEY", "").strip()
+    if given:
+        return given.encode()
+    path = Path(os.environ.get("TRACES_KEY_FILE", str(KEY_FILE))).expanduser()
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip().encode() or None
+    if not create:
+        return None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            out.write(secrets.token_hex(32) + "\n")
+    except OSError:
+        return None
+    return path.read_text(encoding="utf-8").strip().encode()
+
+
+def key_id(key: bytes) -> str:
+    return hashlib.sha256(b"traces-key-id:" + key).hexdigest()[:12]
+
+
+def normal(kind: str, value: str) -> str:
+    text = unicodedata.normalize("NFC", value).strip().lower()
+    if kind == "phone":
+        digits = re.sub(r"\D", "", text)
+        return digits[-9:] if len(digits) >= 9 else digits
+    return text
+
+
+def digest(key: bytes, kind: str, value: str) -> str:
+    return hmac.new(key, f"{kind}:{normal(kind, value)}".encode(), hashlib.sha256).hexdigest()[:24]
 
 
 def configured_names() -> list[str]:
@@ -186,6 +281,9 @@ def name_parts(literal: str) -> list[str]:
     return [part for part in found if len(part) >= 2]
 
 
+PERSON_SHAPE = re.compile(rf"[{UPPER}][{LOWER}{UPPER}-]*[{LOWER}](?:[ \t]+[{UPPER}][{LOWER}{UPPER}.-]*){{1,3}}")
+
+
 def shaped(kind: str, text: str, name: str) -> bool:
     digits = sum(c.isdigit() for c in text)
     if kind == "email":
@@ -197,11 +295,15 @@ def shaped(kind: str, text: str, name: str) -> bool:
     if kind == "card":
         return digits >= 2
     if kind == "address":
+        if POSTAL_KEYS.search(name) or re.search(r"(?:^|_)street(?:_?name)?$", name):
+            return len(text.strip()) >= 3
         return len(text) >= 5 and (digits > 0 or " " in text.strip())
     if kind == "secret":
         return len(text) >= 4 and text.strip().lower() not in NOT_SECRET_WORDS
     if kind == "id":
         return digits >= 4 or (digits >= 1 and len(text.strip()) >= 6 and not re.search(r"\s", text.strip()))
+    if GENERIC_NAME_KEY.search(name) and not NAME_KEYS.search(name):
+        return bool(PERSON_SHAPE.fullmatch(text.strip()))
     return bool(re.search(r"[^\W\d_]", text)) and (bool(LOGIN_KEYS.search(name)) or bool(CAPITAL.search(text)))
 
 
@@ -216,29 +318,36 @@ class Redactor:
     numbers: dict[str, Owner] = field(default_factory=lambda: {})
     first: dict[str, set[tuple[int, str]]] = field(default_factory=lambda: {})
     compiled: dict[tuple[tuple[int, str], ...], list[re.Pattern[str]]] = field(default_factory=lambda: {})
+    origin: dict[str, tuple[str, str]] = field(default_factory=lambda: {})
 
     def __post_init__(self) -> None:
         for name in self.names:
             self.learn("name", name)
 
     def placeholder(self, kind: str, value: str) -> str:
-        key = (kind, value.strip().lower())
+        key = (kind, normal(kind, value))
         if key not in self.seen:
             self.counts[kind] = self.counts.get(kind, 0) + 1
             self.seen[key] = f"<{kind}-{self.base + self.counts[kind]}>"
+            self.origin[self.seen[key]] = key
         return self.seen[key]
+
+    def digests(self, key: bytes, used: Iterable[str]) -> dict[str, str]:
+        found = {p: self.origin[p] for p in used if p in self.origin}
+        return {p: digest(key, kind, value) for p, (kind, value) in sorted(found.items())}
 
     def owner_of(self, literal: str) -> Owner | None:
         return self.exact.get(literal) or self.loose.get(literal.lower()) or self.numbers.get(literal)
 
     def bind(self, literal: str, owner: Owner) -> None:
         if literal.isdigit():
-            short_ok = owner[0] in SHORT_NUMBER_KINDS and len(literal) >= 3
+            short_ok = owner[0] in SHORT_NUMBER_KINDS and len(literal) >= 4
             if (len(literal) >= 6 or short_ok) and literal not in self.numbers:
                 self.numbers[literal] = owner
                 self.index(literal, 2)
         elif owner[0] == "name" or len(literal) <= 3:
-            for variant in {literal, literal.title(), literal.upper()}:
+            lower: set[str] = {literal.lower()} if owner[0] == "name" and len(literal) >= 4 else set()
+            for variant in {literal, literal.title(), literal.upper(), *lower}:
                 if variant not in self.exact:
                     self.exact[variant] = owner
                     self.index(variant, 0)
@@ -332,6 +441,9 @@ class Redactor:
     def text(self, text: str) -> str:
         if not text:
             return text
+        text = unicodedata.normalize("NFC", text)
+        if "=" in text and ("%" in text or "+" in text):
+            text = QUERY_VALUE.sub(self.query, text)
         for match in DISPLAY_NAME.finditer(text):
             self.learn("name", match[1])
         text = self.literals(text)
@@ -339,6 +451,7 @@ class Redactor:
         text = self.sub(KNOWN_TOKENS, lambda m: self.learn("secret", m[0]), text)
         text = self.sub(AWS_SECRET, self.aws, text)
         text = self.sub(PASSWORD_TEXT, lambda m: m[1] + self.learn("secret", m[2]), text)
+        text = self.sub(URL_PASSWORD, lambda m: m[1] + self.learn("secret", m[2]), text)
         text = self.sub(EMAIL, lambda m: self.learn("email", m[0]), text)
         text = self.sub(CODE, self.code, text)
         text = self.sub(CODE_FIRST, lambda m: self.learn("code", m[1]), text)
@@ -349,9 +462,22 @@ class Redactor:
         text = self.sub(ADDRESS, lambda m: self.learn("address", m[0]), text)
         text = self.sub(NO_TYPE_ADDRESS, lambda m: self.learn("address", m[0]), text)
         text = self.sub(LOWER_ADDRESS, lambda m: self.learn("address", m[0]), text)
+        text = self.sub(EU_ADDRESS, lambda m: self.learn("address", m[0]), text)
         text = self.sub(PHONE, self.phone, text)
         text = self.sub(TOKEN, self.token, text)
-        return text
+        text = HOUSE_PREFIX.sub("", text) if "<address-" in text else text
+        return (
+            INITIAL.sub(lambda m: self.learn("name", m[0].rstrip()) + m[0][len(m[0].rstrip()) :], text)
+            if "<name-" in text
+            else text
+        )
+
+    def query(self, match: re.Match[str]) -> str:
+        decoded = unquote_plus(match[2])
+        if decoded == match[2] or "%" in decoded or "=" in decoded:
+            return match[0]
+        done = self.text(decoded)
+        return match[0] if done == decoded else match[1] + quote_plus(done, safe="<>-")
 
     def sub(self, pattern: re.Pattern[str], fill: Callable[[re.Match[str]], str], text: str) -> str:
         taken = [m.span() for m in PLACEHOLDER.finditer(text)]
@@ -390,6 +516,8 @@ class Redactor:
         return self.learn("card", digits) if fits and luhn(digits) else match[0]
 
     def kind_of(self, name: str) -> str | None:
+        if POSTAL_KEYS.search(name):
+            return "address"
         if NOT_CODE_KEYS.search(name):
             return None
         rules: list[tuple[re.Pattern[str], str]] = [
@@ -404,7 +532,7 @@ class Redactor:
         for pattern, kind in rules:
             if pattern.search(name):
                 return kind
-        if NAME_KEYS.search(name) and not NOT_NAME_KEYS.search(name):
+        if (NAME_KEYS.search(name) or GENERIC_NAME_KEY.search(name)) and not NOT_NAME_KEYS.search(name):
             return "name"
         return None
 
@@ -482,14 +610,33 @@ class Redactor:
             return replaced
         if isinstance(value, str):
             return self.text(value)
+        if isinstance(value, int) and not isinstance(value, bool) and 15 <= len(str(abs(value))) <= 16:
+            return self.learn("card", str(value)) if luhn(str(value)) else value
         if isinstance(value, list):
             return [self.value(item, key, depth + 1) for item in value]
         if isinstance(value, dict):
             self.person(value, key)
             for k, v in value.items():
                 self.keyed(k, v)
-            return {self.text(k): self.value(v, k, depth + 1) for k, v in value.items()}
+            house = self.house_keys(value)
+            return {
+                self.text(k): self.learn("address", str(v)) if k in house else self.value(v, k, depth + 1)
+                for k, v in value.items()
+            }
         return value
+
+    def house_keys(self, record: dict[str, Json]) -> set[str]:
+        streets = [k for k in record if STREET_KEYS.search(snake(k))]
+        if not streets:
+            return set()
+        return {
+            k
+            for k, v in record.items()
+            if HOUSE_KEYS.fullmatch(snake(k))
+            and isinstance(v, str | int)
+            and not isinstance(v, bool)
+            and re.fullmatch(r"\d{1,6}(?:-\d{1,6})?[A-Za-z]?", str(v).strip())
+        }
 
 
 def leaks(document: Json, planted: Iterable[str]) -> list[str]:

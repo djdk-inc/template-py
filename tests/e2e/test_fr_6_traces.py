@@ -75,7 +75,12 @@ def project(tmp: Path) -> Path:
 
 
 def env() -> dict[str, str]:
-    return {**os.environ, "PYTHONPATH": f"{ROOT / 'src' / 'python'}:.", "TRACES_REDACT_NAMES": "Avery,Quinlan"}
+    return {
+        **os.environ,
+        "PYTHONPATH": f"{ROOT / 'src' / 'python'}:.",
+        "TRACES_REDACT_NAMES": "Avery,Quinlan",
+        "TRACES_KEY": "e2e-only-trace-key",
+    }
 
 
 def record(tmp: Path, item: str = "tofu", qty: int = 2, frs: str = "FR-1,FR-002") -> dict[str, Any]:
@@ -197,10 +202,11 @@ def adapt(source: Path):
     for path in sorted(source.glob("*.json")):
         run = json.loads(path.read_text())
         frs = {fr: 1 for fr in run["frs"]}
+        name = run.get("name", path.stem)
         if "trace" in run:
-            yield Mined(path.stem, run["command"], run["label"], run["why"], frs, run["trace"])
+            yield Mined(name, run["command"], run["label"], run["why"], frs, run["trace"])
         else:
-            yield {"name": path.stem, "command": run["command"], "polarity": run["label"], "why": run["why"],
+            yield {"name": name, "command": run["command"], "polarity": run["label"], "why": run["why"],
                    "frs": frs, "why_not": run["why_not"]}
 """
 
@@ -869,3 +875,151 @@ def test_fr_6_more_damaged_bodies_are_not_replayable(tmp_path: Path) -> None:
     results = [r for r in json.loads(done.stdout)["results"] if r["name"].startswith("broken-")]
     assert sorted(r["status"] for r in results) == ["NOT-REPLAYABLE"] * len(damage), done.stdout
     assert done.returncode == 0
+
+
+FOURTH = """
+import os
+from traces import Recorder
+
+MUT = os.environ.get("MUT", "")
+SUPPORT_EMAIL = "sales@shop-example.com" if MUT == "email" else "help@shop-example.com"
+SUPPORT_PHONE = "+1 425 555 0100" if MUT == "phone" else "+1 425 555 0199"
+
+
+def notify(rec: Recorder) -> str:
+    c = rec.read("crm", "c1", lambda: {"visitor_name": "Hana Sato", "phone": "(206) 555-0143"})
+    body = f"Visitor {c['visitor_name']} at {c['phone']}"
+    rec.call("sms.send", {"to": SUPPORT_PHONE, "cc": SUPPORT_EMAIL, "body": body}, lambda: 1)
+    return "sent"
+
+
+def pantry(rec: Recorder) -> str:
+    c = rec.read("crm", "c2", lambda: {"guardian": "Grace Brown"})
+    item = rec.read("store", "item", lambda: {"title": "Brown Rice"})
+    rec.call("cart.add", {"for": c["guardian"], "item": item["title"]}, lambda: 1)
+    return "added"
+"""
+FOURTH_NAMES = ("notify", "pantry")
+
+
+def fourth_project(tmp: Path) -> Path:
+    commands = "".join(f'{name} = "fourth:{name}"\n' for name in FOURTH_NAMES)
+    (tmp / "pyproject.toml").write_text(
+        '[project]\nname = "fourth"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\n\n'
+        f"[tool.traces.commands]\n{commands}",
+        encoding="utf-8",
+    )
+    (tmp / "fourth.py").write_text(FOURTH, encoding="utf-8")
+    for name in FOURTH_NAMES:
+        script = f"import fourth\nfrom traces import run\nrun({name!r}, fourth.{name}, {{}})\n"
+        subprocess.run([sys.executable, "-c", script], cwd=tmp, env=env(), capture_output=True, text=True, check=True)
+    return tmp
+
+
+def test_fr_6_a_changed_constant_fails_and_a_shared_word_still_replays(tmp_path: Path) -> None:
+    tmp = fourth_project(tmp_path)
+    text = "".join(p.read_text(encoding="utf-8") for p in (tmp / "traces").iterdir())
+    for kept_out in ("Hana", "Sato", "555-0143", "Grace", "help@shop", "555 0199"):
+        assert kept_out not in text
+    assert mutated(tmp, "") == dict.fromkeys(FOURTH_NAMES, "PASS")
+    assert mutated(tmp, "email") == {"notify": "FAIL", "pantry": "PASS"}
+    assert mutated(tmp, "phone") == {"notify": "FAIL", "pantry": "PASS"}
+
+
+def test_fr_6_fourth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
+    from traces.redact import Json, Redactor
+
+    def shown(value: object) -> str:
+        return json.dumps(Redactor(names=[]).value(cast(Json, value)), ensure_ascii=False)
+
+    record = {
+        "visitor_name": "Hana Sato",
+        "applicantName": "Omar Haddad",
+        "receiverName": "Lena Vogel",
+        "guardian": "Paul Nguyen",
+        "physician": "Ines Ruiz",
+        "holderName": "Kai Moana",
+        "billingName": "Rosa Diaz",
+        "postal_code": "98101",
+        "parts": {"num": "3168", "street": "Calloway Street"},
+        "ssn": "123 45 6789",
+        "card": 4111111111111111,
+    }
+    out = shown(record)
+    for word in ("Hana", "Haddad", "Vogel", "Nguyen", "Ruiz", "Moana", "Diaz", "98101", "3168", "6789", "4111"):
+        assert word not in out, out
+    free = [
+        "JP 03-6874-9364",
+        "DE 030 40967794",
+        "NL 06-97950396",
+        "FR 06 24 27 60 56",
+        "AU (02) 6157 0683",
+        "BR (11) 91234-5678",
+        "Your verification code is:\n\n482913",
+        "<p>Your sign-in code</p><h1>739102</h1>",
+        "Your code: 48-29-13",
+        "SSN 123 45 6789 on file",
+        "Lindellstra\u00dfe 23, 10372 Berlin",
+        "12 Rue de Rivoli",
+        "Calle Mayor 5, 28013 Madrid",
+        "leave at 3168-49 Calloway Court, Portland, OR 84112",
+        "postgres://admin:" + "hunter2pass@db.internal.example:5432/app",
+    ]
+    out = shown(free)
+    for word in ("6874", "40967794", "97950396", "27 60", "6157", "91234", "482913", "739102", "48-29"):
+        assert word not in out, out
+    for word in ("6789", "Lindell", "Rivoli", "Mayor", "3168", "Calloway", "hunter2"):
+        assert word not in out, out
+    kept = [
+        "HTTP 429 too many requests",
+        "order 112-4829137-5530615 total $23.45 at 10:30",
+        "charge ch_3N8fK2LkdIwHu7ix0abc1234",
+        "event 7k2f9d0a1b3c5e6g8h0j2l4n6p",
+        {"product_name": "Oat Milk", "brand_name": "Trader Joe", "city_name": "Seattle", "count": 1234567890123456},
+    ]
+    assert shown(kept) == json.dumps(kept, ensure_ascii=False)
+    same = Redactor(names=[])
+    assert len({same.text("+1 206 555 0143"), same.text("(206) 555-0143"), same.text("206.555.0143")}) == 1
+    learned = Redactor(names=["Jos\u00e9 Whitfield"])
+    forms = learned.text("jos\u00e9 whitfield, J. Whitfield and Jose\u0301 called")
+    assert "whitfield" not in forms.lower() and "jos" not in forms.lower() and forms.count("<name-") == 5, forms
+    query = Redactor(names=["Dana Whitfield"]).text("https://crm.example/search?q=Dana+Whitfield&page=2")
+    assert "Dana" not in query and "page=2" in query
+
+
+def test_fr_6_report_counts_unreadable_files_and_trace_data_cannot_import(tmp_path: Path) -> None:
+    tmp = judged_project(tmp_path)
+    folder = tmp / "traces"
+    (folder / "notes.json").write_text("not json", encoding="utf-8")
+    path = next(p for p in folder.iterdir() if '"command": "retry"' in p.read_text(encoding="utf-8"))
+    trace = json.loads(path.read_text(encoding="utf-8"))
+    (folder / "typed.json").write_text(json.dumps({**trace, "stdout": 5}), encoding="utf-8")
+    first = traces(tmp, "report").stdout.splitlines()[0]
+    assert "replayable=7 not-replayable=2" in first, first
+    (folder / "notes.json").unlink()
+    (folder / "typed.json").unlink()
+    (tmp / "planted.py").write_text("open('imported.flag', 'w').write('x')\nclass HttpErr(Exception): ...\n")
+    calls = [{**call, "error_class": "planted:HttpErr"} for call in trace["calls"]]
+    path.write_text(json.dumps({**trace, "calls": calls}), encoding="utf-8")
+    traces(tmp, "replay", "--json")
+    assert not (tmp / "imported.flag").exists()
+
+
+def test_fr_6_a_build_that_exits_at_import_fails_and_a_bad_mine_keeps_old_cases(tmp_path: Path) -> None:
+    tmp = judged_project(tmp_path)
+    (tmp / "judged.py").write_text("import sys\nsys.exit(2)\n" + JUDGED, encoding="utf-8")
+    done = traces(tmp, "replay", "--json")
+    assert set(by_command(done).values()) == {"FAIL"} and done.returncode == 1
+    (tmp_path / "shop").mkdir()
+    shop = project(tmp_path / "shop")
+    past = shop / "past"
+    past.mkdir()
+    (shop / "miner.py").write_text(MINER, encoding="utf-8")
+    run = {"command": "order", "label": "positive", "why": "ended ok", "frs": ["FR-1"], "why_not": "no screens"}
+    (past / "2026-11-02-mail.json").write_text(json.dumps(run), encoding="utf-8")
+    assert traces(shop, "mine", "past", "--adapter", "miner:adapt", "--out", "mined").returncode == 0
+    before = sorted(p.name for p in (shop / "mined").glob("*.json"))
+    (past / "2026-11-02-mail.json").write_text(json.dumps({**run, "name": "same"}), encoding="utf-8")
+    (past / "2026-11-03-mail.json").write_text(json.dumps({**run, "name": "same"}), encoding="utf-8")
+    assert traces(shop, "mine", "past", "--adapter", "miner:adapt", "--out", "mined").returncode != 0
+    assert sorted(p.name for p in (shop / "mined").glob("*.json")) == before

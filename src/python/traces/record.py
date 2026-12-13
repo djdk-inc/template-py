@@ -1,6 +1,6 @@
 import builtins
 import contextlib
-import importlib
+import hmac
 import io
 import json
 import os
@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TextIO, cast
 
-from traces.redact import PLACEHOLDER, REPLAY_BASE, Json, Redactor
+from traces.redact import PLACEHOLDER, REPLAY_BASE, Json, Redactor, digest, flatten, key_id, trace_key
 
 FORMAT = "traces/1"
 TOO_DEEP = "<nested too deep to keep>"
@@ -68,7 +68,7 @@ def rebuild(entry: dict[str, Json]) -> Exception:
     message, kind, status = str(entry["error"]), str(entry.get("error_type")), str(entry.get("error_status"))
     module, _, qualname = str(entry.get("error_class") or f"builtins:{kind}").partition(":")
     try:
-        found: object = builtins if module == "builtins" else importlib.import_module(module)
+        found: object = builtins if module == "builtins" else sys.modules[module]
         for part in qualname.split("."):
             found = getattr(found, part)
         if isinstance(found, type) and issubclass(found, Exception) and found.__name__ == kind:
@@ -163,6 +163,18 @@ class Matcher:
     binding: dict[str, str] = field(default_factory=lambda: {})
     base: int = REPLAY_BASE
     served: set[str] = field(default_factory=lambda: set())
+    digests: dict[str, str] = field(default_factory=lambda: {})
+    key: bytes | None = None
+    origin: dict[str, tuple[str, str]] = field(default_factory=lambda: {})
+
+    def keyed(self) -> bool:
+        return self.key is not None and bool(self.digests)
+
+    def holds(self, recorded: str, value: str) -> bool:
+        assert self.key is not None
+        kind = recorded[1:-1].rsplit("-", 1)[0]
+        want = self.digests.get(recorded)
+        return want is not None and hmac.compare_digest(want, digest(self.key, kind, value))
 
     def same(self, built: Json, recorded: Json) -> bool:
         trial = dict(self.binding)
@@ -182,28 +194,43 @@ class Matcher:
         return type(built) is type(recorded) and built == recorded
 
     def text(self, built: str, recorded: str, trial: dict[str, str]) -> bool:
+        if built == recorded:
+            return True
         ours = re.split(f"({PLACEHOLDER.pattern})", built)
         theirs = re.split(f"({PLACEHOLDER.pattern})", recorded)
-        if len(ours) != len(theirs):
+        if len(ours) == len(theirs) and all(a == b for a, b in zip(ours[::2], theirs[::2], strict=True)):
+            attempt = dict(trial)
+            if all(self.pair(a, b, attempt) for a, b in zip(ours[1::2], theirs[1::2], strict=True)):
+                trial.update(attempt)
+                return True
+        if not self.keyed() or len(theirs) == 1:
             return False
-        for index, (a, b) in enumerate(zip(ours, theirs, strict=True)):
-            if index % 2 == 0:
-                if a != b:
+        pattern = "".join(re.escape(part) if i % 2 == 0 else "(.+?)" for i, part in enumerate(theirs))
+        found = re.fullmatch(pattern, built, flags=re.DOTALL)
+        if found is None:
+            return False
+        attempt = dict(trial)
+        for got, b in zip(found.groups(), theirs[1::2], strict=True):
+            if PLACEHOLDER.fullmatch(got):
+                if not self.pair(got, b, attempt):
                     return False
-                continue
-            kind, number = a[1:-1].rsplit("-", 1)
-            if int(number) <= self.base:
-                if a != b:
-                    return False
-            elif (
-                not b.startswith(f"<{kind}-")
-                or b in self.served
-                or trial.get(a, b) != b
-                or (a not in trial and b in trial.values())
-            ):
+            elif PLACEHOLDER.search(got) or not self.holds(b, got):
                 return False
-            else:
-                trial[a] = b
+        trial.update(attempt)
+        return True
+
+    def pair(self, a: str, b: str, trial: dict[str, str]) -> bool:
+        kind, number = a[1:-1].rsplit("-", 1)
+        if int(number) <= self.base:
+            return a == b
+        if not b.startswith(f"<{kind}-") or trial.get(a, b) != b or (a not in trial and b in trial.values()):
+            return False
+        if self.keyed() and b in self.digests and a in self.origin:
+            if not self.holds(b, self.origin[a][1]):
+                return False
+        elif b in self.served:
+            return False
+        trial[a] = b
         return True
 
 
@@ -365,6 +392,10 @@ def run(
     for key in ("inputs", "reads", "calls", "result", "stdout", "error"):
         document[key] = redactor.value(document[key])
     document["redacted"] = cast(dict[str, Json], dict(redactor.counts))
+    key = trace_key(create=True)
+    if key is not None:
+        document["key_id"] = key_id(key)
+        document["digests"] = cast(dict[str, Json], redactor.digests(key, PLACEHOLDER.findall(flatten(document))))
     outcome.result = document["result"]
     outcome.stdout = str(document["stdout"])
     outcome.error = cast(str | None, document["error"])

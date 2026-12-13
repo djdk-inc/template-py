@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import cast
 
 from traces.record import FORMAT, Diverged, Outcome, Recorder, execute
-from traces.redact import MAX_DEPTH, PLACEHOLDER, REPLAY_BASE, Json, Redactor, flatten
+from traces.redact import MAX_DEPTH, PLACEHOLDER, REPLAY_BASE, Json, Redactor, flatten, key_id, trace_key
 
 PASS = "PASS"
 FAIL = "FAIL"
@@ -161,7 +161,7 @@ def malformed(trace: dict[str, Json]) -> str | None:
         return f"it is nested deeper than {MAX_DEPTH + 10} levels"
     if not isinstance(trace.get("inputs", {}), dict):
         return "inputs is not an object"
-    for key in ("inputs", "reads", "calls", "clock", "outcome"):
+    for key in ("inputs", "reads", "calls", "clock", "outcome", "result", "stdout"):
         if key not in trace:
             return f"{key} is missing"
     frs = trace.get("frs", {})
@@ -184,6 +184,11 @@ def malformed(trace: dict[str, Json]) -> str | None:
                 return f"{label} has both {' and '.join(either)}"
             if "error" in entry and not isinstance(entry["error"], str):
                 return f"{label} error is not text"
+            texts = [k for k in (*required, "error_type", "error_class", "error_status") if k in entry and k != "args"]
+            if kind != "clock" and any(not isinstance(entry[k], str) for k in texts):
+                return f"{label} has a field that is not text"
+            if "error_attrs" in entry and not isinstance(entry["error_attrs"], dict):
+                return f"{label} error_attrs is not an object"
             if kind == "calls" and not isinstance(entry.get("args"), dict):
                 return f"call {index} args is not an object"
     for index, entry in enumerate(cast(list[dict[str, Json]], trace.get("clock") or []), 1):
@@ -195,11 +200,20 @@ def malformed(trace: dict[str, Json]) -> str | None:
         return f"outcome {trace.get('outcome')!r} is not ok, fail or crash"
     if trace.get("outcome") != "ok" and not isinstance(trace.get("error"), str):
         return "a failed run has no error text"
+    if trace.get("error") is not None and not isinstance(trace.get("error"), str):
+        return "error is not text"
+    if not isinstance(trace.get("stdout", ""), str):
+        return "stdout is not text"
     for key in ("started", "run", "build"):
         if key in trace and not isinstance(trace[key], str):
             return f"{key} is not text"
     if "redacted" in trace and not isinstance(trace["redacted"], dict):
         return "redacted is not an object"
+    digests = trace.get("digests", {})
+    if not isinstance(digests, dict) or not all(isinstance(v, str) for v in digests.values()):
+        return "digests is not an object of text"
+    if "key_id" in trace and not isinstance(trace["key_id"], str):
+        return "key_id is not text"
     return None
 
 
@@ -235,7 +249,7 @@ def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) ->
         return result
     try:
         function = resolve(commands[command])
-    except Exception as error:
+    except (Exception, SystemExit) as error:
         result.status = FAIL
         result.reason = f"{commands[command]} does not import: {type(error).__name__}: {error}"
         return result
@@ -245,6 +259,11 @@ def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) ->
     recorder = Recorder(redactor=redactor, tape=tape)
     recorder.matcher.served = served(trace)
     recorder.matcher.base = base
+    key = trace_key(create=False)
+    if key is not None and trace.get("key_id") == key_id(key):
+        recorder.matcher.key = key
+        recorder.matcher.digests = cast(dict[str, str], trace.get("digests") or {})
+        recorder.matcher.origin = redactor.origin
     inputs = cast(dict[str, Json], trace.get("inputs") or {})
     beyond = False
     try:

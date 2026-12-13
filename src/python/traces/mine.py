@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Any, cast
 
 from traces.record import FORMAT, fr_id, plain
-from traces.redact import Json, Redactor
-from traces.replay import fr_order, load, polarity_of
+from traces.redact import PLACEHOLDER, Json, Redactor, flatten, key_id, trace_key
+from traces.replay import fr_order, load, malformed, polarity_of
 
 TRACE_FIELDS = ("inputs", "reads", "calls", "clock", "outcome", "result", "stdout", "error")
 
@@ -44,7 +44,7 @@ def document(item: Mined) -> dict[str, Json]:
         base["why_not"] = redactor.label(item.why_not or "the run kept no reads or calls")
         base["outcome"] = "ok" if item.polarity == "positive" else "fail"
     else:
-        empty: dict[str, Json] = {"inputs": {}, "reads": [], "calls": [], "clock": []}
+        empty: dict[str, Json] = {"inputs": {}, "reads": [], "calls": [], "clock": [], "stdout": ""}
         for key in TRACE_FIELDS:
             base[key] = body.get(key) if key == "outcome" else fields.get(key, empty.get(key))
     for key in ("run", "mined", "why_not", *TRACE_FIELDS):
@@ -55,45 +55,61 @@ def document(item: Mined) -> dict[str, Json]:
         base["why_not"] = redactor.label(item.why_not or "the run kept no reads or calls")
     base["mined"] = {"polarity": item.polarity, "why": redactor.label(item.why)}
     base["redacted"] = cast(dict[str, Json], dict(redactor.counts))
+    key = trace_key(create=True)
+    if key is not None:
+        base["key_id"] = key_id(key)
+        base["digests"] = cast(dict[str, Json], redactor.digests(key, PLACEHOLDER.findall(flatten(cast(Json, base)))))
     return base
 
 
 def mine(source: Path, adapter: Callable[[Path], Iterable[Mined | dict[str, Any]]], out: Path) -> list[Path]:
+    made: list[tuple[str, dict[str, Json]]] = []
+    seen: set[str] = set()
+    for index, found in enumerate(adapter(source), 1):
+        item = found if isinstance(found, Mined) else Mined(**found)
+        if item.name in seen:
+            raise ValueError(f"the adapter yielded run {index} under a name it already used; nothing was written")
+        seen.add(item.name)
+        case = document(item)
+        slug = re.sub(r"[^\w.-]+", "_", str(case["run"])).strip("_")[:80] or "run"
+        made.append((f"{index:05d}-{slug}.json", case))
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.json"):
         found = load(old)
         if found is not None and found.get("build") == "mined":
             old.unlink()
     written: list[Path] = []
-    seen: set[str] = set()
-    for index, found in enumerate(adapter(source), 1):
-        item = found if isinstance(found, Mined) else Mined(**found)
-        if item.name in seen:
-            raise ValueError(f"the adapter yielded run {index} under a name it already used")
-        seen.add(item.name)
-        made = document(item)
-        slug = re.sub(r"[^\w.-]+", "_", str(made["run"])).strip("_")[:80] or "run"
-        path = out / f"{index:05d}-{slug}.json"
-        path.write_text(json.dumps(made, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    for name, case in made:
+        path = out / name
+        path.write_text(json.dumps(case, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         written.append(path)
     return written
 
 
+def blocker(trace: dict[str, Json]) -> str | None:
+    if trace.get("format") != FORMAT:
+        return f"format {trace.get('format')!r}, this build reads {FORMAT}"
+    if trace.get("replayable") is False:
+        return str(trace.get("why_not") or "the mined run kept no reads or calls")
+    broken = malformed(trace)
+    return f"the trace body is malformed: {broken}" if broken is not None else None
+
+
 def report(folder: Path) -> list[str]:
     paths = sorted(folder.rglob("*.json")) if folder.is_dir() else []
-    traces = [t for t in (load(p) for p in paths) if t is not None]
-    replayable = [t for t in traces if t.get("replayable") is not False and t.get("format") == FORMAT]
-    reasons = Counter(
-        str(t.get("why_not") if t.get("format") == FORMAT else f"format {t.get('format')!r}")
-        for t in traces
-        if t not in replayable
-    )
+    loaded = [load(p) for p in paths]
+    unread: dict[str, Json] = {"format": None, "outcome": "?"}
+    traces = [t if t is not None else dict(unread) for t in loaded]
+    why = [blocker(t) if t is not None else "the file is not a JSON trace" for t in loaded]
+    replayable = [t for t, reason in zip(traces, why, strict=True) if reason is None]
+    ok = {id(t) for t in replayable}
+    reasons = Counter(reason for reason in why if reason is not None)
     polarity = Counter(polarity_of(t) for t in traces)
     per_fr: dict[str, Counter[str]] = {}
     for trace in traces:
         frs = trace.get("frs")
         for fr in cast(dict[str, Json], frs) if isinstance(frs, dict) else {"no FR": 0}:
-            per_fr.setdefault(fr, Counter())["replayable" if trace in replayable else "not"] += 1
+            per_fr.setdefault(fr, Counter())["replayable" if id(trace) in ok else "not"] += 1
     lines = [
         f"runs: {len(traces)} | replayable={len(replayable)} not-replayable={len(traces) - len(replayable)}"
         f" | positive={polarity.get('positive', 0)} negative={polarity.get('negative', 0)}",
