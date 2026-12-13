@@ -227,6 +227,7 @@ An agent picking up a feature request:
   - An unchanged build passes every trace without running a side effect; a changed call fails naming the first divergence.
   - Raising an FR's `**Version:**` turns only its traces into re-record; an unknown format or missing command is not replayable; a fixed failure is changed, not failed.
   - Mining past runs lists each once, replayable or with its reason, redacted the same way.
+  - By default replay runs a random sample of 2 traces and says how many the folder holds; `--sample N` picks another count and `--all` replays every trace.
 - **Status:** open (partly done: built and gate-green; the eighth blind round found ten gaps, all fixed and tested in e6c88be, not re-judged)
 - **PR:** https://github.com/djdk-inc/template-py/commit/66d3a01e30, https://github.com/djdk-inc/template-py/commit/e6c88bede6
 - **Eval:** `tests/e2e/test_fr_7_traces.py`; `evals/run.py` case `traces-001`

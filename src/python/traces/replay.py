@@ -1,5 +1,6 @@
 import importlib
 import json
+import random
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -38,6 +39,7 @@ class Result:
 @dataclass
 class Summary:
     results: list[Result] = field(default_factory=lambda: [])
+    corpus: int | None = None
 
     def counts(self) -> dict[str, int]:
         found = Counter(r.status for r in self.results)
@@ -53,13 +55,17 @@ class Summary:
     def reasons(self, status: str) -> dict[str, int]:
         return dict(Counter(r.reason for r in self.results if r.status == status).most_common())
 
+    def sampled(self) -> bool:
+        return self.corpus is not None and self.corpus > len(self.results)
+
     def exit_code(self) -> int:
         return 1 if any(r.status == FAIL for r in self.results) else 0
 
     def lines(self) -> list[str]:
         counts = self.counts()
         total = len(self.results)
-        head = f"traces: {total} | " + " ".join(f"{status}={counts[status]}" for status in STATUSES)
+        sampled = f" (sampled {total} of {self.corpus}; --all replays every trace)" if self.sampled() else ""
+        head = f"traces: {total}{sampled} | " + " ".join(f"{status}={counts[status]}" for status in STATUSES)
         frs = [f"{fr}: " + " ".join(f"{s}={n}" for s, n in sorted(c.items())) for fr, c in self.by_fr().items()]
         unreplayable = [f"  {n}x {reason}" for reason, n in self.reasons(NOT_REPLAYABLE).items()]
         return [
@@ -74,6 +80,8 @@ class Summary:
             "counts": cast(dict[str, Json], self.counts()),
             "by_fr": cast(dict[str, Json], self.by_fr()),
             "results": [cast(dict[str, Json], vars(r)) for r in self.results],
+            "corpus": self.corpus if self.corpus is not None else len(self.results),
+            "sampled": self.sampled(),
         }
 
 
@@ -321,6 +329,9 @@ def trace_list(trace: dict[str, Json], kind: str) -> list[Json]:
     return entries if isinstance(entries, list) else []
 
 
-def replay(folder: Path, current: dict[str, int], commands: dict[str, str]) -> Summary:
+def replay(folder: Path, current: dict[str, int], commands: dict[str, str], sample: int | None = None) -> Summary:
     paths = sorted(p for p in folder.rglob("*.json") if p.is_file()) if folder.is_dir() else []
-    return Summary([replay_one(path, current, commands) for path in paths])
+    corpus = len(paths)
+    if sample is not None and corpus > sample:
+        paths = sorted(random.SystemRandom().sample(paths, sample))
+    return Summary([replay_one(path, current, commands) for path in paths], corpus)

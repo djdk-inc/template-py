@@ -11,6 +11,7 @@ from traces.record import fr_versions, product_path, project_root, settings, tra
 from traces.replay import replay, resolve
 
 FOLDER = "traces folder; default: dir under tool.traces in pyproject.toml"
+SAMPLE = 2
 app = typer.Typer(
     add_completion=False, no_args_is_help=True, help="Record, replay and mine traces. Guide: docs/traces.md"
 )
@@ -25,6 +26,8 @@ def commands_of(root: Path) -> dict[str, str]:
 def replay_command(
     folder: Annotated[Path | None, typer.Argument(help=FOLDER)] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
+    sample: Annotated[int, typer.Option(min=1, help="replay this many traces, picked at random")] = SAMPLE,
+    every: Annotated[bool, typer.Option("--all", help="replay every trace in the folder")] = False,
 ) -> None:
     root = project_root()
     if str(root) not in sys.path:
@@ -33,7 +36,7 @@ def replay_command(
     if folder is not None and not folder.is_dir():
         sys.stderr.write(f"no traces folder at {folder}\n")
         raise typer.Exit(2)
-    summary = replay(target, fr_versions(product_path(root)), commands_of(root))
+    summary = replay(target, fr_versions(product_path(root)), commands_of(root), None if every else sample)
     lines = [json.dumps(summary.as_json(), indent=1)] if as_json else summary.lines()
     sys.stdout.write("\n".join(lines) + "\n")
     raise typer.Exit(summary.exit_code())

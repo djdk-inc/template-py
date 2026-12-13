@@ -141,7 +141,7 @@ def test_fr_7_unchanged_build_passes_without_running_a_side_effect(tmp_path: Pat
     record(tmp, qty=9)
     log = tmp / "side-effects.log"
     before = log.read_text(encoding="utf-8")
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     assert done.returncode == 0
     assert statuses(done) == ["PASS", "PASS"]
     assert log.read_text(encoding="utf-8") == before
@@ -152,7 +152,7 @@ def test_fr_7_a_changed_call_fails_and_names_the_divergence(tmp_path: Path) -> N
     record(tmp)
     shop = tmp / "shop.py"
     shop.write_text(shop.read_text(encoding="utf-8").replace('"qty": qty,', '"qty": qty + 1,', 1), encoding="utf-8")
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     assert done.returncode == 1
     result = json.loads(done.stdout)["results"][0]
     assert result["status"] == "FAIL"
@@ -165,7 +165,7 @@ def test_fr_7_a_version_bump_turns_only_that_frs_traces_to_re_record(tmp_path: P
     record(tmp, frs="FR-2")
     product = tmp / "PRODUCT.md"
     product.write_text(product.read_text(encoding="utf-8").replace("**Version:** 1", "**Version:** 2"), "utf-8")
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     assert done.returncode == 0
     by_fr = {tuple(r["frs"]): r["status"] for r in json.loads(done.stdout)["results"]}
     assert by_fr == {("FR-1",): "RE-RECORD", ("FR-2",): "PASS"}
@@ -177,7 +177,7 @@ def test_fr_7_unknown_format_and_missing_command_are_not_replayable(tmp_path: Pa
     folder = tmp / "traces"
     (folder / "old.json").write_text(json.dumps({**trace, "format": "traces/0"}), encoding="utf-8")
     (folder / "gone.json").write_text(json.dumps({**trace, "command": "refund"}), encoding="utf-8")
-    results = json.loads(traces(tmp, "replay", "--json").stdout)["results"]
+    results = json.loads(traces(tmp, "replay", "--all", "--json").stdout)["results"]
     found = {r["name"]: r["status"] for r in results}
     assert found["old"] == "NOT-REPLAYABLE" and found["gone"] == "NOT-REPLAYABLE"
 
@@ -187,7 +187,7 @@ def test_fr_7_a_fixed_failure_is_changed_not_failed(tmp_path: Path) -> None:
     record(tmp, qty=9)
     shop = tmp / "shop.py"
     shop.write_text(shop.read_text(encoding="utf-8").replace('stock["left"] < qty', "False"), encoding="utf-8")
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     assert done.returncode == 0
     assert statuses(done) == ["CHANGED"]
 
@@ -244,7 +244,7 @@ def test_fr_7_mining_lists_every_past_run_once_with_reasons_and_redacts(tmp_path
     assert [p.stem.split("-", 1)[1] for p in mined][:3] == ["r1", "r2", "r3"] and len(mined) == 5
     text = "".join(p.read_text(encoding="utf-8") for p in mined)
     assert [v for v in (PLANTED["email"], "Avery", "Quinlan") if v in text] == []
-    replayed = json.loads(traces(tmp, "replay", "mined", "--json").stdout)
+    replayed = json.loads(traces(tmp, "replay", "mined", "--all", "--json").stdout)
     assert [r["reason"] for r in replayed["results"]].count("the run kept no screens") == 4
     assert replayed["counts"] == {"PASS": 1, "FAIL": 0, "RE-RECORD": 0, "CHANGED": 0, "NOT-REPLAYABLE": 4}
 
@@ -280,7 +280,7 @@ def test_fr_7_names_learned_from_a_record_and_redacted_ids_still_replay(tmp_path
     text = Path(done.stdout.strip().splitlines()[-1]).read_text(encoding="utf-8")
     assert [part for part in ("Kwame", "Mensah", "kwame.m", "555 0199") if part in text] == []
     replayed = subprocess.run(
-        [sys.executable, str(TRACES), "replay", "--json"],
+        [sys.executable, str(TRACES), "replay", "--all", "--json"],
         cwd=tmp_path,
         env=plain_env,
         capture_output=True,
@@ -323,7 +323,7 @@ def test_fr_7_late_learned_names_and_sentence_addresses_keep_one_placeholder(tmp
         assert trace["inputs"]["customer"] == "cust-4471"
         assert trace["redacted"]["name"] == 2 and trace["redacted"]["address"] == 1, trace["redacted"]
         replayed = subprocess.run(
-            [sys.executable, str(TRACES), "replay", "--json"],
+            [sys.executable, str(TRACES), "replay", "--all", "--json"],
             cwd=tmp_path,
             env=plain_env,
             capture_output=True,
@@ -568,7 +568,7 @@ def test_fr_7_unchanged_build_replays_constants_caught_errors_failed_reads_and_e
         run_edge(tmp, name)
     assert run_edge(tmp, "quit").returncode == 2
     assert len(list((tmp / "traces").iterdir())) == 5
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     assert statuses(done) == ["PASS"] * 5, done.stdout
     refused = run_edge(tmp, "timeout", frs="['FR-9']")
     assert refused.returncode != 0 and "FR-9 not in PRODUCT.md" in refused.stderr
@@ -588,13 +588,13 @@ def test_fr_7_corrupt_bodies_nested_versions_and_negative_regressions(tmp_path: 
         ),
         encoding="utf-8",
     )
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     assert statuses(done) == ["FAIL", "NOT-REPLAYABLE"], done.stdout
     assert done.returncode == 1
     edges.write_text(EDGES, encoding="utf-8")
     product = tmp / "PRODUCT.md"
     product.write_text(EDGE_PRODUCT.replace("**Version:** 1", "**Version:** 2"), encoding="utf-8")
-    assert statuses(traces(tmp, "replay", "--json"))[0] == "RE-RECORD"
+    assert statuses(traces(tmp, "replay", "--all", "--json"))[0] == "RE-RECORD"
 
 
 WIRE = """
@@ -674,7 +674,7 @@ def test_fr_7_a_new_value_in_place_of_a_personal_one_fails_and_plain_numbers_rep
     tmp = wire_project(tmp_path)
     text = "".join(p.read_text(encoding="utf-8") for p in (tmp / "traces").iterdir())
     assert "1532" in text and '"status_code": 200' in text and "1765600000001" in text
-    assert by_command(traces(tmp, "replay", "--json")) == dict.fromkeys(WIRED, "PASS")
+    assert by_command(traces(tmp, "replay", "--all", "--json")) == dict.fromkeys(WIRED, "PASS")
     wire = tmp / "wire.py"
     wire.write_text(
         WIRE.replace('{"to": c["email"],', '{"to": SUPPORT,')
@@ -683,7 +683,7 @@ def test_fr_7_a_new_value_in_place_of_a_personal_one_fails_and_plain_numbers_rep
         .replace('    if not o["ok"]:', "    if False:"),
         encoding="utf-8",
     )
-    got = by_command(traces(tmp, "replay", "--json"))
+    got = by_command(traces(tmp, "replay", "--all", "--json"))
     assert got == {**dict.fromkeys(WIRED, "PASS"), "mail": "FAIL", "charge": "FAIL", "fetch": "FAIL", "ship": "CHANGED"}
 
 
@@ -702,7 +702,7 @@ def test_fr_7_damaged_entries_are_not_replayable(tmp_path: Path) -> None:
     ]
     for index, (field, broken) in enumerate(damage):
         (tmp / "traces" / f"broken-{index}.json").write_text(json.dumps({**trace, field: broken}), encoding="utf-8")
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     results = json.loads(done.stdout)["results"]
     assert sorted(r["status"] for r in results if r["command"] == "mail") == ["NOT-REPLAYABLE"] * len(damage)
     assert done.returncode == 0
@@ -812,7 +812,7 @@ def judged_project(tmp: Path) -> Path:
 
 def mutated(tmp: Path, mut: str) -> dict[str, str]:
     done = subprocess.run(
-        [sys.executable, str(TRACES), "replay", "--json"],
+        [sys.executable, str(TRACES), "replay", "--all", "--json"],
         cwd=tmp,
         env={**env(), "MUT": mut},
         capture_output=True,
@@ -842,10 +842,10 @@ def test_fr_7_composed_values_shared_surnames_keys_exits_and_errors_replay_and_s
 def test_fr_7_a_build_that_cannot_import_fails(tmp_path: Path) -> None:
     tmp = judged_project(tmp_path)
     (tmp / "judged.py").write_text("import nonexistent_dependency\n" + JUDGED, encoding="utf-8")
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     assert set(by_command(done).values()) == {"FAIL"} and done.returncode == 1
     (tmp / "judged.py").write_text(JUDGED + "\ndef broken(:\n", encoding="utf-8")
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     assert set(by_command(done).values()) == {"FAIL"} and done.returncode == 1
 
 
@@ -871,7 +871,7 @@ def test_fr_7_more_damaged_bodies_are_not_replayable(tmp_path: Path) -> None:
     ]
     for index, body in enumerate(damage):
         (tmp / "traces" / f"broken-{index}.json").write_text(body, encoding="utf-8")
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     results = [r for r in json.loads(done.stdout)["results"] if r["name"].startswith("broken-")]
     assert sorted(r["status"] for r in results) == ["NOT-REPLAYABLE"] * len(damage), done.stdout
     assert done.returncode == 0
@@ -1027,14 +1027,14 @@ def test_fr_7_report_counts_unreadable_files_and_trace_data_cannot_import(tmp_pa
     (tmp / "planted.py").write_text("open('imported.flag', 'w').write('x')\nclass HttpErr(Exception): ...\n")
     calls = [{**call, "error_class": "planted:HttpErr"} for call in trace["calls"]]
     path.write_text(json.dumps({**trace, "calls": calls}), encoding="utf-8")
-    traces(tmp, "replay", "--json")
+    traces(tmp, "replay", "--all", "--json")
     assert not (tmp / "imported.flag").exists()
 
 
 def test_fr_7_a_build_that_exits_at_import_fails_and_a_bad_mine_keeps_old_cases(tmp_path: Path) -> None:
     tmp = judged_project(tmp_path)
     (tmp / "judged.py").write_text("import sys\nsys.exit(2)\n" + JUDGED, encoding="utf-8")
-    done = traces(tmp, "replay", "--json")
+    done = traces(tmp, "replay", "--all", "--json")
     assert set(by_command(done).values()) == {"FAIL"} and done.returncode == 1
     (tmp_path / "shop").mkdir()
     shop = project(tmp_path / "shop")
@@ -1340,10 +1340,10 @@ def test_fr_7_an_extra_step_before_the_same_failure_fails_and_a_code_before_a_ca
     subprocess.run([sys.executable, "-c", PAY_RECORD], cwd=tmp_path, env=env(), check=True, capture_output=True)
     text = next((tmp_path / "traces").glob("*.json")).read_text(encoding="utf-8")
     assert "7796" not in text and "3071" not in text and "<card-1>" in text and "<card-2>-" not in text
-    assert statuses(traces(tmp_path, "replay", "--json")) == ["PASS"]
+    assert statuses(traces(tmp_path, "replay", "--all", "--json")) == ["PASS"]
     for mutation in ("read", "call"):
         done = subprocess.run(
-            [sys.executable, str(TRACES), "replay", "--json"],
+            [sys.executable, str(TRACES), "replay", "--all", "--json"],
             cwd=tmp_path,
             env={**env(), "MUT": mutation},
             capture_output=True,
@@ -1407,3 +1407,14 @@ def test_fr_7_eighth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
     assert shown({"employee": "E-49850", "customer": "CUST-4471"}) == json.dumps(
         {"employee": "E-49850", "customer": "CUST-4471"}
     )
+
+
+def test_fr_7_replay_samples_two_traces_by_default_and_all_replays_every_one(tmp_path: Path) -> None:
+    tmp = project(tmp_path)
+    for qty in range(1, 6):
+        record(tmp, qty=qty)
+    default = json.loads(traces(tmp, "replay", "--json").stdout)
+    assert (len(default["results"]), default["corpus"], default["sampled"]) == (2, 5, True)
+    assert statuses(traces(tmp, "replay", "--sample", "1", "--json")) == ["PASS"]
+    every = json.loads(traces(tmp, "replay", "--all", "--json").stdout)
+    assert (len(every["results"]), every["corpus"], every["sampled"]) == (5, 5, False)
