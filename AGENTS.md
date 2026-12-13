@@ -19,7 +19,10 @@ The agent brief for this repo. Rules that code can check live in code; this file
 - Delete `tests/rendering/` and its `rendering` marker if the project has no rendered surface.
 - Never replace a published release artifact.
 - No orphaned or standalone processes: the project runs as one root app that starts and owns every worker, and a scheduler (launchd, cron) starts only that root app, so permissions flow down one hierarchy (development directive 32).
-- The Mac is scarce: development, testing, feature updates and FRs run in cloud sessions by default, the Mac only for steps that can't (login walls, phone or Mobilerun, Mac apps); FRs that depend on each other or share code and context go in one session, split only where truly independent (development directive 33).
+- The Mac is scarce: development, testing, feature updates and FRs run in cloud sessions by default, the Mac only for steps that can't (login walls, phone or Mobilerun, Mac apps) (development directive 33).
+- Fan out from day one: each independent FR group (FRs that share no code or context and do not depend on each other) is its own cloud session. The project lead writes the fan-out manifest at kickoff and at every split, `fanout manifest validate` green, to `/mnt/project-files/fanout/<repo>.json`, marks its own group `lead` and keeps working it; the coordinator starts the rest. It never starts or messages other sessions itself (development directive 38, skill `fanout`).
+- A job that drives Chrome on the Mac, the Pixel or the Mac's screen holds its device lease for the whole run (`lease run <device> --holder <name> --purpose <what> -- <command>`); plain compute is never queued (development directive 39).
+- Mac work is pulled, never messaged: from a cloud session, `macjob enqueue` commits the job to your own branch and `macjob wait <id>` reads the answer; the Mac worker runs only commands this repo's `macjobs.toml` names on main (development directive 40, skill `fanout`).
 
 ## Checked rules
 

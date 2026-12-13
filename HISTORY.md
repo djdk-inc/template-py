@@ -243,3 +243,11 @@ HOW TO USE THIS FILE
 ## Every dependency comes from one approved set (FR-3 of djdk-inc/development)
 
 - The full gate runs `mirror check .`, which refuses any lock entry outside development's approved set (`mirror/approved.jsonl`); requests 2.34.2 and semgrep 1.188.0 bumped for their advisories. mcp and wcmatch stay where semgrep pins them, accepted with reasons in the approved set.
+
+## Fan-out manifest, device leases and the Mac job queue (development directives 38 to 40, 2026-12-13)
+
+`AGENTS.md`, `.claude/skills/fanout/SKILL.md`
+
+- The owner asked for structural fixes to fan-out, to the shared Mac clobbering, and to the permission cards every coordinator-to-Mac message raised. The tools live in djdk-inc/development (`fanout manifest`, `lease`, `macjob`); a project carries only the rules and the skill that drives them.
+- The old Mac-scarce rule said to split only where truly independent; directive 33 was amended the same night to fan out every independent group, so the rule now points at the manifest instead.
+- No `macjobs.toml` ships in the template: a project opts in to Mac jobs by naming its own entries on main.
