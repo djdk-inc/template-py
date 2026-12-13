@@ -90,7 +90,7 @@ GUIDANCE = {
     Rule.DATA_BUNDLED: "data is pointed to, never bundled; keep it in its own home and reference its path",
     Rule.FILE_TOO_BIG: "over repo.max_file_bytes (budgets.toml); point to data, never bundle",
     Rule.BACKUP_COPY: "a backup is a git commit, never a copy in the tree",
-    Rule.CLAUDE_SHIM: "must be the one line 'Read AGENTS.md'; rules live there",
+    Rule.CLAUDE_SHIM: "must be the one line '@AGENTS.md', which imports the rules so the auto-mode reviewer reads them",
     Rule.PLACEHOLDER: "unreplaced placeholder",
     Rule.DIFF_UNREADABLE: "cannot read the diff; fetch the base and push again",
     Rule.SRC_WITHOUT_REASON: "src/ changed without PRODUCT.md (behavior) or HISTORY.md (reason) in the same change",
@@ -179,7 +179,7 @@ def backup_failures(paths: list[str]) -> list[Failure]:
 def shim_failures(root: Path) -> list[Failure]:
     shim = root / "CLAUDE.md"
     lines = [line for line in shim.read_text(encoding="utf-8").splitlines() if line.strip()] if shim.is_file() else []
-    return [] if lines == ["Read AGENTS.md"] else [Failure(Rule.CLAUDE_SHIM, "CLAUDE.md")]
+    return [] if lines == ["@AGENTS.md"] else [Failure(Rule.CLAUDE_SHIM, "CLAUDE.md")]
 
 
 def placeholder_failures(root: Path, paths: list[str], name: str) -> list[Failure]:
