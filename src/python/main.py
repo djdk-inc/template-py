@@ -13,7 +13,7 @@ def hello(rec: Recorder) -> str:
 
 def main() -> None:
     outcome, _ = run("main", hello, frs=["FR-6"])
-    sys.stdout.write(f"{outcome.result}\n")
+    sys.stdout.write(f"{outcome.value}\n")
 
 
 if __name__ == "__main__":

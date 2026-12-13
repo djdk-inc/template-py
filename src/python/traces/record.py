@@ -1,28 +1,34 @@
+import builtins
 import contextlib
+import importlib
 import io
 import json
 import os
 import re
 import subprocess
+import sys
 import tomllib
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, TextIO, cast
 
-from traces.redact import Json, Redactor
+from traces.redact import PLACEHOLDER, REPLAY_BASE, Json, Redactor
 
 FORMAT = "traces/1"
-FR_HEADING = re.compile(r"^#{2,4} FR-0*(\d+)\b(.*?)(?=^#{1,4} |\Z)", re.MULTILINE | re.DOTALL)
+HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+FR_TITLE = re.compile(r"FR-0*(\d+)\b")
 FR_VERSION = re.compile(r"\*\*Version:\*\*\s*(\d+)")
 FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 FR_ID = re.compile(r"FR-?0*(\d+)", re.IGNORECASE)
 
 
 class Diverged(BaseException):
-    pass
+    def __init__(self, message: str, beyond: bool = False) -> None:
+        super().__init__(message)
+        self.beyond = beyond
 
 
 ANTICIPATED = (RuntimeError, ValueError, LookupError, OSError)
@@ -41,6 +47,29 @@ def error_parts(error: Exception) -> tuple[str, str, str]:
     return type(error).__name__, str(error), "fail" if isinstance(error, ANTICIPATED) else "crash"
 
 
+def error_entry(error: Exception, redactor: Redactor) -> dict[str, Json]:
+    kind, message, status = error_parts(error)
+    where = type(error)
+    origin = getattr(error, "origin", f"{where.__module__}:{where.__qualname__}")
+    return {"error": redactor.text(message), "error_type": kind, "error_class": origin, "error_status": status}
+
+
+def rebuild(entry: dict[str, Json]) -> Exception:
+    message, kind, status = str(entry["error"]), str(entry.get("error_type")), str(entry.get("error_status"))
+    module, _, qualname = str(entry.get("error_class") or f"builtins:{kind}").partition(":")
+    try:
+        found: object = builtins if module == "builtins" else importlib.import_module(module)
+        for part in qualname.split("."):
+            found = getattr(found, part)
+        if isinstance(found, type) and issubclass(found, Exception) and found.__name__ == kind:
+            error = found(message)
+            if error_parts(error)[2] == status and str(error) == message:
+                return error
+    except Exception:
+        pass
+    return ReplayedError(kind, message, status)
+
+
 def fr_id(text: str) -> str:
     found = FR_ID.fullmatch(text.strip())
     if found is None:
@@ -53,9 +82,21 @@ def fr_versions(product: Path) -> dict[str, int]:
         return {}
     text = FENCE.sub("", product.read_text(encoding="utf-8"))
     versions: dict[str, int] = {}
-    for number, body in FR_HEADING.findall(text):
-        found = FR_VERSION.search(body)
-        versions[f"FR-{int(number)}"] = int(found[1]) if found else 1
+    current: tuple[str, int] | None = None
+    for line in text.splitlines():
+        heading = HEADING.match(line)
+        if heading:
+            level = len(heading[1])
+            if current and level <= current[1]:
+                current = None
+            title = FR_TITLE.match(heading[2].strip())
+            if title and current is None:
+                current = (f"FR-{int(title[1])}", level)
+                versions.setdefault(current[0], 1)
+            continue
+        found = FR_VERSION.search(line)
+        if current and found:
+            versions[current[0]] = int(found[1])
     return versions
 
 
@@ -97,9 +138,52 @@ def plain(value: object) -> Json:
 
 
 @dataclass
+class Matcher:
+    binding: dict[str, str] = field(default_factory=lambda: {})
+
+    def same(self, built: Json, recorded: Json) -> bool:
+        trial = dict(self.binding)
+        if not self.walk(built, recorded, trial):
+            return False
+        self.binding = trial
+        return True
+
+    def walk(self, built: Json, recorded: Json, trial: dict[str, str]) -> bool:
+        if isinstance(built, dict) and isinstance(recorded, dict):
+            return built.keys() == recorded.keys() and all(self.walk(built[k], recorded[k], trial) for k in built)
+        if isinstance(built, list) and isinstance(recorded, list):
+            pairs = zip(built, recorded, strict=False)
+            return len(built) == len(recorded) and all(self.walk(a, b, trial) for a, b in pairs)
+        if isinstance(built, str) and isinstance(recorded, str):
+            return self.text(built, recorded, trial)
+        return type(built) is type(recorded) and built == recorded
+
+    def text(self, built: str, recorded: str, trial: dict[str, str]) -> bool:
+        ours = re.split(f"({PLACEHOLDER.pattern})", built)
+        theirs = re.split(f"({PLACEHOLDER.pattern})", recorded)
+        if len(ours) != len(theirs):
+            return False
+        for index, (a, b) in enumerate(zip(ours, theirs, strict=True)):
+            if index % 2 == 0:
+                if a != b:
+                    return False
+                continue
+            kind, number = a[1:-1].rsplit("-", 1)
+            if int(number) <= REPLAY_BASE:
+                if a != b:
+                    return False
+            elif not b.startswith(f"<{kind}-") or trial.get(a, b) != b or (a not in trial and b in trial.values()):
+                return False
+            else:
+                trial[a] = b
+        return True
+
+
+@dataclass
 class Recorder:
     redactor: Redactor = field(default_factory=Redactor)
     tape: dict[str, list[dict[str, Json]]] | None = None
+    matcher: Matcher = field(default_factory=Matcher)
     reads: list[dict[str, Json]] = field(default_factory=lambda: [])
     calls: list[dict[str, Json]] = field(default_factory=lambda: [])
     clock: list[dict[str, Json]] = field(default_factory=lambda: [])
@@ -113,10 +197,10 @@ class Recorder:
         assert self.tape is not None
         recorded = self.tape.get(kind, [])
         if index >= len(recorded):
-            raise Diverged(f"{kind[:-1]} {index + 1}: the build asked for {want}, the trace has no more {kind}")
+            raise Diverged(f"{kind[:-1]} {index + 1}: the build asked for {want}, the trace has no more {kind}", True)
         entry = recorded[index]
         got = {k: entry.get(k) for k in want}
-        if got != want:
+        if not self.matcher.same(cast(Json, want), cast(Json, got)):
             raise Diverged(f"{kind[:-1]} {index + 1}: the build asked for {want}, the trace has {got}")
         return entry
 
@@ -125,8 +209,14 @@ class Recorder:
         if self.replaying:
             entry = self.next_on_tape("reads", len(self.reads), want)
             self.reads.append(entry)
+            if "error" in entry:
+                raise rebuild(entry)
             return cast(T, entry.get("value"))
-        value = fetch()
+        try:
+            value = fetch()
+        except Exception as error:
+            self.reads.append({**want, **error_entry(error, self.redactor)})
+            raise
         self.reads.append({**want, "value": self.redactor.value(plain(value), key)})
         return value
 
@@ -136,16 +226,13 @@ class Recorder:
             entry = self.next_on_tape("calls", len(self.calls), want)
             self.calls.append(entry)
             if "error" in entry:
-                raise ReplayedError(str(entry.get("error_type")), str(entry["error"]), str(entry.get("error_status")))
+                raise rebuild(entry)
             return cast(T, entry.get("result"))
         self.side_effects += 1
         try:
             result = do()
         except Exception as error:
-            kind, message, status = error_parts(error)
-            self.calls.append(
-                {**want, "error": self.redactor.text(message), "error_type": kind, "error_status": status}
-            )
+            self.calls.append({**want, **error_entry(error, self.redactor)})
             raise
         self.calls.append({**want, "result": self.redactor.value(plain(result))})
         return result
@@ -170,20 +257,40 @@ class Outcome:
     result: Json
     stdout: str
     error: str | None
+    value: object = None
+    exit: BaseException | None = None
 
 
-def execute(command: Callable[..., object], recorder: Recorder, inputs: dict[str, Json]) -> Outcome:
-    out = io.StringIO()
+class Tee(io.StringIO):
+    def __init__(self, echo: TextIO | None) -> None:
+        super().__init__()
+        self.echo = echo
+
+    def write(self, s: str) -> int:
+        if self.echo is not None:
+            self.echo.write(s)
+            self.echo.flush()
+        return super().write(s)
+
+
+def execute(command: Callable[..., object], recorder: Recorder, inputs: dict[str, Json], echo: bool = False) -> Outcome:
+    out = Tee(sys.stdout if echo else None)
+    clean = recorder.redactor
     try:
         with contextlib.redirect_stdout(out):
             result = command(recorder, **inputs)
     except Diverged:
         raise
+    except SystemExit as stop:
+        failed = stop.code not in (0, None)
+        text = clean.text(f"SystemExit: {stop.code}") if failed else None
+        return Outcome("fail" if failed else "ok", None, clean.text(out.getvalue()), text, None, stop)
+    except KeyboardInterrupt as stop:
+        return Outcome("crash", None, clean.text(out.getvalue()), "KeyboardInterrupt: ", None, stop)
     except Exception as error:
         kind, message, status = error_parts(error)
-        text = recorder.redactor.text(f"{kind}: {message}")
-        return Outcome(status, None, recorder.redactor.text(out.getvalue()), text)
-    return Outcome("ok", recorder.redactor.value(plain(result)), recorder.redactor.text(out.getvalue()), None)
+        return Outcome(status, None, clean.text(out.getvalue()), clean.text(f"{kind}: {message}"))
+    return Outcome("ok", clean.value(plain(result)), clean.text(out.getvalue()), None, result)
 
 
 def run(
@@ -196,11 +303,15 @@ def run(
     base = project_root(root)
     redactor = Redactor()
     recorder = Recorder(redactor=redactor)
-    current = fr_versions(product_path(base))
+    product = product_path(base)
+    current = fr_versions(product)
+    unknown = [fr_id(f) for f in frs or [] if product.is_file() and fr_id(f) not in current]
+    if unknown:
+        raise ValueError(f"{', '.join(unknown)} not in {product.name}; a trace names only FRs that exist")
     tagged = {fr_id(f): current.get(fr_id(f), 1) for f in frs or []}
     clean_inputs = cast(dict[str, Json], redactor.value(plain(inputs or {})))
     started = datetime.now(UTC)
-    outcome = execute(command, recorder, cast(dict[str, Json], plain(inputs or {})))
+    outcome = execute(command, recorder, cast(dict[str, Json], plain(inputs or {})), echo=True)
     run_id = f"{started.strftime('%Y%m%dT%H%M%S')}-{name}-{uuid.uuid4().hex[:6]}"
     document: dict[str, Json] = {
         "format": FORMAT,
@@ -222,8 +333,13 @@ def run(
     for key in ("inputs", "reads", "calls", "result", "stdout", "error"):
         document[key] = redactor.value(document[key])
     document["redacted"] = cast(dict[str, Json], dict(redactor.counts))
+    outcome.result = document["result"]
+    outcome.stdout = str(document["stdout"])
+    outcome.error = cast(str | None, document["error"])
     folder = traces_dir(base)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{run_id}.json"
     path.write_text(json.dumps(document, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if outcome.exit is not None:
+        raise outcome.exit
     return outcome, path

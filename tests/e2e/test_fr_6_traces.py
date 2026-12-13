@@ -226,16 +226,20 @@ def test_fr_6_mining_lists_every_past_run_once_with_reasons_and_redacts(tmp_path
             "why_not": "the run kept no screens",
         },
     }
+    for twin in ("r4", "r5"):
+        old[f"{twin}-{PLANTED['email']}"] = {**old["r3"], "why": f"ended ok for {PLANTED['name']}"}
     for name, run in old.items():
         (past / f"{name}.json").write_text(json.dumps(run), encoding="utf-8")
     (tmp / "miner.py").write_text(MINER, encoding="utf-8")
     done = traces(tmp, "mine", "past", "--adapter", "miner:adapt", "--out", "mined")
     assert done.returncode == 0, done.stderr
-    assert sorted(p.stem for p in (tmp / "mined").glob("*.json")) == ["r1", "r2", "r3"]
-    assert PLANTED["email"] not in "".join(p.read_text(encoding="utf-8") for p in (tmp / "mined").glob("*"))
+    mined = sorted((tmp / "mined").glob("*.json"))
+    assert [p.stem.split("-", 1)[1] for p in mined][:3] == ["r1", "r2", "r3"] and len(mined) == 5
+    text = "".join(p.read_text(encoding="utf-8") for p in mined)
+    assert [v for v in (PLANTED["email"], "Avery", "Quinlan") if v in text] == []
     replayed = json.loads(traces(tmp, "replay", "mined", "--json").stdout)
-    assert [r["reason"] for r in replayed["results"]].count("the run kept no screens") == 2
-    assert replayed["counts"] == {"PASS": 1, "FAIL": 0, "RE-RECORD": 0, "CHANGED": 0, "NOT-REPLAYABLE": 2}
+    assert [r["reason"] for r in replayed["results"]].count("the run kept no screens") == 4
+    assert replayed["counts"] == {"PASS": 1, "FAIL": 0, "RE-RECORD": 0, "CHANGED": 0, "NOT-REPLAYABLE": 4}
 
 
 GREET = """
@@ -321,3 +325,152 @@ def test_fr_6_late_learned_names_and_sentence_addresses_keep_one_placeholder(tmp
         assert statuses(replayed) == ["PASS"], replayed.stdout
         for old in (tmp_path / "traces").iterdir():
             old.unlink()
+
+
+LEAKS = [
+    ("Your verification code is 569158.", "569158"),
+    ("569158 is your verification code", "569158"),
+    ("Use PIN 4417.", "4417"),
+    ("call 2065550142 today", "2065550142"),
+    ("or +44 20 7946 0958 abroad", "7946 0958"),
+    ("ship to 1420 pine street now", "1420 pine"),
+    ("1420 Pine Street, Seattle, WA 98101.", "98101"),
+    ("aws " + "/".join(["wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"]) + " here", "wJalrXUtnFEMI"),
+    ("slack " + "-".join(["xoxb", "1234567890", "1234567890123", "AbCdEfGhIjKl"]), "1234567890123"),
+]
+KEPT = ["buy 12 Pack Dr Pepper and 2 Kirkland Trail Mix", "12 eggs at $12.99, ready 12:30", "epoch 1765600000"]
+
+
+def test_fr_6_redaction_covers_common_shapes_and_keeps_plain_values() -> None:
+    sys.path.insert(0, str(ROOT / "src" / "python"))
+    from traces.redact import Json, Redactor
+
+    leaked = [secret for text, secret in LEAKS if secret in str(Redactor(names=[]).text(text))]
+    assert leaked == []
+    assert [text for text in KEPT if Redactor(names=[]).text(text) != text] == []
+    record: dict[str, Json] = {
+        "customer_name": "Avery Quinlan",
+        "contactName": "Li Wu",
+        "accessToken": "abc",
+        "X-Api-Key": "k1",
+        "userPassword": "pw",
+        "customer": "12",
+        "note": "Hi Avery, Li and Wu said 12 eggs at $12.99",
+    }
+    redacted = json.dumps(Redactor(names=[]).value(record))
+    assert [v for v in ("Avery", "Quinlan", "Li ", "Wu ", '"abc"', '"k1"', '"pw"') if v in redacted] == []
+    assert "$12.99" in redacted and '"customer": "12"' in redacted
+    mail = json.dumps(Redactor(names=[]).value({"to": "Mary-Kate O'Neil", "subject": "hi", "body": "Dear Mary-Kate"}))
+    assert "Mary" not in mail and "Neil" not in mail
+
+
+EDGES = """
+import sys
+from traces import Recorder
+
+
+def constmail(rec: Recorder, customer_email: str) -> str:
+    rec.call("mail.send", {"to": customer_email, "cc": "support@shop.example"}, lambda: {"ok": True})
+    print("questions? support@shop.example")
+    return "sent"
+
+
+def slow() -> object:
+    raise TimeoutError("gateway slow")
+
+
+def timeout(rec: Recorder) -> str:
+    try:
+        rec.call("pay.charge", {"amount": "$5.00"}, slow)
+    except TimeoutError:
+        rec.call("pay.retry", {"amount": "$5.00"}, lambda: {"ok": True})
+    return "paid"
+
+
+def down() -> object:
+    raise ConnectionError("api down")
+
+
+def readfail(rec: Recorder) -> str:
+    return str(rec.read("api", "stock/tofu", down))
+
+
+def fallback(rec: Recorder) -> str:
+    try:
+        return str(rec.read("api", "stock/tofu", down))
+    except ConnectionError:
+        return str(rec.read("cache", "stock/tofu", lambda: 3))
+
+
+def quit(rec: Recorder) -> str:
+    print("giving up")
+    sys.exit(2)
+"""
+
+EDGE_PRODUCT = """# Edges
+
+### FR-1: Edges
+
+#### Notes
+
+Some notes.
+
+- **Version:** 1
+"""
+
+
+def edge_project(tmp: Path) -> Path:
+    commands = "".join(
+        f'{name} = "edges:{name}"\n' for name in ("constmail", "timeout", "readfail", "fallback", "quit")
+    )
+    (tmp / "pyproject.toml").write_text(
+        f'[project]\nname = "edges"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\n\n'
+        f"[tool.traces.commands]\n{commands}",
+        encoding="utf-8",
+    )
+    (tmp / "edges.py").write_text(EDGES, encoding="utf-8")
+    (tmp / "PRODUCT.md").write_text(EDGE_PRODUCT, encoding="utf-8")
+    return tmp
+
+
+def run_edge(tmp: Path, name: str, inputs: str = "{}", frs: str = "['FR-1']") -> subprocess.CompletedProcess[str]:
+    script = f"import edges\nfrom traces import run\no, p = run({name!r}, edges.{name}, {inputs}, frs={frs})\n"
+    script += "print('VALUE', o.value)\nprint(p)\n"
+    return subprocess.run([sys.executable, "-c", script], cwd=tmp, env=env(), capture_output=True, text=True)
+
+
+def test_fr_6_unchanged_build_replays_constants_caught_errors_failed_reads_and_exits(tmp_path: Path) -> None:
+    tmp = edge_project(tmp_path)
+    shown = run_edge(tmp, "constmail", "{'customer_email': 'avery.q@example.org'}")
+    assert "questions? support@shop.example" in shown.stdout and "VALUE sent" in shown.stdout
+    for name in ("timeout", "readfail", "fallback"):
+        run_edge(tmp, name)
+    assert run_edge(tmp, "quit").returncode == 2
+    assert len(list((tmp / "traces").iterdir())) == 5
+    done = traces(tmp, "replay", "--json")
+    assert statuses(done) == ["PASS"] * 5, done.stdout
+    refused = run_edge(tmp, "timeout", frs="['FR-9']")
+    assert refused.returncode != 0 and "FR-9 not in PRODUCT.md" in refused.stderr
+
+
+def test_fr_6_corrupt_bodies_nested_versions_and_negative_regressions(tmp_path: Path) -> None:
+    tmp = edge_project(tmp_path)
+    run_edge(tmp, "readfail")
+    path = next((tmp / "traces").iterdir())
+    trace = json.loads(path.read_text(encoding="utf-8"))
+    (tmp / "traces" / "broken.json").write_text(json.dumps({**trace, "reads": ["oops"]}), encoding="utf-8")
+    edges = tmp / "edges.py"
+    edges.write_text(
+        EDGES.replace(
+            'rec.read("api", "stock/tofu", down))\n\n\ndef fallback',
+            'rec.read("api", "stock/tofuu", down))\n\n\ndef fallback',
+        ),
+        encoding="utf-8",
+    )
+    done = traces(tmp, "replay", "--json")
+    assert statuses(done) == ["FAIL", "NOT-REPLAYABLE"], done.stdout
+    assert done.returncode == 1
+    edges.write_text(EDGES, encoding="utf-8")
+    product = tmp / "PRODUCT.md"
+    product.write_text(EDGE_PRODUCT.replace("**Version:** 1", "**Version:** 2"), encoding="utf-8")
+    assert statuses(traces(tmp, "replay", "--json"))[0] == "RE-RECORD"

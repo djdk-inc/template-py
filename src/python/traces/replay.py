@@ -3,11 +3,12 @@ import json
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import cast
 
 from traces.record import FORMAT, Diverged, Outcome, Recorder, execute
-from traces.redact import Json, Redactor
+from traces.redact import REPLAY_BASE, Json, Redactor
 
 PASS = "PASS"
 FAIL = "FAIL"
@@ -124,8 +125,25 @@ def first_difference(trace: dict[str, Json], got: Outcome, recorder: Recorder) -
         ("stdout", trace.get("stdout"), got.stdout),
     ]
     for name, want, have in pairs:
-        if want != have:
+        if not recorder.matcher.same(have, want):
             return f"{name}: the trace has {short(want)}, the build gave {short(have)}"
+    return None
+
+
+def malformed(trace: dict[str, Json]) -> str | None:
+    if not isinstance(trace.get("inputs", {}), dict):
+        return "inputs is not an object"
+    for kind in ("reads", "calls", "clock"):
+        entries = trace.get(kind, [])
+        if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+            return f"{kind} is not a list of objects"
+    for index, entry in enumerate(cast(list[dict[str, Json]], trace.get("clock") or []), 1):
+        try:
+            datetime.fromisoformat(str(entry.get("at")))
+        except ValueError:
+            return f"clock {index} has no time"
+    if trace.get("outcome") not in ("ok", "fail", "crash"):
+        return f"outcome {trace.get('outcome')!r} is not ok, fail or crash"
     return None
 
 
@@ -150,7 +168,10 @@ def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) ->
     if trace.get("replayable") is False:
         result.reason = str(trace.get("why_not") or "the mined run kept no reads or calls")
         return result
-    if (why := stale(frs, current)) is not None:
+    if (broken := malformed(trace)) is not None:
+        result.reason = f"the trace body is malformed: {broken}"
+        return result
+    if current and (why := stale(frs, current)) is not None:
         result.status, result.reason = RE_RECORD, why
         return result
     if command not in commands:
@@ -162,22 +183,31 @@ def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) ->
         result.reason = f"{commands[command]} does not import"
         return result
     tape = {kind: cast(list[dict[str, Json]], trace.get(kind) or []) for kind in ("reads", "calls", "clock")}
-    recorder = Recorder(redactor=Redactor(names=[]), tape=tape)
+    recorder = Recorder(redactor=Redactor(names=[], base=REPLAY_BASE), tape=tape)
     inputs = cast(dict[str, Json], trace.get("inputs") or {})
+    beyond = False
     try:
         got = execute(function, recorder, inputs)
         difference = first_difference(trace, got, recorder)
     except Diverged as error:
-        got, difference = None, str(error)
+        got, difference, beyond = None, str(error), error.beyond
     result.side_effects = recorder.side_effects
     if difference is None:
         result.status = PASS
-    elif polarity == "positive" or (got is not None and got.status == "crash" and trace.get("outcome") != "crash"):
+    elif polarity == "positive" or not moved_on(trace, got, beyond):
         result.status, result.reason = FAIL, difference
     else:
         result.status = CHANGED
         result.reason = f"the build no longer repeats this recorded {trace.get('outcome')}: {difference}"
     return result
+
+
+def moved_on(trace: dict[str, Json], got: Outcome | None, beyond: bool) -> bool:
+    if got is None:
+        return beyond
+    if got.status == "crash" and trace.get("outcome") != "crash":
+        return False
+    return got.status == "ok" or got.error != trace.get("error")
 
 
 def replay(folder: Path, current: dict[str, int], commands: dict[str, str]) -> Summary:

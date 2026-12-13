@@ -1,4 +1,5 @@
 import json
+import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -27,9 +28,11 @@ class Mined:
 def document(item: Mined) -> dict[str, Json]:
     redactor = Redactor()
     frs: dict[str, Json] = {fr_id(fr): version for fr, version in item.frs.items()}
+    body = cast(dict[str, Json], plain(item.trace)) if item.trace is not None else {}
+    fields = {key: redactor.value(body.get(key), "") for key in TRACE_FIELDS if key != "outcome" and key in body}
     base: dict[str, Json] = {
         "format": FORMAT,
-        "run": item.name,
+        "run": redactor.text(item.name),
         "command": item.command,
         "started": item.started,
         "build": "mined",
@@ -40,12 +43,12 @@ def document(item: Mined) -> dict[str, Json]:
         base["replayable"] = False
         base["why_not"] = redactor.text(item.why_not or "the run kept no reads or calls")
         base["outcome"] = "ok" if item.polarity == "positive" else "fail"
-        base["redacted"] = cast(dict[str, Json], dict(redactor.counts))
-        return base
-    body = cast(dict[str, Json], plain(item.trace))
-    for key in TRACE_FIELDS:
-        value = body.get(key)
-        base[key] = redactor.value(value, "") if key != "outcome" else value
+    else:
+        for key in TRACE_FIELDS:
+            base[key] = body.get(key) if key == "outcome" else fields.get(key)
+    for key in ("run", "mined", "why_not", *TRACE_FIELDS):
+        if key in base and key != "outcome":
+            base[key] = redactor.value(base[key])
     base["redacted"] = cast(dict[str, Json], dict(redactor.counts))
     return base
 
@@ -54,13 +57,15 @@ def mine(source: Path, adapter: Callable[[Path], Iterable[Mined | dict[str, Any]
     out.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     seen: set[str] = set()
-    for found in adapter(source):
+    for index, found in enumerate(adapter(source), 1):
         item = found if isinstance(found, Mined) else Mined(**found)
         if item.name in seen:
-            raise ValueError(f"the adapter yielded {item.name} twice")
+            raise ValueError(f"the adapter yielded run {index} under a name it already used")
         seen.add(item.name)
-        path = out / f"{Redactor(names=[]).text(item.name).replace('/', '_')}.json"
-        path.write_text(json.dumps(document(item), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        made = document(item)
+        slug = re.sub(r"[^\w.-]+", "_", str(made["run"])).strip("_")[:80] or "run"
+        path = out / f"{index:05d}-{slug}.json"
+        path.write_text(json.dumps(made, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         written.append(path)
     return written
 
