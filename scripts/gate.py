@@ -18,7 +18,7 @@ NULL_SHA = re.compile(r"^0+$")
 UV = ("uv", "run", "--frozen")
 PYTEST = (*UV, "pytest", "-q", "-p", "no:cacheprovider")
 GITLEAKS = (".venv/bin/gitleaks", "git", "--redact", "--no-banner", ".")
-DEVELOPMENT = "git+https://github.com/djdk-inc/development@1230724515ffab3fa63577a937a267f5ad35a994"
+DEVELOPMENT = "git+https://github.com/djdk-inc/development@96461f307dac2142a90ebed4cdef9fc219925cee"
 
 
 def development_tool(tool: str, run: str) -> tuple[str, ...]:

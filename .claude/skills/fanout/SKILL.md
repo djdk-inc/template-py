@@ -5,7 +5,7 @@ description: Use at a project's kickoff, whenever work splits, when a step needs
 
 # Fan out, lease devices, queue Mac work
 
-The tools come from djdk-inc/development: `uv tool install git+https://github.com/djdk-inc/development@1230724515ffab3fa63577a937a267f5ad35a994` puts
+The tools come from djdk-inc/development: `uv tool install git+https://github.com/djdk-inc/development@96461f307dac2142a90ebed4cdef9fc219925cee` puts
 `fanout`, `lease` and `macjob` on PATH. Each prints its full usage with `--help`.
 
 ## 1. The fan-out manifest (directive 41)

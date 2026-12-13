@@ -312,3 +312,8 @@ HOW TO USE THIS FILE
 - Supply chain round 2 (security-infrastructure FR-14, FR-15, FR-16, 2026-12-13): every install of djdk-inc/development, the SessionStart dev-tools hook included, names commit 12307245, whose `mirror` catches about 30 more unpinned forms.
 - `mirror check .` and `mirror pins .` now run on every push, documents-only and test-only included, like `frgroup`: a banned install in a README fence or a test no longer lands green.
 - `.github/dependabot.yml` gives every ecosystem (uv, github-actions) a 7-day cooldown and one patch-and-minor group, so a just-published release waits a week before it is proposed; the owner chose Dependabot over Renovate.
+
+## FR workshop template (development directive 46, 2026-12-13)
+
+- The owner approved a new FR template and a workshop-first review (2026-12-13): PRODUCT.md's Format section now holds it, with grounding of every noun and verb after scope and a review loop with the owner, on the FR and then on its evals, until both sign off. No build starts before that. Older FRs keep the list form.
+- Every install of djdk-inc/development names commit 96461f30, whose `frlint` reads the template's shape (statuses workshopped and building, Dependencies in place of Substrate and Owner inputs) and whose `preflight` tells a cloud session that no setup script ran in the exact command to run (development FR-2).
