@@ -118,6 +118,8 @@ def test_fr_6_no_planted_personal_detail_survives_and_plain_values_stay(tmp_path
     assert leaked == []
     assert "$4.99" in text and "05:42" in text and "tofu" in text
     assert trace["inputs"]["customer_email"] == trace["calls"][0]["args"]["email"]
+    run_id = "20261213T052643-checkout-coupons"
+    assert record(tmp_path, item=run_id)["inputs"]["item"] == run_id
 
 
 def test_fr_6_a_failed_run_still_leaves_its_trace(tmp_path: Path) -> None:
@@ -197,7 +199,8 @@ def adapt(source: Path):
         if "trace" in run:
             yield Mined(path.stem, run["command"], run["label"], run["why"], frs, run["trace"])
         else:
-            yield Mined(path.stem, run["command"], run["label"], run["why"], frs, None, run["why_not"])
+            yield {"name": path.stem, "command": run["command"], "polarity": run["label"], "why": run["why"],
+                   "frs": frs, "why_not": run["why_not"]}
 """
 
 

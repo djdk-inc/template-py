@@ -27,6 +27,8 @@ HOW TO USE THIS FILE
 - Redaction happens at capture, never later: a trace on disk never held the raw value. Placeholders are numbered per trace (`<email-1>`), so equal values stay equal and replay compares redacted with redacted. A salted hash was rejected: phone numbers are few enough to brute-force. Person names come from keys (`first_name`, `recipient`) and a list outside the repo (`~/.config/traces/names.txt` or `TRACES_REDACT_NAMES`); a bare `name` key is kept, since it is usually a product.
 - An FR's `**Version:**` line (1 when absent) is what tells an intended change from a regression: replay turns traces of a changed FR into re-record and never runs them.
 - A negative trace (a recorded failure) passes when the build fails the same way; when it no longer does it is changed, not failed, because the recording cannot judge a fix (groceries FR-017's rule).
+- A long token counts as a secret only when one of its `-`/`_` segments is 20+ characters of mixed letters and digits and not plain lowercase hex: the first pattern redacted groceries run ids (`20261213T052643-checkout-coupons`) and would have redacted git shas.
+- An adapter may yield plain dicts, so a project's adapter needs no import of this library (groceries runs on Python 3.14 with its own environment).
 - A replayed call error keeps its recorded type name in the outcome, but the command sees it as a `RuntimeError`; code that catches a specific exception type from a call cannot be replayed exactly.
 
 ## Isolated parallel execution

@@ -2,7 +2,7 @@ import json
 import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
 import typer
 
@@ -41,7 +41,7 @@ def mine_command(
     root = project_root()
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
-    function = cast(Callable[[Path], Iterable[Mined]], resolve(adapter))
+    function = cast(Callable[[Path], Iterable[Mined | dict[str, Any]]], resolve(adapter))
     written = mine(source, function, out)
     sys.stdout.write("\n".join([f"mined {len(written)} runs into {out}", *report(out)]) + "\n")
 

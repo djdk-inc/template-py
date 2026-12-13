@@ -3,7 +3,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from traces.record import FORMAT, fr_id, plain
 from traces.redact import Json, Redactor
@@ -49,11 +49,12 @@ def document(item: Mined) -> dict[str, Json]:
     return base
 
 
-def mine(source: Path, adapter: Callable[[Path], Iterable[Mined]], out: Path) -> list[Path]:
+def mine(source: Path, adapter: Callable[[Path], Iterable[Mined | dict[str, Any]]], out: Path) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     seen: set[str] = set()
-    for item in adapter(source):
+    for found in adapter(source):
+        item = found if isinstance(found, Mined) else Mined(**found)
         if item.name in seen:
             raise ValueError(f"the adapter yielded {item.name} twice")
         seen.add(item.name)

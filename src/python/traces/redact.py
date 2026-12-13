@@ -43,7 +43,8 @@ CODE = re.compile(
 )
 CARD = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")
 BEARER = re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{12,}")
-TOKEN = re.compile(r"\b(?![0-9a-f]+\b)(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}\b")
+TOKEN = re.compile(r"(?<![\w-])[A-Za-z0-9_-]{20,}(?![\w-])")
+SEGMENT = re.compile(r"[-_]")
 
 
 def luhn(digits: str) -> bool:
@@ -54,6 +55,16 @@ def luhn(digits: str) -> bool:
             value = value * 2 - 9 if value > 4 else value * 2
         total += value
     return total % 10 == 0
+
+
+def secret_like(text: str) -> bool:
+    return any(
+        len(part) >= 20
+        and any(c.isdigit() for c in part)
+        and any(c.isalpha() for c in part)
+        and not re.fullmatch(r"[0-9a-f]+", part)
+        for part in SEGMENT.split(text)
+    )
 
 
 def configured_names() -> list[str]:
@@ -86,12 +97,15 @@ class Redactor:
         text = CARD.sub(self.card, text)
         text = PHONE.sub(lambda m: self.placeholder("phone", m[0]), text)
         text = ADDRESS.sub(lambda m: self.placeholder("address", m[0]), text)
-        text = TOKEN.sub(lambda m: self.placeholder("secret", m[0]), text)
+        text = TOKEN.sub(self.token, text)
         for name in self.names:
             text = re.sub(
                 rf"(?<!\w){re.escape(name)}(?!\w)", lambda m: self.placeholder("name", m[0]), text, flags=re.I
             )
         return text
+
+    def token(self, match: re.Match[str]) -> str:
+        return self.placeholder("secret", match[0]) if secret_like(match[0]) else match[0]
 
     def card(self, match: re.Match[str]) -> str:
         digits = re.sub(r"\D", "", match[0])
