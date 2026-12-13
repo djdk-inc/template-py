@@ -26,6 +26,18 @@ flowchart LR
     B -->|report.html| E([User reads the monthly report])
 ```
 
+### W2: A run leaves a trace, and traces replay as evals
+
+Starts when a command runs. Ends when `traces replay` says whether the current build still does what every past run did.
+
+```mermaid
+flowchart LR
+    C([Developer runs a command]) -->|reads · calls · clock| R[Record through traces.run · FR-7]
+    R -->|redacted traces/1| T[(traces dir)]
+    T -->|each trace| P[Replay in shadow · FR-7]
+    P -->|pass · fail · re-record · changed| E([Developer reads the replay report])
+```
+
 ## 1. <First feature>
 
 **<Feature name>** (<how the user triggers it>) does <what it does>, in this order: <step 1>, <step 2>, <step 3>.
@@ -203,17 +215,20 @@ An agent picking up a feature request:
 - **Eval:** `tests/e2e/test_fr_4_hooks.py`
 - **Source:** the owner's report "our git hooks are broken, we should be using just lefthook", 2026-12-10
 
-### FR-6: Every run leaves a replayable trace, and traces replay as evals
+### FR-7: Every run leaves a replayable trace, and traces replay as evals
 
 - **Outcome:** every run of a project made from this template writes one redacted `traces/1` trace (inputs, reads, calls, clock, output, outcome, FR ids and versions), and `traces replay` re-runs the traces against the current build in shadow mode, failing only on a real regression: a trace whose FR changed version on purpose is listed to re-record, and a recorded failure the build no longer repeats is listed as changed (development FR-15 to FR-18, directive 38).
 - **Version:** 1
-- **Workflow:** command runs through `traces.run` → reads, calls and clock go through the recorder → redacted at capture → `[tool.traces] dir` → `traces replay` in the evals and on the real corpus → `traces mine --adapter` for runs from before.
+- **Substrate:** cloud
+- **Owner inputs:** none
+- **Workflow:** W2: record through traces.run, then replay in shadow
 - **Acceptance:**
   - A run, failed or not, leaves one trace with its reads, calls, clock and FRs, and no planted name, email, phone number, street address, code, card number or secret.
   - An unchanged build passes every trace without running a side effect; a changed call fails naming the first divergence.
   - Raising an FR's `**Version:**` turns only its traces into re-record; an unknown format or missing command is not replayable; a fixed failure is changed, not failed.
   - Mining past runs lists each once, replayable or with its reason, redacted the same way.
-- **Status:** open (partly done: library, CLI and evals built; waits on its clean-room round)
+- **Status:** open (partly done: built and gate-green; the seventh blind clean-room round found ten gaps, now fixed and tested, not re-judged)
 - **PR:** none yet
-- **Eval:** `tests/e2e/test_fr_6_traces.py`; `evals/run.py` case `traces-001`
+- **Eval:** `tests/e2e/test_fr_7_traces.py`; `evals/run.py` case `traces-001`
+- **Live eval:** groceries' real past runs mined and replayed read-only through djdk-inc/groceries `src/python/groceries/evals/traces_adapter.py` (Mac runs for the newest ones)
 - **Source:** the owner, 2026-12-13: "structurally fix these and backport them into development / default environment / template-py"

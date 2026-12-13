@@ -1,6 +1,6 @@
 # Traces
 
-Every run of a command leaves one replayable trace; `traces replay` re-runs the traces against the current build as eval cases. PRODUCT.md FR-6 holds the outcome, HISTORY.md the reasons.
+Every run of a command leaves one replayable trace; `traces replay` re-runs the traces against the current build as eval cases. PRODUCT.md FR-7 holds the outcome, HISTORY.md the reasons.
 
 ## Recording
 

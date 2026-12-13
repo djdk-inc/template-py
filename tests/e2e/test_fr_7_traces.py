@@ -8,7 +8,7 @@ from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[2]
 TRACES = ROOT / "src" / "python" / "traces"
-FR = "FR-6"
+FR = "FR-7"
 
 PLANTED = {
     "name": "Avery Quinlan",
@@ -105,7 +105,7 @@ def statuses(done: subprocess.CompletedProcess[str]) -> list[str]:
     return [r["status"] for r in json.loads(done.stdout)["results"]]
 
 
-def test_fr_6_a_run_leaves_one_trace_with_its_reads_calls_clock_and_frs(tmp_path: Path) -> None:
+def test_fr_7_a_run_leaves_one_trace_with_its_reads_calls_clock_and_frs(tmp_path: Path) -> None:
     trace = record(project(tmp_path))
     assert trace["format"] == "traces/1"
     assert trace["frs"] == {"FR-1": 1, "FR-2": 1}
@@ -116,7 +116,7 @@ def test_fr_6_a_run_leaves_one_trace_with_its_reads_calls_clock_and_frs(tmp_path
     assert trace["result"]["qty"] == 2
 
 
-def test_fr_6_no_planted_personal_detail_survives_and_plain_values_stay(tmp_path: Path) -> None:
+def test_fr_7_no_planted_personal_detail_survives_and_plain_values_stay(tmp_path: Path) -> None:
     trace = record(project(tmp_path))
     text = json.dumps(trace)
     leaked = [kind for kind, value in PLANTED.items() if value.lower() in text.lower()]
@@ -128,14 +128,14 @@ def test_fr_6_no_planted_personal_detail_survives_and_plain_values_stay(tmp_path
     assert record(tmp_path, item=run_id)["inputs"]["item"] == run_id
 
 
-def test_fr_6_a_failed_run_still_leaves_its_trace(tmp_path: Path) -> None:
+def test_fr_7_a_failed_run_still_leaves_its_trace(tmp_path: Path) -> None:
     trace = record(project(tmp_path), qty=9)
     assert trace["outcome"] == "fail"
     assert trace["error"].startswith("LookupError")
     assert trace["calls"] == []
 
 
-def test_fr_6_unchanged_build_passes_without_running_a_side_effect(tmp_path: Path) -> None:
+def test_fr_7_unchanged_build_passes_without_running_a_side_effect(tmp_path: Path) -> None:
     tmp = project(tmp_path)
     record(tmp)
     record(tmp, qty=9)
@@ -147,7 +147,7 @@ def test_fr_6_unchanged_build_passes_without_running_a_side_effect(tmp_path: Pat
     assert log.read_text(encoding="utf-8") == before
 
 
-def test_fr_6_a_changed_call_fails_and_names_the_divergence(tmp_path: Path) -> None:
+def test_fr_7_a_changed_call_fails_and_names_the_divergence(tmp_path: Path) -> None:
     tmp = project(tmp_path)
     record(tmp)
     shop = tmp / "shop.py"
@@ -159,7 +159,7 @@ def test_fr_6_a_changed_call_fails_and_names_the_divergence(tmp_path: Path) -> N
     assert result["reason"].startswith("call 1:")
 
 
-def test_fr_6_a_version_bump_turns_only_that_frs_traces_to_re_record(tmp_path: Path) -> None:
+def test_fr_7_a_version_bump_turns_only_that_frs_traces_to_re_record(tmp_path: Path) -> None:
     tmp = project(tmp_path)
     record(tmp, frs="FR-1")
     record(tmp, frs="FR-2")
@@ -171,7 +171,7 @@ def test_fr_6_a_version_bump_turns_only_that_frs_traces_to_re_record(tmp_path: P
     assert by_fr == {("FR-1",): "RE-RECORD", ("FR-2",): "PASS"}
 
 
-def test_fr_6_unknown_format_and_missing_command_are_not_replayable(tmp_path: Path) -> None:
+def test_fr_7_unknown_format_and_missing_command_are_not_replayable(tmp_path: Path) -> None:
     tmp = project(tmp_path)
     trace = record(tmp)
     folder = tmp / "traces"
@@ -182,7 +182,7 @@ def test_fr_6_unknown_format_and_missing_command_are_not_replayable(tmp_path: Pa
     assert found["old"] == "NOT-REPLAYABLE" and found["gone"] == "NOT-REPLAYABLE"
 
 
-def test_fr_6_a_fixed_failure_is_changed_not_failed(tmp_path: Path) -> None:
+def test_fr_7_a_fixed_failure_is_changed_not_failed(tmp_path: Path) -> None:
     tmp = project(tmp_path)
     record(tmp, qty=9)
     shop = tmp / "shop.py"
@@ -211,7 +211,7 @@ def adapt(source: Path):
 """
 
 
-def test_fr_6_mining_lists_every_past_run_once_with_reasons_and_redacts(tmp_path: Path) -> None:
+def test_fr_7_mining_lists_every_past_run_once_with_reasons_and_redacts(tmp_path: Path) -> None:
     tmp = project(tmp_path)
     good = record(tmp)
     past = tmp / "past"
@@ -264,7 +264,7 @@ def greet(rec: Recorder, customer: str) -> str:
 """
 
 
-def test_fr_6_names_learned_from_a_record_and_redacted_ids_still_replay(tmp_path: Path) -> None:
+def test_fr_7_names_learned_from_a_record_and_redacted_ids_still_replay(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "greet"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\n\n'
         '[tool.traces.commands]\ngreet = "greet:greet"\n',
@@ -304,7 +304,7 @@ def ship(rec: Recorder, customer: str) -> str:
 """
 
 
-def test_fr_6_late_learned_names_and_sentence_addresses_keep_one_placeholder(tmp_path: Path) -> None:
+def test_fr_7_late_learned_names_and_sentence_addresses_keep_one_placeholder(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "ship"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\n\n'
         '[tool.traces.commands]\nship = "ship:ship"\n',
@@ -425,7 +425,7 @@ NAMED_RECORDS = [
 ]
 
 
-def test_fr_6_redaction_covers_common_shapes_and_keeps_plain_values() -> None:
+def test_fr_7_redaction_covers_common_shapes_and_keeps_plain_values() -> None:
     sys.path.insert(0, str(ROOT / "src" / "python"))
     from traces.redact import Json, Redactor
 
@@ -463,7 +463,7 @@ def test_fr_6_redaction_covers_common_shapes_and_keeps_plain_values() -> None:
     ] == []
 
 
-def test_fr_6_redaction_time_grows_about_linearly_with_learned_people() -> None:
+def test_fr_7_redaction_time_grows_about_linearly_with_learned_people() -> None:
     sys.path.insert(0, str(ROOT / "src" / "python"))
     from traces.redact import Json, Redactor
 
@@ -560,7 +560,7 @@ def run_edge(tmp: Path, name: str, inputs: str = "{}", frs: str = "['FR-1']") ->
     return subprocess.run([sys.executable, "-c", script], cwd=tmp, env=env(), capture_output=True, text=True)
 
 
-def test_fr_6_unchanged_build_replays_constants_caught_errors_failed_reads_and_exits(tmp_path: Path) -> None:
+def test_fr_7_unchanged_build_replays_constants_caught_errors_failed_reads_and_exits(tmp_path: Path) -> None:
     tmp = edge_project(tmp_path)
     shown = run_edge(tmp, "constmail", "{'customer_email': 'avery.q@example.org'}")
     assert "questions? support@shop.example" in shown.stdout and "VALUE sent" in shown.stdout
@@ -574,7 +574,7 @@ def test_fr_6_unchanged_build_replays_constants_caught_errors_failed_reads_and_e
     assert refused.returncode != 0 and "FR-9 not in PRODUCT.md" in refused.stderr
 
 
-def test_fr_6_corrupt_bodies_nested_versions_and_negative_regressions(tmp_path: Path) -> None:
+def test_fr_7_corrupt_bodies_nested_versions_and_negative_regressions(tmp_path: Path) -> None:
     tmp = edge_project(tmp_path)
     run_edge(tmp, "readfail")
     path = next((tmp / "traces").iterdir())
@@ -670,7 +670,7 @@ def by_command(done: subprocess.CompletedProcess[str]) -> dict[str, str]:
     return {r["command"]: r["status"] for r in json.loads(done.stdout)["results"]}
 
 
-def test_fr_6_a_new_value_in_place_of_a_personal_one_fails_and_plain_numbers_replay(tmp_path: Path) -> None:
+def test_fr_7_a_new_value_in_place_of_a_personal_one_fails_and_plain_numbers_replay(tmp_path: Path) -> None:
     tmp = wire_project(tmp_path)
     text = "".join(p.read_text(encoding="utf-8") for p in (tmp / "traces").iterdir())
     assert "1532" in text and '"status_code": 200' in text and "1765600000001" in text
@@ -687,7 +687,7 @@ def test_fr_6_a_new_value_in_place_of_a_personal_one_fails_and_plain_numbers_rep
     assert got == {**dict.fromkeys(WIRED, "PASS"), "mail": "FAIL", "charge": "FAIL", "fetch": "FAIL", "ship": "CHANGED"}
 
 
-def test_fr_6_damaged_entries_are_not_replayable(tmp_path: Path) -> None:
+def test_fr_7_damaged_entries_are_not_replayable(tmp_path: Path) -> None:
     tmp = wire_project(tmp_path)
     path = next(p for p in (tmp / "traces").iterdir() if '"command": "mail"' in p.read_text(encoding="utf-8"))
     trace = json.loads(path.read_text(encoding="utf-8"))
@@ -708,7 +708,7 @@ def test_fr_6_damaged_entries_are_not_replayable(tmp_path: Path) -> None:
     assert done.returncode == 0
 
 
-def test_fr_6_mining_again_into_the_same_folder_keeps_one_case_per_run(tmp_path: Path) -> None:
+def test_fr_7_mining_again_into_the_same_folder_keeps_one_case_per_run(tmp_path: Path) -> None:
     tmp = project(tmp_path)
     past = tmp / "past"
     past.mkdir()
@@ -822,7 +822,7 @@ def mutated(tmp: Path, mut: str) -> dict[str, str]:
     return by_command(done)
 
 
-def test_fr_6_composed_values_shared_surnames_keys_exits_and_errors_replay_and_swaps_fail(tmp_path: Path) -> None:
+def test_fr_7_composed_values_shared_surnames_keys_exits_and_errors_replay_and_swaps_fail(tmp_path: Path) -> None:
     tmp = judged_project(tmp_path)
     files = list((tmp / "traces").iterdir())
     assert len(files) == len(JUDGED_NAMES)
@@ -839,7 +839,7 @@ def test_fr_6_composed_values_shared_surnames_keys_exits_and_errors_replay_and_s
     assert mutated(tmp, "") == dict.fromkeys(JUDGED_NAMES, "RE-RECORD")
 
 
-def test_fr_6_a_build_that_cannot_import_fails(tmp_path: Path) -> None:
+def test_fr_7_a_build_that_cannot_import_fails(tmp_path: Path) -> None:
     tmp = judged_project(tmp_path)
     (tmp / "judged.py").write_text("import nonexistent_dependency\n" + JUDGED, encoding="utf-8")
     done = traces(tmp, "replay", "--json")
@@ -849,7 +849,7 @@ def test_fr_6_a_build_that_cannot_import_fails(tmp_path: Path) -> None:
     assert set(by_command(done).values()) == {"FAIL"} and done.returncode == 1
 
 
-def test_fr_6_more_damaged_bodies_are_not_replayable(tmp_path: Path) -> None:
+def test_fr_7_more_damaged_bodies_are_not_replayable(tmp_path: Path) -> None:
     tmp = judged_project(tmp_path)
     path = next(p for p in (tmp / "traces").iterdir() if '"command": "ship"' in p.read_text(encoding="utf-8"))
     source = path.read_text(encoding="utf-8")
@@ -940,7 +940,7 @@ def fourth_project(tmp: Path) -> Path:
     return tmp
 
 
-def test_fr_6_a_changed_constant_fails_and_a_shared_word_still_replays(tmp_path: Path) -> None:
+def test_fr_7_a_changed_constant_fails_and_a_shared_word_still_replays(tmp_path: Path) -> None:
     tmp = fourth_project(tmp_path)
     text = "".join(p.read_text(encoding="utf-8") for p in (tmp / "traces").iterdir())
     for kept_out in ("Hana", "Sato", "555-0143", "Grace", "help@shop", "555 0199"):
@@ -952,7 +952,7 @@ def test_fr_6_a_changed_constant_fails_and_a_shared_word_still_replays(tmp_path:
     assert "kai.oconnor" not in text and "Smith" not in text and "3065" not in text
 
 
-def test_fr_6_fourth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
+def test_fr_7_fourth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
     from traces.redact import Json, Redactor
 
     def shown(value: object) -> str:
@@ -1013,7 +1013,7 @@ def test_fr_6_fourth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
     assert "Dana" not in query and "page=2" in query
 
 
-def test_fr_6_report_counts_unreadable_files_and_trace_data_cannot_import(tmp_path: Path) -> None:
+def test_fr_7_report_counts_unreadable_files_and_trace_data_cannot_import(tmp_path: Path) -> None:
     tmp = judged_project(tmp_path)
     folder = tmp / "traces"
     (folder / "notes.json").write_text("not json", encoding="utf-8")
@@ -1031,7 +1031,7 @@ def test_fr_6_report_counts_unreadable_files_and_trace_data_cannot_import(tmp_pa
     assert not (tmp / "imported.flag").exists()
 
 
-def test_fr_6_a_build_that_exits_at_import_fails_and_a_bad_mine_keeps_old_cases(tmp_path: Path) -> None:
+def test_fr_7_a_build_that_exits_at_import_fails_and_a_bad_mine_keeps_old_cases(tmp_path: Path) -> None:
     tmp = judged_project(tmp_path)
     (tmp / "judged.py").write_text("import sys\nsys.exit(2)\n" + JUDGED, encoding="utf-8")
     done = traces(tmp, "replay", "--json")
@@ -1051,7 +1051,7 @@ def test_fr_6_a_build_that_exits_at_import_fails_and_a_bad_mine_keeps_old_cases(
     assert sorted(p.name for p in (shop / "mined").glob("*.json")) == before
 
 
-def test_fr_6_fifth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
+def test_fr_7_fifth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
     from traces.redact import Json, Redactor
 
     def shown(value: object, names: list[str] | None = None) -> str:
@@ -1101,7 +1101,7 @@ def test_fr_6_fifth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
     assert "siobhan" not in label and "90505" not in label, label
 
 
-def test_fr_6_report_groups_reasons_that_differ_only_by_placeholder_number(tmp_path: Path) -> None:
+def test_fr_7_report_groups_reasons_that_differ_only_by_placeholder_number(tmp_path: Path) -> None:
     tmp = project(tmp_path)
     past = tmp / "past"
     past.mkdir()
@@ -1179,7 +1179,7 @@ def sixth_project(tmp: Path) -> Path:
     return tmp
 
 
-def test_fr_6_reads_and_calls_keep_their_order_and_one_card_or_surname_never_breaks_replay(tmp_path: Path) -> None:
+def test_fr_7_reads_and_calls_keep_their_order_and_one_card_or_surname_never_breaks_replay(tmp_path: Path) -> None:
     tmp = sixth_project(tmp_path)
     text = "".join(p.read_text(encoding="utf-8") for p in (tmp / "traces").iterdir())
     assert "4111" not in text and "Wesley" not in text and '"price": 4.99' in text and "per_page=50" in text
@@ -1188,7 +1188,7 @@ def test_fr_6_reads_and_calls_keep_their_order_and_one_card_or_surname_never_bre
     assert mutated(tmp, "skip") == {**dict.fromkeys(SIXTH_NAMES, "PASS"), "stock": "FAIL"}
 
 
-def test_fr_6_sixth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
+def test_fr_7_sixth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
     from traces.redact import Json, Redactor
 
     def shown(value: object) -> str:
@@ -1247,7 +1247,7 @@ def invoice(rec: Recorder) -> str:
 SEVENTH_NAMES = ("ship", "invoice")
 
 
-def test_fr_6_a_whole_address_before_its_parts_replays_and_an_earlier_crash_fails(tmp_path: Path) -> None:
+def test_fr_7_a_whole_address_before_its_parts_replays_and_an_earlier_crash_fails(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "seventh"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\n\n'
         '[tool.traces.commands]\nship = "seventh:ship"\ninvoice = "seventh:invoice"\n',
@@ -1266,7 +1266,7 @@ def test_fr_6_a_whole_address_before_its_parts_replays_and_an_earlier_crash_fail
     assert mutated(tmp_path, "early") == {"ship": "PASS", "invoice": "FAIL"}
 
 
-def test_fr_6_seventh_judge_shapes_are_redacted_and_plain_values_stay() -> None:
+def test_fr_7_seventh_judge_shapes_are_redacted_and_plain_values_stay() -> None:
     from traces.redact import Json, Redactor
 
     def shown(value: object, names: list[str] | None = None) -> str:

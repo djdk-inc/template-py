@@ -12,7 +12,7 @@ def hello(rec: Recorder) -> str:
 
 
 def main() -> None:
-    outcome, _ = run("main", hello, frs=["FR-6"])
+    outcome, _ = run("main", hello, frs=["FR-7"])
     sys.stdout.write(f"{outcome.value}\n")
 
 
