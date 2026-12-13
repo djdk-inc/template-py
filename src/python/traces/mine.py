@@ -40,6 +40,7 @@ def document(item: Mined) -> dict[str, Json]:
         base["replayable"] = False
         base["why_not"] = redactor.text(item.why_not or "the run kept no reads or calls")
         base["outcome"] = "ok" if item.polarity == "positive" else "fail"
+        base["redacted"] = cast(dict[str, Json], dict(redactor.counts))
         return base
     body = cast(dict[str, Json], plain(item.trace))
     for key in TRACE_FIELDS:

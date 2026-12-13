@@ -35,7 +35,7 @@ STREET_TYPES = (
     r"Highway|Ter|Terrace|Cir|Circle|Sq|Square|Loop|Trl|Trail"
 )
 ADDRESS = re.compile(
-    rf"(?<![\w$.])\d{{1,6}}[A-Za-z]?(?:\s+(?:[NSEW]|NE|NW|SE|SW))?(?:\s+[A-Z0-9][\w'.-]*){{1,4}}\s+(?:{STREET_TYPES})\b\.?"
+    rf"(?<![\w$.])\d{{1,6}}[A-Za-z]?(?:\s+(?:[NSEW]|NE|NW|SE|SW))?(?:\s+[A-Z0-9][\w'.-]*){{1,4}}\s+(?:{STREET_TYPES})\b"
     r"(?:\s+(?:[NSEW]|NE|NW|SE|SW)\b)?(?:,?\s*(?:#|Apt\.?|Unit|Suite|Ste\.?)\s*[\w-]+)?"
 )
 CODE = re.compile(
@@ -94,18 +94,24 @@ class Redactor:
             self.seen[key] = f"<{kind}-{self.counts[kind]}>"
         return self.seen[key]
 
-    def remember(self, kind: str, value: str) -> None:
+    def remember(self, kind: str, value: str) -> tuple[str, str]:
         literal = value.strip()
-        if len(literal) >= 2:
-            self.known[literal.lower()] = (kind, literal)
-        if kind == "name":
-            for part in re.split(r"[\s,]+", literal):
-                if len(part) >= 3 and part.isalpha():
-                    self.known.setdefault(part.lower(), (kind, literal))
+        if kind != "name":
+            if len(literal) >= 2:
+                self.known.setdefault(literal.lower(), (kind, literal))
+            return self.known.get(literal.lower(), (kind, literal))
+        parts = [p for p in re.split(r"[\s,]+", literal) if len(p) >= 3 and p.isalpha()]
+        owners = [self.known[k] for k in (literal.lower(), *(p.lower() for p in parts)) if k in self.known]
+        owner = next((o for o in owners if o[0] == "name"), (kind, literal))
+        for key in (literal.lower(), *(p.lower() for p in parts)):
+            if len(key) >= 2:
+                self.known[key] = owner
+        return owner
 
     def learn(self, kind: str, value: str) -> str:
-        self.remember(kind, value)
-        return self.placeholder(kind, value)
+        if PLACEHOLDER.fullmatch(value.strip()):
+            return value
+        return self.placeholder(*self.remember(kind, value))
 
     def literals(self, text: str) -> str:
         if not self.known:
@@ -121,14 +127,14 @@ class Redactor:
     def text(self, text: str) -> str:
         if not text:
             return text
+        text = self.literals(text)
         text = BEARER.sub(lambda m: f"{m[1]} {self.placeholder('secret', m[0])}", text)
         text = EMAIL.sub(lambda m: self.placeholder("email", m[0]), text)
         text = CODE.sub(lambda m: m[1] + self.placeholder("code", m[2]), text)
         text = CARD.sub(self.card, text)
         text = PHONE.sub(lambda m: self.placeholder("phone", m[0]), text)
         text = ADDRESS.sub(lambda m: self.placeholder("address", m[0]), text)
-        text = TOKEN.sub(self.token, text)
-        return self.literals(text)
+        return TOKEN.sub(self.token, text)
 
     def token(self, match: re.Match[str]) -> str:
         return self.placeholder("secret", match[0]) if secret_like(match[0]) else match[0]

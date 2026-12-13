@@ -219,6 +219,9 @@ def run(
         "error": outcome.error,
         "redacted": cast(dict[str, Json], dict(redactor.counts)),
     }
+    for key in ("inputs", "reads", "calls", "result", "stdout", "error"):
+        document[key] = redactor.value(document[key])
+    document["redacted"] = cast(dict[str, Json], dict(redactor.counts))
     folder = traces_dir(base)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{run_id}.json"

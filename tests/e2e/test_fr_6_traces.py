@@ -277,3 +277,47 @@ def test_fr_6_names_learned_from_a_record_and_redacted_ids_still_replay(tmp_path
         check=False,
     )
     assert statuses(replayed) == ["PASS"], replayed.stdout
+
+
+EARLY = """
+from traces import Recorder
+
+
+def ship(rec: Recorder, customer: str) -> str:
+    note = rec.read("desk", "note", lambda: "Marisol Fujimori asked twice about Thursday")
+    contact = rec.read("crm", f"contacts/{customer}", lambda: {"name": "Marisol Fujimori",
+        "address": "8653 Lakeview Avenue", "phone": "206-555-0177"})
+    body = f"Hi {contact['name'].split()[0]}, it ships to {contact['address']}. {note}"
+    rec.call("mail.send", {"body": body}, lambda: {"sent": True})
+    return body
+"""
+
+
+def test_fr_6_late_learned_names_and_sentence_addresses_keep_one_placeholder(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "ship"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\n\n'
+        '[tool.traces.commands]\nship = "ship:ship"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "ship.py").write_text(EARLY, encoding="utf-8")
+    script = "from traces import run\nfrom ship import ship\nprint(run('ship', ship, {'customer': 'cust-4471'})[1])\n"
+    for names in ("", "Marisol Fujimori"):
+        plain_env = {**env(), "TRACES_REDACT_NAMES": names, "TRACES_NAMES_FILE": str(tmp_path / "none.txt")}
+        done = subprocess.run(
+            [sys.executable, "-c", script], cwd=tmp_path, env=plain_env, capture_output=True, text=True, check=True
+        )
+        trace = json.loads(Path(done.stdout.strip().splitlines()[-1]).read_text(encoding="utf-8"))
+        text = json.dumps(trace)
+        assert [part for part in ("Marisol", "Fujimori", "8653", "cust-4471") if part in text] == []
+        assert trace["redacted"]["name"] == 2 and trace["redacted"]["address"] == 1, trace["redacted"]
+        replayed = subprocess.run(
+            [sys.executable, str(TRACES), "replay", "--json"],
+            cwd=tmp_path,
+            env=plain_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert statuses(replayed) == ["PASS"], replayed.stdout
+        for old in (tmp_path / "traces").iterdir():
+            old.unlink()
