@@ -88,8 +88,8 @@ An agent picking up a feature request:
 - **Acceptance:**
   - SessionStart runs `preflight --hook` from djdk-inc/development, configured by `preflight.toml`.
   - When djdk-inc/development cannot be fetched, the session still starts and reads one `preflight FAIL` line naming it.
-- **Status:** open (partly done: hook and preflight.toml in; PR link pending)
-- **PR:** none yet
+- **Status:** done
+- **PR:** https://github.com/djdk-inc/template-py/pull/11
 - **Eval:** `tests/e2e/test_fr_5_preflight.py`; the checks themselves: djdk-inc/development `preflight/tests/test_cases.py`
 - **Source:** David, voice call, 2026-12-13
 
