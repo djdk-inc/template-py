@@ -13,8 +13,8 @@ def names(changed: tuple[str, ...] | None, full: bool = False) -> tuple[str, lis
     return plan.selection, [step.name for step in (*plan.steps, *plan.after)]
 
 
-def test_documents_only_runs_the_identity_scan_and_the_fr_group_check() -> None:
-    assert names(("README.md", "docs/notes.md", "LICENSE")) == ("documents", ["frgroup", "semgrep"])
+def test_documents_only_runs_the_supply_chain_checks_the_identity_scan_and_the_fr_group_check() -> None:
+    assert names(("README.md", "docs/notes.md", "LICENSE")) == ("documents", ["mirror", "pins", "frgroup", "semgrep"])
 
 
 def test_app_source_runs_the_full_suite() -> None:
@@ -25,13 +25,19 @@ def test_app_source_runs_the_full_suite() -> None:
 
 
 def test_a_product_change_runs_the_fr_contract_check() -> None:
-    assert names(("PRODUCT.md",)) == ("documents", ["frlint", "frgroup", "semgrep"])
+    assert names(("PRODUCT.md",)) == ("documents", ["frlint", "mirror", "pins", "frgroup", "semgrep"])
     assert "frlint" in names(("PRODUCT.md", "tests/unit/test_main.py"))[1]
 
 
 def test_every_push_checks_one_fr_group_per_branch() -> None:
     for changed in (("README.md",), ("tests/unit/test_main.py",), ("src/python/main.py",)):
         assert "frgroup" in names(changed)[1]
+
+
+def test_every_push_runs_mirror_check_and_mirror_pins() -> None:
+    for changed in (("README.md",), ("tests/unit/test_main.py",), ("evals/cases.toml",), ("src/python/main.py",)):
+        selection, steps = names(changed)
+        assert {"mirror", "pins"} <= set(steps), selection
 
 
 def test_one_test_file_runs_that_file() -> None:

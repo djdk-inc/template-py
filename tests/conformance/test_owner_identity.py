@@ -69,7 +69,7 @@ def test_a_documents_only_push_is_scanned_with_its_commits() -> None:
     plan = plan_for(("README.md", "docs/README.md"), False, ranges=[("origin/main", "HEAD")])
     assert plan.selection == "documents"
     step = next(step for step in plan.steps if step.name == "semgrep")
-    assert [step.name for step in plan.steps] == ["frgroup", "semgrep"]
+    assert [step.name for step in plan.steps] == ["mirror", "pins", "frgroup", "semgrep"]
     assert step.cmd[-3:] == ("README.md", "docs/README.md", "work/gate/commits.txt")
 
 

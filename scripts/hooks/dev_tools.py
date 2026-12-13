@@ -3,7 +3,7 @@ import shutil
 import subprocess
 import sys
 
-DEVELOPMENT = "git+https://github.com/djdk-inc/development@d88cad5439e9b4c9ddce012b844e715492d903b6"
+DEVELOPMENT = "git+https://github.com/djdk-inc/development@1230724515ffab3fa63577a937a267f5ad35a994"
 OPT_IN = "TEMPLATE_DEV_TOOLS"
 TOOLS = ("autonomy", "land")
 EVENTS = ("stop", "ask")

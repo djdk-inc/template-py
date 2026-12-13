@@ -18,7 +18,7 @@ NULL_SHA = re.compile(r"^0+$")
 UV = ("uv", "run", "--frozen")
 PYTEST = (*UV, "pytest", "-q", "-p", "no:cacheprovider")
 GITLEAKS = (".venv/bin/gitleaks", "git", "--redact", "--no-banner", ".")
-DEVELOPMENT = "git+https://github.com/djdk-inc/development@6c1953a71aa07bc1b2a33bb1def378b1ba953217"
+DEVELOPMENT = "git+https://github.com/djdk-inc/development@1230724515ffab3fa63577a937a267f5ad35a994"
 
 
 def development_tool(tool: str, run: str) -> tuple[str, ...]:
@@ -199,6 +199,10 @@ def check(ranges: list[tuple[str, str]]) -> Step:
     return Step("check", (*UV, "python", "scripts/check.py", *diffs))
 
 
+def supply_chain() -> tuple[Step, Step]:
+    return Step("mirror", MIRROR), Step("pins", PINS)
+
+
 def plan_for(
     changed: tuple[str, ...] | None, full: bool, root: Path = ROOT, ranges: list[tuple[str, str]] | None = None
 ) -> Plan:
@@ -208,7 +212,9 @@ def plan_for(
     if not live:
         documents = [path for path in changed if (root / path).is_file()]
         product = (Step("frlint", FRLINT),) if "PRODUCT.md" in changed else ()
-        return Plan(changed, "documents", (*product, Step("frgroup", FRGROUP), *identity(documents)), ())
+        return Plan(
+            changed, "documents", (*product, *supply_chain(), Step("frgroup", FRGROUP), *identity(documents)), ()
+        )
     if any(not (TEST_FILE.search(path) or EVALS.search(path)) for path in live):
         return full_plan(changed, ranges)
     tests = [path for path in live if TEST_FILE.search(path) and (root / path).is_file()]
@@ -220,6 +226,7 @@ def plan_for(
         Step("ast-grep", (*UV, "ast-grep", "scan", *python)),
         Step("conformance", (*PYTEST, "-n", "auto", "tests/conformance")),
         Step("gitleaks", GITLEAKS),
+        *supply_chain(),
         Step("frgroup", FRGROUP),
     ]
     steps.extend(identity([path for path in changed if (root / path).is_file()]))
@@ -243,8 +250,7 @@ def full_plan(changed: tuple[str, ...], ranges: list[tuple[str, str]] | None = N
         *tested,
         Step("evals", (*UV, "python", "evals/run.py")),
         Step("lock", ("uv", "lock", "--check")),
-        Step("mirror", MIRROR),
-        Step("pins", PINS),
+        *supply_chain(),
         Step("frlint", FRLINT),
         Step("frgroup", FRGROUP),
         Step("gitleaks", GITLEAKS),

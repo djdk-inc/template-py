@@ -306,3 +306,9 @@ HOW TO USE THIS FILE
 
 - Supply chain (security-infrastructure FR-14, FR-15, 2026-12-13): every install of djdk-inc/development (the gate's missing-tool hints, the preflight SessionStart hook, the fanout skill) now names commit 6c1953a7 instead of the moving default branch, so a push to development can no longer change what runs here.
 - The full gate runs `mirror pins .` beside `mirror check .`: it fails on any unlocked install, image not pinned by digest or Action not pinned to a commit SHA. The permission replay cases name banned installs as test input, so `[tool.pins.skip]` skips those two files with that reason.
+
+## Supply chain round 2 (security-infrastructure FR-14, FR-15, FR-16, 2026-12-13)
+
+- Supply chain round 2 (security-infrastructure FR-14, FR-15, FR-16, 2026-12-13): every install of djdk-inc/development, the SessionStart dev-tools hook included, names commit 12307245, whose `mirror` catches about 30 more unpinned forms.
+- `mirror check .` and `mirror pins .` now run on every push, documents-only and test-only included, like `frgroup`: a banned install in a README fence or a test no longer lands green.
+- `.github/dependabot.yml` gives every ecosystem (uv, github-actions) a 7-day cooldown and one patch-and-minor group, so a just-published release waits a week before it is proposed; the owner chose Dependabot over Renovate.
