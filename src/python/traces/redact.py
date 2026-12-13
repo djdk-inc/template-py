@@ -7,7 +7,7 @@ import unicodedata
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import quote_plus, unquote_plus
+from urllib.parse import quote, quote_plus, unquote, unquote_plus
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
 type Owner = tuple[str, str]
@@ -18,8 +18,8 @@ NAMES_FILE = Path("~/.config/traces/names.txt")
 KEY_FILE = Path("~/.config/traces/key")
 SHORT_NUMBER_KINDS = {"code", "card", "id", "address", "secret"}
 WORD = re.compile(r"[^\W_]+")
-UPPER = "A-ZÀ-ÖØ-Þ"
-LOWER = "a-zß-öø-ÿ'\u2019"
+UPPER = "A-ZÀ-ÖØ-ÞĀ-ɏΑ-ΩА-Я"
+LOWER = "a-zß-öø-ÿĀ-ɏα-ωа-я'\u2019"
 JOINED = rf"(?:['\u2019-]?[{UPPER}][{LOWER}]+)*"
 CAPITAL_RUN = re.compile(
     rf"(?<![^\W\d_])[{UPPER}][{LOWER}]+{JOINED}(?:[ \t]+[{UPPER}][{LOWER}]*{JOINED}){{1,3}}(?![^\W\d_])"
@@ -40,7 +40,7 @@ NOT_CODE_KEYS = re.compile(
     r"store|branch|tax|unit|zip|postal|post)_?code$"
 )
 CARD_KEYS = re.compile(
-    r"(?:^|_)(?:card_?number|card_?no|pan|expiry|expiration|(?:card_?)?exp_?date|exp_?month|exp_?year|card_?exp)$"
+    r"(?:^|_)(?:card_?number|card_?no|pan|exp|expiry|expiration|(?:card_?)?exp_?date|exp_?month|exp_?year|card_?exp)$"
 )
 ID_KEYS = re.compile(
     r"(?:^|_)(?:ssn|sin|social_?security(?:_?number)?|passport(?:_?number|_?no)?|national_?id|tax_?id|tin|"
@@ -75,7 +75,8 @@ NOT_NAME_KEYS = re.compile(
 GENERIC_NAME_KEY = re.compile(r"._name$")
 ADDRESS_KEYS = re.compile(
     r"(?:^|_)(?:address|street|addr|address_?line\d?|postal_?code|post_?code|zip(?:_?code)?|ship_?to|"
-    r"bill_?to|delivery_?address|home_?address|mailing_?address)$"
+    r"bill_?to|delivery_?address|home_?address|mailing_?address|billing_?address|shipping_?address|pickup_?address|"
+    r"dropoff_?address|residential_?address)$"
 )
 STREET_KEYS = re.compile(r"(?:^|_)(?:street|street_?name|road|address_?line_?1|line_?1|address1)$")
 HOUSE_KEYS = re.compile(r"(?:house_?|street_?|building_?)?(?:num|number|no|nr)|house|building")
@@ -107,6 +108,7 @@ PHONE = re.compile(
     r"|(?<![\w+.])\(0\d{1,4}\)\s?\d{3,4}[\s.-]?\d{3,4}(?!\w|[\s.-]\d)"
     r"|(?<![\w+.])\(\d{2,3}\)\s?\d{4,5}-\d{4}(?!\w)"
     r"|(?<![\w+.])(?<!\d )07\d{3}[\s.-]?\d{6}(?!\w|[\s.-]\d)"
+    r"|(?<![\w+.])8[ \t]?\(\d{3,5}\)[ \t]?\d{1,3}-\d{2}-\d{2}(?!\d)"
 )
 SURE_TYPES = (
     r"St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Drive|Ln|Lane|Ct|Pkwy|Parkway|Hwy|Highway|Ter|Terrace|Cres|"
@@ -139,18 +141,22 @@ LOWER_ADDRESS = re.compile(
     r"(?:,?\s*(?:#|apt\.?|unit|suite|ste\.?)\s*[\w-]+)?(?:,?\s+[a-z]+(?:\s[a-z]+)?,?\s+[a-z]{2}(?:\s+\d{5})?(?!\w))?"
 )
 PO_BOX = re.compile(r"(?i)\bP\.?\s?O\.?\s+Box\s+\d+")
-CODE_WORDS = r"code|otp|pin|passcode|verification|one[- ]time|security code"
+CODE_WORDS = (
+    r"code|otp|pin|passcode|verification|one[- ]time|security code|2fa|mfa|bestätigungscode|sicherheitscode|"
+    r"anmeldecode|verifizierungscode|zugangscode|código|codigo|codice|kod|код|코드|인증번호"
+)
+CJK_CODE_WORDS = r"認証コード|確認コード|ワンタイムパスワード|コード|验证码|驗證碼|校验码"
 NOT_CODE_WORDS = r"(?:promo|coupon|discount|error|status|zip|area|country|currency|product|item|exit|http|tax|postal)"
 CODE_VALUE = (
-    r"(?:\d{2}(?:-\d{2}){2,3}(?![\d-])|\d{3}[- ]\d{3}|"
+    r"(?:\d{2}(?:-\d{2}){2,3}(?![\d-])|\d{3}[- ]\d{3}|(?=[A-Z0-9-]*\d)[A-Z0-9]{3}-[A-Z0-9]{3,4}(?![\w-])|"
     r"(?:\d ){3,7}\d|\d{2}(?: \d{2}){2,3}(?!\d)|\d{4,8}|(?=[A-Z0-9]*\d)[A-Z0-9]{6,8})"
 )
 CODE = re.compile(
-    rf"(?i)(\b(?:{CODE_WORDS})\b(?:<[^>\n]{{0,20}}>|[^\d<]){{0,60}}?)(?<![\d$.])({CODE_VALUE})(?!\d|\.\d|[A-Za-z])"
+    rf"(?i)((?:\b(?:{CODE_WORDS})\b|{CJK_CODE_WORDS})(?:<[^>\n]{{0,20}}>|[^\d<]){{0,60}}?)(?<![\d$.])({CODE_VALUE})(?!\d|\.\d|[A-Za-z])"
 )
 CODE_FIRST = re.compile(
     rf"(?i)(?<![\d$.])(\d{{3}}[- ]\d{{3}}|\d{{4,8}})(?!\d|\.\d)"
-    rf"(?=\s+(?:is|=|:|as)\s+[^\n]{{0,48}}?\b(?:{CODE_WORDS})\b)"
+    rf"(?=\s+(?:is|=|:|as|est|es|ist|é|è)\s+[^\n]{{0,48}}?\b(?:{CODE_WORDS})\b)"
 )
 NOT_CODE_BEFORE = re.compile(rf"(?i)\b{NOT_CODE_WORDS}\s+$")
 CODE_ENTER = re.compile(
@@ -167,15 +173,40 @@ EU_STREET = (
     r"rue|avenue|av\.|boulevard|bd|place|chemin|allée|impasse|quai|via|viale|piazza|corso|calle|avenida|carrer|"
     r"avinguda|rua|praça|strada|plaza|paseo|camino|ulica|ul\."
 )
-POST_TAIL = r"(?:,?[ \t]*\d{4,5}[ \t]+[A-ZÀ-Þ][\wÀ-ÿ-]+)?"
+POST_TAIL = r"(?:,?[ \t]*(?:\d{2}-\d{3}|\d{4,5})[ \t]+[A-ZÀ-ÞĀ-ɏ][\wÀ-ɏ-]+)?"
 EU_ADDRESS = re.compile(
     rf"(?i:(?<![\w$.])\d{{1,5}}[a-z]?,?[ \t]+(?:{EU_STREET})[ \t]+)(?:[\wÀ-ÿ'\u2019-]+[ \t]?){{1,4}}{POST_TAIL}"
     rf"|(?<![\w])[A-ZÄÖÜ][\wäöüß-]*(?:straße|strasse|str\.|weg|platz|gasse|allee|ring|damm|ufer|laan|straat|gracht|"
     rf"plein|vej|gade|gatan|vägen|veien)[ \t]+\d{{1,5}}[a-z]?{POST_TAIL}"
-    rf"|(?<![\w])(?:Calle|Via|Rua|Avenida|Carrer|Avinguda|Rue|Plaza|Paseo)[ \t]+"
-    rf"(?:[\wÀ-ÿ'\u2019-]+[ \t]){{1,4}},?[ \t]*"
+    rf"|(?<![\w])(?:Calle|Via|Rua|Avenida|Carrer|Avinguda|Rue|Plaza|Paseo|ul\.|al\.|ulica|aleja)[ \t]+"
+    rf"(?:[\wÀ-ɏ'\u2019-]+[ \t]){{1,4}},?[ \t]*"
     rf"\d{{1,5}}[a-z]?{POST_TAIL}"
 )
+JP_ADDRESS = re.compile(
+    r"(?<![\w-])\d{1,4}-\d{1,4}(?:-\d{1,4})?[ \t]+[A-Z][\w-]+,[ \t]*[A-Z][\w]*-(?:ku|shi|machi|cho|gun)\b"
+    r"(?:,[ \t]*[A-Z][\w-]+)*(?:[ \t]+\d{3}-\d{4})?|〒\d{3}-\d{4}"
+)
+ADDRESS_REMNANT = re.compile(
+    r"(<address-\d+>)(?:,?[ \t]*[^\W\d_][\w'.]*(?:[ \t]+[^\W\d_][\w'.]*){0,2}(?:[ \t]*-[ \t]*[A-Z]{2})?,?[ \t]*"
+    r"|[ \t]?(?:(?:VIC|NSW|QLD|SA|WA|TAS|ACT|NT)[ \t]+)?)"
+    r"(?:[A-Z]{1,2}\d[A-Z\d]?[ \t]?\d[A-Z]{2}|\d[A-Z]?[ \t]\d[A-Z]{2}|\d{3}-\d{4}|\d{5}-\d{3}|\d{4,5}(?:-\d{3,4})?)"
+    r"(?![\w-])"
+)
+IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,3})?\b")
+NI_NUMBER = re.compile(r"\b[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z] ?\d{2} ?\d{2} ?\d{2} ?[A-D]\b")
+ID_TEXT = re.compile(
+    r"(?i)\b((?:SIN|social insurance(?: number)?|passport(?: number| no\.?| #)?|date of birth|DOB|born(?: on)?|"
+    r"(?:bank )?account(?: number| no\.?| #)|acct(?: #| no\.?)?|routing(?: number| no\.?)?|ABA|sort code|IBAN|"
+    r"national insurance(?: number)?|NI number|tax id|TIN|ITIN|EIN)\s*[:#]?\s*)"
+    r"([A-Z0-9](?:[A-Z0-9./-]| (?=[A-Z0-9])){3,22}[A-Z0-9])"
+)
+DATE_WORDS = r"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
+DOB_TEXT = re.compile(
+    rf"(?i)\b((?:date of birth|DOB|born(?: on)?|birthday)\s*[:#]?\s*)"
+    rf"(\d{{1,2}}\s+(?:{DATE_WORDS})[a-z]*\.?,?\s+\d{{4}}|(?:{DATE_WORDS})[a-z]*\.?\s+\d{{1,2}},?\s+\d{{4}})"
+)
+EXPIRY_TEXT = re.compile(r"(?i)\b(exp(?:iry|ires|iration)?(?: date)?\s*[:.]?\s*)(\d{1,2}\s?/\s?\d{2,4})(?![\d/])")
+CVV_TEXT = re.compile(r"(?i)\b((?:cvv2?|cvc|csc)\s*[:#]?\s*)(\d{3,4})(?!\d)")
 CARD = re.compile(
     r"(?<!\d)(?:3[47]\d{2}[ -]?\d{6}[ -]?\d{5}|[2-6]\d{3}(?:[ -]?\d{4}){2}[ -]?\d{1,4}(?:[ -]?\d{3})?)(?!\d)"
 )
@@ -192,7 +223,11 @@ TOKEN = re.compile(r"(?<![\w-])[A-Za-z0-9_-]{20,}(?![\w-])")
 SEGMENT = re.compile(r"[-_]")
 APOSTROPHES = "'" + chr(0x2019) + "-"
 NAME_PART = re.compile(rf"[^\W\d_]+(?:[{APOSTROPHES}][^\W\d_]+)*")
-CAPITAL = re.compile(r"(?<![^\W\d_])[A-ZÀ-Þ]")
+
+
+def capital(word: str) -> bool:
+    first = word[:1]
+    return first.isalpha() and (first.isupper() or first.lower() == first.upper())
 
 
 NOT_SECRET_ID = re.compile(
@@ -274,14 +309,23 @@ def configured_names() -> list[str]:
 def name_parts(literal: str) -> list[str]:
     found: list[str] = []
     for word in NAME_PART.findall(literal):
-        if not CAPITAL.match(word):
+        if not capital(word):
             continue
         found.append(word)
-        found += [piece for piece in re.split(f"[{APOSTROPHES}]", word) if piece != word and CAPITAL.match(piece)]
-    return [part for part in found if len(part) >= 2]
+        found += [piece for piece in re.split(f"[{APOSTROPHES}]", word) if piece != word and capital(piece)]
+    return [part for part in found if len(part) >= 2 or not part.isascii()]
 
 
-PERSON_SHAPE = re.compile(rf"[{UPPER}][{LOWER}{UPPER}-]*[{LOWER}](?:[ \t]+[{UPPER}][{LOWER}{UPPER}.-]*){{1,3}}")
+PERSON_WORD = re.compile(rf"[^\W\d_]+(?:[.{APOSTROPHES}][^\W\d_]*)*")
+
+
+def person_shaped(text: str) -> bool:
+    words = text.split()
+    return (
+        2 <= len(words) <= 4
+        and all(capital(w) and PERSON_WORD.fullmatch(w) for w in words)
+        and any(not w.isupper() for w in words)
+    )
 
 
 def shaped(kind: str, text: str, name: str) -> bool:
@@ -303,8 +347,9 @@ def shaped(kind: str, text: str, name: str) -> bool:
     if kind == "id":
         return digits >= 4 or (digits >= 1 and len(text.strip()) >= 6 and not re.search(r"\s", text.strip()))
     if GENERIC_NAME_KEY.search(name) and not NAME_KEYS.search(name):
-        return bool(PERSON_SHAPE.fullmatch(text.strip()))
-    return bool(re.search(r"[^\W\d_]", text)) and (bool(LOGIN_KEYS.search(name)) or bool(CAPITAL.search(text)))
+        return person_shaped(text.strip())
+    letters = re.search(r"[^\W\d_]", text)
+    return bool(letters) and (bool(LOGIN_KEYS.search(name)) or any(capital(w) for w in NAME_PART.findall(text)))
 
 
 @dataclass
@@ -363,7 +408,11 @@ class Redactor:
         return owner
 
     def learn(self, kind: str, value: str) -> str:
-        if PLACEHOLDER.fullmatch(value.strip()):
+        core = value.strip()
+        if core and core != value:
+            start = value.index(core)
+            return value[:start] + self.learn(kind, core) + value[start + len(core) :]
+        if PLACEHOLDER.fullmatch(core):
             return value
         if kind == "name":
             parts = name_parts(PLACEHOLDER.sub(" ", value))
@@ -421,9 +470,11 @@ class Redactor:
         return "".join(out)
 
     def label(self, text: str) -> str:
-        spaced = re.sub(r"[-_]+", " ", text)
+        first = self.text(text)
+        pieces = re.split(f"({PLACEHOLDER.pattern})", first)
+        spaced = "".join(p if PLACEHOLDER.fullmatch(p) else re.sub(r"[-_]+", " ", p) for p in pieces)
         done = self.text(spaced)
-        out = done if done != spaced else self.text(text)
+        out = done if done != spaced else first
         for match in CAPITAL_RUN.finditer(out):
             self.learn("name", match[0])
         out = self.literals(out)
@@ -453,16 +504,24 @@ class Redactor:
         text = self.sub(PASSWORD_TEXT, lambda m: m[1] + self.learn("secret", m[2]), text)
         text = self.sub(URL_PASSWORD, lambda m: m[1] + self.learn("secret", m[2]), text)
         text = self.sub(EMAIL, lambda m: self.learn("email", m[0]), text)
-        text = self.sub(CODE, self.code, text)
+        text = self.sub(CODE, self.code, text, value=2)
         text = self.sub(CODE_FIRST, lambda m: self.learn("code", m[1]), text)
-        text = self.sub(CODE_ENTER, lambda m: m[1] + self.learn("code", m[2]), text)
+        text = self.sub(CODE_ENTER, lambda m: m[1] + self.learn("code", m[2]), text, value=2)
         text = self.sub(SSN, lambda m: self.learn("id", m[0]), text)
+        text = self.sub(EXPIRY_TEXT, lambda m: m[1] + self.learn("card", m[2]), text, value=2)
+        text = self.sub(CVV_TEXT, lambda m: m[1] + self.learn("code", m[2]), text, value=2)
+        text = self.sub(DOB_TEXT, lambda m: m[1] + self.learn("id", m[2]), text, value=2)
+        text = self.sub(IBAN, lambda m: self.learn("id", m[0]) if sum(c.isdigit() for c in m[0]) >= 6 else m[0], text)
+        text = self.sub(ID_TEXT, self.id_text, text, value=2)
+        text = self.sub(NI_NUMBER, lambda m: self.learn("id", m[0]), text)
         text = self.sub(CARD, self.card, text)
         text = self.sub(PO_BOX, lambda m: self.learn("address", m[0]), text)
         text = self.sub(ADDRESS, lambda m: self.learn("address", m[0]), text)
         text = self.sub(NO_TYPE_ADDRESS, lambda m: self.learn("address", m[0]), text)
         text = self.sub(LOWER_ADDRESS, lambda m: self.learn("address", m[0]), text)
         text = self.sub(EU_ADDRESS, lambda m: self.learn("address", m[0]), text)
+        text = self.sub(JP_ADDRESS, lambda m: self.learn("address", m[0]), text)
+        text = ADDRESS_REMNANT.sub(r"\1", text) if "<address-" in text else text
         text = self.sub(PHONE, self.phone, text)
         text = self.sub(TOKEN, self.token, text)
         text = HOUSE_PREFIX.sub("", text) if "<address-" in text else text
@@ -472,25 +531,38 @@ class Redactor:
             else text
         )
 
+    def id_text(self, match: re.Match[str]) -> str:
+        return match[1] + self.learn("id", match[2]) if sum(c.isdigit() for c in match[2]) >= 4 else match[0]
+
     def query(self, match: re.Match[str]) -> str:
-        decoded = unquote_plus(match[2])
-        if decoded == match[2] or "%" in decoded or "=" in decoded:
+        raw = match[2]
+        if "%" not in raw and ("+" not in raw or "@" in raw):
+            return match[0]
+        plus = "+" in raw and "@" not in raw
+        decoded = unquote_plus(raw) if plus else unquote(raw)
+        if "%" in decoded or "=" in decoded:
             return match[0]
         done = self.text(decoded)
-        return match[0] if done == decoded else match[1] + quote_plus(done, safe="<>-")
+        if done == decoded:
+            return match[0]
+        safe = "".join(c for c in "@:/,;$!*'()~+" if c in raw and not (plus and c == "+"))
+        return match[1] + (quote_plus(done, safe=safe) if plus else quote(done, safe=safe))
 
-    def sub(self, pattern: re.Pattern[str], fill: Callable[[re.Match[str]], str], text: str) -> str:
+    def sub(self, pattern: re.Pattern[str], fill: Callable[[re.Match[str]], str], text: str, value: int = 0) -> str:
         taken = [m.span() for m in PLACEHOLDER.finditer(text)]
         if not taken:
             return pattern.sub(fill, text)
 
-        def guarded(match: re.Match[str]) -> str:
+        out: list[str] = []
+        at = 0
+        while (match := pattern.search(text, at)) is not None:
             start, end = match.span()
-            if any(a < end and start < b for a, b in taken):
-                return match[0]
-            return fill(match)
-
-        return pattern.sub(guarded, text)
+            low, high = match.span(value)
+            hit = next((b for a, b in taken if a < high and low < b), None)
+            step = max(hit, start + 1) if hit is not None else max(end, start + 1)
+            out.append(text[at:step] if hit is not None else text[at:start] + fill(match) + text[end:step])
+            at = step
+        return "".join(out) + text[at:]
 
     def code(self, match: re.Match[str]) -> str:
         if NOT_CODE_BEFORE.search(match.string[max(0, match.start() - 16) : match.start()]):

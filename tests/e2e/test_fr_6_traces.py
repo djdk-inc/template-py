@@ -898,8 +898,32 @@ def pantry(rec: Recorder) -> str:
     item = rec.read("store", "item", lambda: {"title": "Brown Rice"})
     rec.call("cart.add", {"for": c["guardian"], "item": item["title"]}, lambda: 1)
     return "added"
+
+
+def refund(rec: Recorder) -> str:
+    if MUT == "early":
+        raise ValueError("refund service unavailable")
+    c = rec.read("crm", "c3", lambda: {"email": "ana.lima@example.org"})
+    rec.call("pay.refund", {"email": c["email"]}, lambda: (_ for _ in ()).throw(ValueError("card declined")))
+    return "refunded"
+
+
+def skip(rec: Recorder) -> str:
+    a = rec.read("crm", "c4", lambda: {"note": "Unit 5/12 Smith Street, Fitzroy VIC 3065"})
+    fail = ValueError(f"no delivery to {a['note']} today")
+    try:
+        rec.call("courier.book", {"n": 1}, lambda: (_ for _ in ()).throw(fail))
+    except ValueError as error:
+        return f"skipped: {error}"
+    return "booked"
+
+
+def inbox(rec: Recorder) -> str:
+    who = rec.read("crm", "c5", lambda: {"email": "kai.oconnor+shop@example.org"})
+    rec.read("mail", f"latest?to={who['email']}", lambda: {"n": 0})
+    return "checked"
 """
-FOURTH_NAMES = ("notify", "pantry")
+FOURTH_NAMES = ("notify", "pantry", "refund", "skip", "inbox")
 
 
 def fourth_project(tmp: Path) -> Path:
@@ -912,7 +936,7 @@ def fourth_project(tmp: Path) -> Path:
     (tmp / "fourth.py").write_text(FOURTH, encoding="utf-8")
     for name in FOURTH_NAMES:
         script = f"import fourth\nfrom traces import run\nrun({name!r}, fourth.{name}, {{}})\n"
-        subprocess.run([sys.executable, "-c", script], cwd=tmp, env=env(), capture_output=True, text=True, check=True)
+        subprocess.run([sys.executable, "-c", script], cwd=tmp, env=env(), capture_output=True, text=True, check=False)
     return tmp
 
 
@@ -922,8 +946,10 @@ def test_fr_6_a_changed_constant_fails_and_a_shared_word_still_replays(tmp_path:
     for kept_out in ("Hana", "Sato", "555-0143", "Grace", "help@shop", "555 0199"):
         assert kept_out not in text
     assert mutated(tmp, "") == dict.fromkeys(FOURTH_NAMES, "PASS")
-    assert mutated(tmp, "email") == {"notify": "FAIL", "pantry": "PASS"}
-    assert mutated(tmp, "phone") == {"notify": "FAIL", "pantry": "PASS"}
+    for mut in ("email", "phone"):
+        assert mutated(tmp, mut) == {**dict.fromkeys(FOURTH_NAMES, "PASS"), "notify": "FAIL"}
+    assert mutated(tmp, "early") == {**dict.fromkeys(FOURTH_NAMES, "PASS"), "refund": "FAIL"}
+    assert "kai.oconnor" not in text and "Smith" not in text and "3065" not in text
 
 
 def test_fr_6_fourth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
@@ -1023,3 +1049,74 @@ def test_fr_6_a_build_that_exits_at_import_fails_and_a_bad_mine_keeps_old_cases(
     (past / "2026-11-03-mail.json").write_text(json.dumps({**run, "name": "same"}), encoding="utf-8")
     assert traces(shop, "mine", "past", "--adapter", "miner:adapt", "--out", "mined").returncode != 0
     assert sorted(p.name for p in (shop / "mined").glob("*.json")) == before
+
+
+def test_fr_6_fifth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
+    from traces.redact import Json, Redactor
+
+    def shown(value: object, names: list[str] | None = None) -> str:
+        return json.dumps(Redactor(names=names or []).value(cast(Json, value)), ensure_ascii=False)
+
+    people = [
+        "\u015eebnem \u017dilinskas",
+        "\u0141ukasz Wr\u00f3bel",
+        "\u0110or\u0111e \u010coli\u0107",
+        "\u0418\u0432\u0430\u043d \u041f\u0435\u0442\u0440\u043e\u0432",
+    ]
+    for person in people:
+        out = shown({"customer": {"name": person, "email": "p@example.org"}})
+        assert [w for w in person.split() if w in out] == [], out
+    free = [
+        "We sent a verification code to dana@example.org. Code: 482913",
+        "OTP sent to dana.w@example.org is 771204",
+        "Ihr Best\u00e4tigungscode lautet 131261",
+        "482913 est votre code de v\u00e9rification",
+        "Tu c\u00f3digo de Instagram es 482 913",
+        "\u8a8d\u8a3c\u30b3\u30fc\u30c9: 482913",
+        "Your 2FA token: 482913",
+        "Your login code: K7Q-2MX",
+        "7-9-7 Shimo-Ochiai, Shinjuku-ku, Tokyo 161-0033",
+        "ul. Marsza\u0142kowska 84, 00-514 Warszawa",
+        "221B Baker Street, London NW1 6XE",
+        "card at 12 Rua Augusta, S\u00e3o Paulo - SP, 01743-755 today",
+        "card 4111111111111111 exp 12/27 cvv 123",
+        "IBAN GB29 NWBK 6016 1331 9268 19",
+        "routing number 021000021, account number 000123456789",
+        "passport no. X12345678, DOB: 1990-04-12, born 12 April 1990",
+        "NI number AB 12 34 56 C, SIN 046 454 286, call 8 (495) 123-45-67",
+    ]
+    out = shown(free)
+    for word in ("482", "771204", "131261", "K7Q", "Ochiai", "0033", "Marsza", "Baker", "6XE", "Augusta", "01743"):
+        assert word not in out, out
+    for word in ("12/27", "cvv 123", "NWBK", "021000021", "000123456789", "X12345678", "1990", "AB 12", "046", "495"):
+        assert word not in out, out
+    assert "6XE" not in shown(
+        {"exp": "11/29", "note": "to 221B Baker Street, London NW1 6XE"}
+    ) and "11/29" not in shown({"exp": "11/29"})
+    kept = ["HTTP 429", "token count: 1532", "error code E1-234", "account status: active", "Gate B12. Room 4821."]
+    assert shown(kept) == json.dumps(kept, ensure_ascii=False)
+    listed = shown("hi Siobh\u00e1n \u00d3 Briain", ["Siobh\u00e1n \u00d3 Briain"])
+    assert "Briain" not in listed and "\u00d3" not in listed, listed
+    label = Redactor(names=[]).label("ok per log: Ana Lima (siobhan.lefevre@uni-example.ac.uk, (11) 90505-5684)")
+    assert "siobhan" not in label and "90505" not in label, label
+
+
+def test_fr_6_report_groups_reasons_that_differ_only_by_placeholder_number(tmp_path: Path) -> None:
+    tmp = project(tmp_path)
+    past = tmp / "past"
+    past.mkdir()
+    (tmp / "miner.py").write_text(MINER, encoding="utf-8")
+    for index, who in enumerate(("Ana Lima", "Rui Costa")):
+        run = {
+            "command": "order",
+            "label": "negative",
+            "why": f"failed for {'Lia Moreno, ' * index}{who}",
+            "frs": ["FR-1"],
+        }
+        why_not = f"log only kept a screenshot of {who} cart"
+        body = {**run, "why_not": why_not, "name": f"run-{index}"}
+        (past / f"r{index}.json").write_text(json.dumps(body), encoding="utf-8")
+    done = traces(tmp, "mine", "past", "--adapter", "miner:adapt", "--out", "mined")
+    assert done.returncode == 0
+    lines = [line for line in done.stdout.splitlines() if "screenshot" in line]
+    assert len(lines) == 1 and lines[0].strip().startswith("2x"), done.stdout

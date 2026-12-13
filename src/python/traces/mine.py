@@ -103,7 +103,7 @@ def report(folder: Path) -> list[str]:
     why = [blocker(t) if t is not None else "the file is not a JSON trace" for t in loaded]
     replayable = [t for t, reason in zip(traces, why, strict=True) if reason is None]
     ok = {id(t) for t in replayable}
-    reasons = Counter(reason for reason in why if reason is not None)
+    reasons = Counter(re.sub(r"<(\w+)-\d+>", r"<\1>", reason) for reason in why if reason is not None)
     polarity = Counter(polarity_of(t) for t in traces)
     per_fr: dict[str, Counter[str]] = {}
     for trace in traces:

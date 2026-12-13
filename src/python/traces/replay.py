@@ -275,7 +275,7 @@ def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) ->
     difference = redactor.text(difference) if difference is not None else None
     if difference is None:
         result.status = PASS
-    elif polarity == "positive" or not moved_on(trace, got, beyond):
+    elif polarity == "positive" or not moved_on(trace, got, beyond, recorder):
         result.status, result.reason = FAIL, difference
     else:
         result.status = CHANGED
@@ -300,11 +300,15 @@ def served(trace: dict[str, Json]) -> set[str]:
     return set(PLACEHOLDER.findall(flatten(cast(Json, given))))
 
 
-def moved_on(trace: dict[str, Json], got: Outcome | None, beyond: bool) -> bool:
+def moved_on(trace: dict[str, Json], got: Outcome | None, beyond: bool, recorder: Recorder) -> bool:
     if got is None:
         return beyond
     if got.status == "crash" and trace.get("outcome") != "crash":
         return False
+    for kind in ("reads", "calls"):
+        recorded = trace.get(kind)
+        if got.status != "ok" and len(getattr(recorder, kind)) < (len(recorded) if isinstance(recorded, list) else 0):
+            return False
     return got.status == "ok" or got.error != trace.get("error")
 
 
