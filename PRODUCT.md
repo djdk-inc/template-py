@@ -140,8 +140,10 @@ An agent picking up a feature request:
 - **Acceptance:**
   - `preflight.toml` sets floors for uv, git (2.45, which `land` needs) and gh.
   - While preflight's recorded state is red, the guard denies Edit and Write inside the repo and `git commit`, `git push` and `land`, quoting the red lines; reads, fixes, edits outside the repo, a green state and no state are allowed.
+  - While red, the guard hands the call to the guard preflight recorded beside its state, so the same allowlist holds offline and in every repo; without that copy it still denies commits, pushes, landing and repo edits.
+  - An unreadable state holds repo writes; each worktree has its own state, so a red worktree never blocks another.
 - **Status:** done
-- **PR:** https://github.com/djdk-inc/template-py/pull/15
+- **PR:** https://github.com/djdk-inc/template-py/pull/15, hardened guard: PR-PENDING
 - **Eval:** `tests/e2e/test_fr_6_starts_green.py`; the recorded state itself: djdk-inc/development `preflight/tests/test_guard.py`
 - **Source:** David, 2026-12-13: "structurally fix these and backport them into development / default environment / template-py"
 
