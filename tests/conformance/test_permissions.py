@@ -61,3 +61,17 @@ def test_removing_a_deny_rule_turns_a_case_red(tmp_path: Path) -> None:
         "Bash: gh auth token",
         "Bash: echo $(gh auth token)",
     ]
+
+
+def test_every_deny_and_ask_rule_turns_a_case_red_when_removed() -> None:
+    rules = load_rules(SETTINGS)
+    cases = load_cases(CASES)
+    baseline = replay(rules, cases)
+    idle: list[str] = []
+    for kind in ("deny", "ask"):
+        for rule in getattr(rules, kind):
+            kept = tuple(other for other in getattr(rules, kind) if other != rule)
+            weakened = Rules(**{**rules.__dict__, kind: kept})
+            if replay(weakened, cases) == baseline:
+                idle.append(rule)
+    assert idle == []
