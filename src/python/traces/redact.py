@@ -23,8 +23,8 @@ NOT_PHONE_BEFORE = re.compile(
     r"(?i)\b(?:order|invoice|ref|reference|confirmation|tracking|ticket|case|po|receipt|booking)"
     r"\s*(?:#|no\.?|number|id)?\s*[:#]?\s*$"
 )
-UPPER = "A-ZÀ-ÖØ-ÞĀ-ɏΑ-ΩА-Я"
-LOWER = "a-zß-öø-ÿĀ-ɏα-ωа-я'\u2019"
+UPPER = "A-Z\u00c0-\u00d6\u00d8-\u00de\u0100-\u024f\u1e00-\u1eff\u0391-\u03a9\u0410-\u042f"
+LOWER = "a-z\u00df-\u00f6\u00f8-\u00ff\u0100-\u024f\u1e00-\u1eff\u03b1-\u03c9\u0430-\u044f'\u2019"
 JOINED = rf"(?:['\u2019-]?[{UPPER}][{LOWER}]+)*"
 CAPITAL_RUN = re.compile(
     rf"(?<![^\W\d_])[{UPPER}][{LOWER}]+{JOINED}(?:[ \t]+[{UPPER}][{LOWER}]*{JOINED}){{1,3}}(?![^\W\d_])"

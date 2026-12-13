@@ -1217,5 +1217,7 @@ def test_fr_6_sixth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
     out = shown(record)
     for word in ("Sunset", "Birch", "Cedar", "dana", "whitfield"):
         assert word not in out, out
+    label = Redactor(names=[]).label("refund for Nguy\u1ec5n Th\u1ecb Lan 8")
+    assert "Nguy" not in label and "Lan" not in label, label
     kept = {"note": "Your order 4829137765 has shipped", "user": "bot", "next": "?page=2&per_page=50"}
     assert shown(kept) == json.dumps(kept)
