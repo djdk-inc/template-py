@@ -7,7 +7,7 @@ FENCE = re.compile(r"^```.*?^```", flags=re.MULTILINE | re.DOTALL)
 FR_BLOCK = re.compile(r"^#{2,4} (FR-\d+)\b(.*?)(?=^#{1,4} |\Z)", flags=re.MULTILINE | re.DOTALL)
 DONE = re.compile(r"\*\*Status:\*\*\s*done\b", flags=re.IGNORECASE)
 STATUS = re.compile(r"\*\*Status:\*\*\s*(.*)")
-STATUSES = re.compile(r"done|open(?: \(partly done: [^)]+\))?")
+STATUSES = re.compile(r"done|open(?: \(partly done: [^)]+\))?|open \(clean room: [^)]+\)|dropped \([^)]+\)")
 LINK = re.compile(r"\*\*(PR|Eval):\*\*\s*(.*)")
 
 

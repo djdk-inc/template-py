@@ -243,3 +243,12 @@ HOW TO USE THIS FILE
 ## Every dependency comes from one approved set (FR-3 of djdk-inc/development)
 
 - The full gate runs `mirror check .`, which refuses any lock entry outside development's approved set (`mirror/approved.jsonl`); requests 2.34.2 and semgrep 1.188.0 bumped for their advisories. mcp and wcmatch stay where semgrep pins them, accepted with reasons in the approved set.
+
+## Every FR names where it runs and what only the owner can give (FR-22 to FR-25 of djdk-inc/development)
+
+`PRODUCT.md`, `scripts/gate.py`, `pyproject.toml`
+
+- Many FRs across the owner's projects ended at "needs the owner" because their live eval needed a login, key or device that nobody planned for at workshop time. The FR block now names its `Substrate:` and its `Owner inputs:` up front, and the project collects every owner input in one numbered `## Owner inputs` list, so the asks are known before the build starts.
+- Two evals per FR: `Eval:` runs on recorded fixtures in any cloud session, so the build never waits on the owner; `Live eval:` runs against the real system, read-only first, once the inputs are given.
+- `frlint` lives in djdk-inc/development, not here, so every project checks the same contract; the gate runs it whenever `PRODUCT.md` changes and in the full plan. Gaps that predate the contract sit in `[tool.frlint] known`: a new gap fails, a fixed one must leave the list. A project derived from this template clears that list when it replaces the template's FRs.
+- The field is named "Owner inputs", not after a person, because this template never names its owner (directive 15).

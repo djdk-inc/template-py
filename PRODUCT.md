@@ -57,6 +57,14 @@ Not built yet.
 
 - **<Roadmap item>**: <what it would do, and what it needs before it can start>.
 
+## Owner inputs
+
+Everything only the owner can give (a login, a key or secret, a device, a file or export, a consent, a decision), found when each request is workshopped, so no request ends at "needs the owner" for something nobody planned for. Each request's **Owner inputs:** line names the numbers it needs. Number each item once, say how the owner gives it, and mark it `waiting` or `given`:
+
+<!-- 1. **<What the owner gives>** (<where it goes, how>): waiting -->
+
+None yet.
+
 ---
 
 ## Feature requests
@@ -65,22 +73,31 @@ The owner publishes feature requests here and sticks an agent on them. This sect
 
 ### Format
 
-Copy this block for each request into this file and write its heading as `### FR-NNN: <title>`, with `FR-NNN` in place of the number: the shared `land` gives each `FR-NNN` heading the next free number as the branch lands, so no two workstreams claim the same one (development directive 16). The example says `FR-<NNN>` only so `land` leaves it alone.
+Copy this block for each request into this file and write its heading as `### FR-NNN: <title>`, with `FR-NNN` in place of the number: the shared `land` gives each `FR-NNN` heading the next free number as the branch lands, so no two workstreams claim the same one (development directive 16). The example says `FR-<NNN>` only so `land` leaves it alone. Refer to an FR without leading zeros (FR7).
+
+Every line is filled in when the request is workshopped, before the build starts: where it runs, what only the owner can give, and how both evals prove it. `frlint` (development directive 31) fails the gate when a line is missing or an eval names a file that does not exist.
 
 ```md
 ### FR-<NNN>: <short title>
 
 - **Outcome:** When <trigger>, <who> ends up with <result>. One sentence naming the end state, not the work.
 - **Workflow:** W<n>: the node in that workflow's diagram tagged with this FR
+- **Substrate:** where it is built and proven: cloud, mac, device or owner, each but cloud with its reason in brackets, e.g. cloud, mac (his Chrome sign-in)
+- **Owner inputs:** none, or the numbers of the items under Owner inputs this FR needs
 - **Why:** <the problem it solves, with the evidence or report that raised it>
 - **Acceptance:**
   - <checkable condition 1>
   - <checkable condition 2>
 - **Status:** open | done
 - **PR:** <full URL of the PR or merge commit that delivered it, or `none yet`>
-- **Eval:** <path or URL of the test or checker that proves the Acceptance, or `none yet`>
+- **Eval:** <path of the eval on recorded fixtures that any cloud session runs with no login, key or device, or `none yet`>
+- **Live eval:** <path of the eval against the real system, and (read-only) or (writes: <what>); read-only first; or `none yet`>
 - **Source:** <link or pointer to the originating report, issue, or conversation>
 ```
+
+- `done` needs the PR link and both evals passing. `dropped (<who, when, why>)` keeps the heading and needs no other line.
+- Substrate defaults to cloud; the Mac, a device or the owner is named only for the step the cloud cannot do (development directive 33).
+- A path in another repo is written after its name: djdk-inc/<repo> `path/to/eval.py`.
 
 ### Agent pickup instructions
 
@@ -88,11 +105,13 @@ An agent picking up a feature request:
 
 1. Read this file, `AGENTS.md`, and `HISTORY.md` first.
 2. Take the lowest-numbered request with status `open`, unless the owner names one.
-3. Note what exists so far as `open (partly done: <one line>)` when a request is only partly built.
-4. Build it end to end: code, tests or evals that fail before and pass after and name the FR (`tests/conformance/test_fr_coverage.py` fails a `done` FR no test or eval names), and the numbered section and the FR's workflow diagram above updated to describe the shipped behavior.
-5. On completion, set the status to `done` with its `PR:` and `Eval:` links (an FR is `done` only when both exist; development directive 31), and add the reasoning to `HISTORY.md` — the code carries no comments, so the reasons live there.
-6. Push the branch. There is no CI: the pre-push hook is the gate, and it is never skipped. A pushed, green branch is ready to land, and `main` moves only through the shared `land <branch...>`.
-7. A request you cannot finish stays `open` with one line under it saying what blocks it. Never silently drop one; removing a request needs the owner's word and a reason in `HISTORY.md`.
+3. Check its Owner inputs first: an item still `waiting` blocks only the steps that need it, so build and prove everything else, then name the item in one line.
+4. Note what exists so far as `open (partly done: <one line>)` when a request is only partly built.
+5. Build it end to end: the recorded-fixture eval first, then the code, then the live eval against the real system, read-only first; tests or evals that fail before and pass after and name the FR (`tests/conformance/test_fr_coverage.py` fails a `done` FR no test or eval names), and the numbered section and the FR's workflow diagram above updated to describe the shipped behavior.
+6. Prove it in a clean room (development directive 39): a fresh checkout, a blind executor on randomized input, a separate judge reading the real system; one judge may cover several FRs. After three rounds that still find an unmet outcome or an eval gap, stop: set `open (clean room: 3 rounds, <what is still unmet>)` and report it as one line. Report every FR as one line: `FRn: <one-liner>, <status>`.
+7. On completion, set the status to `done` with its `PR:`, `Eval:` and `Live eval:` links (development directive 31), and add the reasoning to `HISTORY.md` — the code carries no comments, so the reasons live there.
+8. Push the branch. There is no CI: the pre-push hook is the gate, and it is never skipped. A pushed, green branch is ready to land, and `main` moves only through the shared `land <branch...>`.
+9. A request you cannot finish stays `open` with one line under it saying what blocks it. Never silently drop one; removing a request needs the owner's word and a reason in `HISTORY.md`.
 
 ### Queue
 
@@ -101,6 +120,8 @@ An agent picking up a feature request:
 ### FR-5: Sessions prove their access before they work
 
 - **Outcome:** a session started in a project made from this template learns at start, with no model tokens, whether it can read and push its repos, has its tools and deps, and can reach its secrets, one line per problem (development directive 35).
+- **Substrate:** cloud
+- **Owner inputs:** none
 - **Why:** on 2026-12-13 about ten one-time cloud runs failed before any work on GitHub 403s, an invalid token and gcloud with no account, each found only after the session had started.
 - **Acceptance:**
   - SessionStart runs `preflight --hook` from djdk-inc/development, configured by `preflight.toml`.
@@ -113,6 +134,8 @@ An agent picking up a feature request:
 ### FR-6: Every new repo starts green
 
 - **Outcome:** a project made from this template passes preflight in its first cloud session with no edits, and a red preflight stops its edits, commits, pushes and landing until the cause is fixed (development FR-10, FR-11).
+- **Substrate:** cloud
+- **Owner inputs:** none
 - **Why:** on 2026-12-13, 11 of 13 repos needed a rollout PR to get preflight, and sessions read past red lines and failed late on shallow clones and git 2.43.
 - **Acceptance:**
   - `preflight.toml` sets floors for uv, git (2.45, which `land` needs) and gh.
@@ -125,6 +148,8 @@ An agent picking up a feature request:
 ### FR-2: The template's own rules run as tools
 
 - **Outcome:** every rule the toolchain review checked (no comments, directives as checks, hooks for pushing and landing, ruff, ast-grep and uv in the gate) is enforced by a tool a test runs, not by prose.
+- **Substrate:** cloud
+- **Owner inputs:** none
 - **Why:** the 2026-12-08 toolchain review found comments left in the tree, directives kept as prose, and gate steps invoked more than one way; the fixes landed piecemeal and nothing proves them together.
 - **Acceptance:**
   - A comment in a Python, Bash, YAML or TOML file is rejected by the repo's checkers, and a shebang is not.
@@ -140,6 +165,8 @@ An agent picking up a feature request:
 ### FR-3: Work is merged and landed
 
 - **Outcome:** A session's work ends on the trunk, through the gate and `land`, with its worktree and branches removed, and one test says whether that is true.
+- **Substrate:** cloud
+- **Owner inputs:** none
 - **Why:** Sessions stopped short of landing and waited on the owner; the old Stop gate and guard rules enforced steps, not the outcome (`goals/land.md`).
 - **Acceptance:**
   - `goals/test_land.py <branch>` exits 0 only when the branch's change is on the trunk, passed the gate, and no worktree, local branch or pushed branch is left; every other state exits with its own code and names the next action.
@@ -156,6 +183,8 @@ An agent picking up a feature request:
 ### FR-4: Git hooks run only through lefthook
 
 - **Outcome:** every git hook is a lefthook stub that runs the pinned lefthook, and a hook that cannot run refuses the commit or push instead of passing.
+- **Substrate:** cloud
+- **Owner inputs:** none
 - **Why:** on 2026-12-10 the shared `.git/hooks` stubs named a deleted worktree's lefthook; with no lefthook on `PATH` each hook printed `Can't find lefthook in PATH` and exited 0, so the pre-push gate was skipped.
 - **Acceptance:**
   - Every hook stub runs the pinned lefthook through `uv run --frozen`, whichever checkout installed it.
