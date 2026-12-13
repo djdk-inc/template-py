@@ -54,6 +54,10 @@ exempt = [
     "public/initial",
 ]
 
+[tool.pins.skip]
+"tests/conformance/permissions.toml" = "permission replay cases name banned install commands as test input; none runs"
+"tests/conformance/test_permissions.py" = "permission tests name banned install commands as test input; none runs"
+
 [tool.ruff]
 line-length = 120
 target-version = "py312"

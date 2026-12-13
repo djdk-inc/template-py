@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FR = "FR-5"
+DEVELOPMENT = "git+https://github.com/djdk-inc/development@6c1953a71aa07bc1b2a33bb1def378b1ba953217"
 KEYS = {"repos", "deps", "tools", "secret", "gcloud", "identity", "needs"}
 
 
@@ -17,7 +18,7 @@ def session_start_commands() -> list[str]:
 def test_fr_5_session_start_runs_preflight_from_development() -> None:
     found = [c for c in session_start_commands() if c.startswith("s=preflight.toml;")]
     assert len(found) == 1
-    assert "git+https://github.com/djdk-inc/development preflight --hook" in found[0]
+    assert f"{DEVELOPMENT} preflight --hook" in found[0]
 
 
 def test_fr_5_preflight_toml_holds_only_known_keys() -> None:

@@ -21,7 +21,7 @@ def test_app_source_runs_the_full_suite() -> None:
     selection, steps = names(("src/python/main.py",))
     assert selection == "full"
     assert {"check", "lint", "format", "pyright", "ast-grep", "conformance", "tests", "evals"} <= set(steps)
-    assert {"lock", "mirror", "frlint", "frgroup", "gitleaks", "audit"} <= set(steps)
+    assert {"lock", "mirror", "pins", "frlint", "frgroup", "gitleaks", "audit"} <= set(steps)
 
 
 def test_a_product_change_runs_the_fr_contract_check() -> None:
