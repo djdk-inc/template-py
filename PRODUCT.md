@@ -227,8 +227,8 @@ An agent picking up a feature request:
   - An unchanged build passes every trace without running a side effect; a changed call fails naming the first divergence.
   - Raising an FR's `**Version:**` turns only its traces into re-record; an unknown format or missing command is not replayable; a fixed failure is changed, not failed.
   - Mining past runs lists each once, replayable or with its reason, redacted the same way.
-- **Status:** open (partly done: built and gate-green; the seventh blind clean-room round found ten gaps, now fixed and tested, not re-judged)
-- **PR:** https://github.com/djdk-inc/template-py/commit/66d3a01e30
+- **Status:** open (partly done: built and gate-green; the eighth blind round found ten gaps, all fixed and tested in e6c88be, not re-judged)
+- **PR:** https://github.com/djdk-inc/template-py/commit/66d3a01e30, https://github.com/djdk-inc/template-py/commit/e6c88bede6
 - **Eval:** `tests/e2e/test_fr_7_traces.py`; `evals/run.py` case `traces-001`
 - **Live eval:** groceries' real past runs mined and replayed read-only through djdk-inc/groceries `src/python/groceries/evals/traces_adapter.py` (Mac runs for the newest ones)
 - **Source:** the owner, 2026-12-13: "structurally fix these and backport them into development / default environment / template-py"
