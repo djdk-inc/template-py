@@ -254,3 +254,11 @@ HOW TO USE THIS FILE
 - `scripts/permits.py` models Claude Code's matching (deny, then ask, then allow; compound commands split; `$()` searched; wrappers and env assignments stripped; read-only commands pass) so a rule change is tested before a session meets it. The real matcher is the truth: a case the model gets wrong is fixed in the model.
 - A blind clean room (one agent judging each command from Claude Code's docs, another judging against the FR) agreed with the model on 32 random commands but found bypasses through allowed rules: `--upload-pack`, `--receive-pack` and `rebase --exec` run code, `log --output` writes any file, `git push *` reached main, `gh pr merge *` took `--admin` and `-R`, `gh api …/actions/*` took POST. So pushes are allowed only to `work/*`, `claude/*` and `HEAD`, those flags are denied, and every deny and ask rule must turn some case red when removed (`test_every_deny_and_ask_rule_turns_a_case_red_when_removed`), so no rule sits untested.
 
+## Every FR names where it runs and what only the owner can give (FR-22 to FR-25 of djdk-inc/development)
+
+`PRODUCT.md`, `scripts/gate.py`, `pyproject.toml`
+
+- Many FRs across the owner's projects ended at "needs the owner" because their live eval needed a login, key or device that nobody planned for at workshop time. The FR block now names its `Substrate:` and its `Owner inputs:` up front, and the project collects every owner input in one numbered `## Owner inputs` list, so the asks are known before the build starts.
+- Two evals per FR: `Eval:` runs on recorded fixtures in any cloud session, so the build never waits on the owner; `Live eval:` runs against the real system, read-only first, once the inputs are given.
+- `frlint` lives in djdk-inc/development, not here, so every project checks the same contract; the gate runs it whenever `PRODUCT.md` changes and in the full plan. Gaps that predate the contract sit in `[tool.frlint] known`: a new gap fails, a fixed one must leave the list. A project derived from this template clears that list when it replaces the template's FRs.
+- The field is named "Owner inputs", not after a person, because this template never names its owner (directive 15).

@@ -24,6 +24,12 @@ MIRROR = (
     "command -v mirror >/dev/null || { echo 'mirror not installed: uv tool install --force "
     "git+https://github.com/djdk-inc/development'; exit 1; }; exec mirror check .",
 )
+FRLINT = (
+    "sh",
+    "-c",
+    "command -v frlint >/dev/null || { echo 'frlint not installed: uv tool install --force "
+    "git+https://github.com/djdk-inc/development'; exit 1; }; exec frlint PRODUCT.md",
+)
 SEMGREP_RULES = ROOT / "tools" / "semgrep.yml"
 SEMGREP = (*UV, "semgrep", "scan", "--error", "--metrics=off", "--disable-version-check", "--quiet")
 SEMGREP_RULE = re.compile(r"^\s*-\s+id:", flags=re.MULTILINE)
@@ -198,7 +204,8 @@ def plan_for(
     live = [path for path in changed if not DOCS.search(path)]
     if not live:
         documents = [path for path in changed if (root / path).is_file()]
-        return Plan(changed, "documents", identity(documents), ())
+        product = (Step("frlint", FRLINT),) if "PRODUCT.md" in changed else ()
+        return Plan(changed, "documents", (*product, *identity(documents)), ())
     if any(not (TEST_FILE.search(path) or EVALS.search(path)) for path in live):
         return full_plan(changed, ranges)
     tests = [path for path in live if TEST_FILE.search(path) and (root / path).is_file()]
@@ -212,6 +219,8 @@ def plan_for(
         Step("gitleaks", GITLEAKS),
     ]
     steps.extend(identity([path for path in changed if (root / path).is_file()]))
+    if "PRODUCT.md" in changed:
+        steps.append(Step("frlint", FRLINT))
     tested, after = suite(tests)
     steps.extend(tested)
     if any(EVALS.search(path) for path in live):
@@ -231,6 +240,7 @@ def full_plan(changed: tuple[str, ...], ranges: list[tuple[str, str]] | None = N
         Step("evals", (*UV, "python", "evals/run.py")),
         Step("lock", ("uv", "lock", "--check")),
         Step("mirror", MIRROR),
+        Step("frlint", FRLINT),
         Step("gitleaks", GITLEAKS),
         *identity(["."]),
         Step("audit", (*UV, "python", "scripts/audit.py")),

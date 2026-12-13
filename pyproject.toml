@@ -22,6 +22,20 @@ dev = [
 [tool.uv]
 package = false
 
+[tool.frlint]
+known = [
+    "FR2 live-eval",
+    "FR2 workflow",
+    "FR3 live-eval",
+    "FR3 workflow",
+    "FR4 live-eval",
+    "FR4 workflow",
+    "FR5 live-eval",
+    "FR5 workflow",
+    "FR6 live-eval",
+    "FR6 workflow",
+]
+
 [tool.ruff]
 line-length = 120
 target-version = "py312"
