@@ -32,23 +32,28 @@ def document(item: Mined) -> dict[str, Json]:
     fields = {key: redactor.value(body.get(key), "") for key in TRACE_FIELDS if key != "outcome" and key in body}
     base: dict[str, Json] = {
         "format": FORMAT,
-        "run": redactor.text(item.name),
+        "run": redactor.label(item.name),
         "command": item.command,
         "started": item.started,
         "build": "mined",
         "frs": frs,
-        "mined": {"polarity": item.polarity, "why": redactor.text(item.why)},
+        "mined": {"polarity": item.polarity, "why": redactor.label(item.why)},
     }
     if item.trace is None:
         base["replayable"] = False
-        base["why_not"] = redactor.text(item.why_not or "the run kept no reads or calls")
+        base["why_not"] = redactor.label(item.why_not or "the run kept no reads or calls")
         base["outcome"] = "ok" if item.polarity == "positive" else "fail"
     else:
+        empty: dict[str, Json] = {"inputs": {}, "reads": [], "calls": [], "clock": []}
         for key in TRACE_FIELDS:
-            base[key] = body.get(key) if key == "outcome" else fields.get(key)
+            base[key] = body.get(key) if key == "outcome" else fields.get(key, empty.get(key))
     for key in ("run", "mined", "why_not", *TRACE_FIELDS):
         if key in base and key != "outcome":
             base[key] = redactor.value(base[key])
+    base["run"] = redactor.label(item.name)
+    if "why_not" in base:
+        base["why_not"] = redactor.label(item.why_not or "the run kept no reads or calls")
+    base["mined"] = {"polarity": item.polarity, "why": redactor.label(item.why)}
     base["redacted"] = cast(dict[str, Json], dict(redactor.counts))
     return base
 

@@ -1,5 +1,6 @@
 import importlib
 import json
+import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -8,7 +9,7 @@ from pathlib import Path
 from typing import cast
 
 from traces.record import FORMAT, Diverged, Outcome, Recorder, execute
-from traces.redact import PLACEHOLDER, REPLAY_BASE, Json, Redactor, flatten
+from traces.redact import MAX_DEPTH, PLACEHOLDER, REPLAY_BASE, Json, Redactor, flatten
 
 PASS = "PASS"
 FAIL = "FAIL"
@@ -81,10 +82,14 @@ def fr_order(fr: str) -> tuple[int, str]:
     return (int(number), fr) if number.isdigit() else (10**9, fr)
 
 
+def no_constant(name: str) -> Json:
+    raise ValueError(f"{name} is not JSON")
+
+
 def load(path: Path) -> dict[str, Json] | None:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        data = json.loads(path.read_text(encoding="utf-8"), parse_constant=no_constant)
+    except (OSError, ValueError, RecursionError):
         return None
     return cast(dict[str, Json], data) if isinstance(data, dict) else None
 
@@ -130,6 +135,7 @@ def first_difference(trace: dict[str, Json], got: Outcome, recorder: Recorder) -
     return None
 
 
+FR_KEY = re.compile(r"FR-\d+")
 ENTRY_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "reads": (("source", "key"), ("value", "error")),
     "calls": (("tool", "args"), ("result", "error")),
@@ -137,10 +143,31 @@ ENTRY_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 
 
+def too_deep(document: Json, limit: int = MAX_DEPTH + 10) -> bool:
+    stack: list[tuple[Json, int]] = [(document, 0)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > limit:
+            return True
+        if isinstance(item, dict):
+            stack.extend((v, depth + 1) for v in item.values())
+        elif isinstance(item, list):
+            stack.extend((v, depth + 1) for v in item)
+    return False
+
+
 def malformed(trace: dict[str, Json]) -> str | None:
+    if too_deep(cast(Json, trace)):
+        return f"it is nested deeper than {MAX_DEPTH + 10} levels"
     if not isinstance(trace.get("inputs", {}), dict):
         return "inputs is not an object"
-    if not isinstance(trace.get("frs", {}), dict):
+    for key in ("inputs", "reads", "calls", "clock", "outcome"):
+        if key not in trace:
+            return f"{key} is missing"
+    frs = trace.get("frs", {})
+    if not isinstance(frs, dict) or not all(
+        FR_KEY.fullmatch(k) and isinstance(v, int) and not isinstance(v, bool) for k, v in frs.items()
+    ):
         return "frs is not an object of FR versions"
     for kind, (required, either) in ENTRY_KEYS.items():
         entries = trace.get(kind, [])
@@ -153,6 +180,10 @@ def malformed(trace: dict[str, Json]) -> str | None:
                 return f"{label} lacks {', '.join(missing)}"
             if not any(k in entry for k in either):
                 return f"{label} has neither {' nor '.join(either)}"
+            if kind != "clock" and all(k in entry for k in either):
+                return f"{label} has both {' and '.join(either)}"
+            if "error" in entry and not isinstance(entry["error"], str):
+                return f"{label} error is not text"
             if kind == "calls" and not isinstance(entry.get("args"), dict):
                 return f"call {index} args is not an object"
     for index, entry in enumerate(cast(list[dict[str, Json]], trace.get("clock") or []), 1):
@@ -162,6 +193,13 @@ def malformed(trace: dict[str, Json]) -> str | None:
             return f"clock {index} has no time"
     if trace.get("outcome") not in ("ok", "fail", "crash"):
         return f"outcome {trace.get('outcome')!r} is not ok, fail or crash"
+    if trace.get("outcome") != "ok" and not isinstance(trace.get("error"), str):
+        return "a failed run has no error text"
+    for key in ("started", "run", "build"):
+        if key in trace and not isinstance(trace[key], str):
+            return f"{key} is not text"
+    if "redacted" in trace and not isinstance(trace["redacted"], dict):
+        return "redacted is not an object"
     return None
 
 
@@ -197,8 +235,9 @@ def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) ->
         return result
     try:
         function = resolve(commands[command])
-    except (ImportError, AttributeError):
-        result.reason = f"{commands[command]} does not import"
+    except Exception as error:
+        result.status = FAIL
+        result.reason = f"{commands[command]} does not import: {type(error).__name__}: {error}"
         return result
     tape = {kind: cast(list[dict[str, Json]], trace.get(kind) or []) for kind in ("reads", "calls", "clock")}
     base = replay_base(trace)

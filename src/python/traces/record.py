@@ -18,9 +18,10 @@ from typing import Any, TextIO, cast
 from traces.redact import PLACEHOLDER, REPLAY_BASE, Json, Redactor
 
 FORMAT = "traces/1"
+TOO_DEEP = "<nested too deep to keep>"
 HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 FR_TITLE = re.compile(r"FR-0*(\d+)\b")
-FR_VERSION = re.compile(r"\*\*Version:\*\*\s*(\d+)")
+FR_VERSION = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?Version(?:\*\*)?\s*:\s*(?:\*\*)?\s*v?(\d+)\b", re.IGNORECASE)
 FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 FR_ID = re.compile(r"FR-?0*(\d+)", re.IGNORECASE)
 
@@ -51,7 +52,16 @@ def error_entry(error: Exception, redactor: Redactor) -> dict[str, Json]:
     kind, message, status = error_parts(error)
     where = type(error)
     origin = getattr(error, "origin", f"{where.__module__}:{where.__qualname__}")
-    return {"error": redactor.text(message), "error_type": kind, "error_class": origin, "error_status": status}
+    entry: dict[str, Json] = {
+        "error": redactor.text(message),
+        "error_type": kind,
+        "error_class": origin,
+        "error_status": status,
+    }
+    attrs = {k: v for k, v in vars(error).items() if not k.startswith("_") and k != "origin"}
+    if attrs and not isinstance(error, ReplayedError):
+        entry["error_attrs"] = redactor.value(plain(attrs))
+    return entry
 
 
 def rebuild(entry: dict[str, Json]) -> Exception:
@@ -62,7 +72,15 @@ def rebuild(entry: dict[str, Json]) -> Exception:
         for part in qualname.split("."):
             found = getattr(found, part)
         if isinstance(found, type) and issubclass(found, Exception) and found.__name__ == kind:
-            error = found(message)
+            try:
+                error = found(message)
+            except Exception:
+                error = found.__new__(found, message)
+                error.args = (message,)
+            attrs = entry.get("error_attrs")
+            for key, value in (attrs if isinstance(attrs, dict) else {}).items():
+                with contextlib.suppress(AttributeError, TypeError):
+                    setattr(error, key, value)
             if error_parts(error)[2] == status and str(error) == message:
                 return error
     except Exception:
@@ -134,7 +152,10 @@ def build_id(root: Path) -> str:
 
 
 def plain(value: object) -> Json:
-    return cast(Json, json.loads(json.dumps(value, default=str)))
+    try:
+        return cast(Json, json.loads(json.dumps(value, default=str)))
+    except RecursionError:
+        return TOO_DEEP
 
 
 @dataclass
@@ -295,6 +316,10 @@ def execute(command: Callable[..., object], recorder: Recorder, inputs: dict[str
     except KeyboardInterrupt as stop:
         return Outcome("crash", None, clean.text(out.getvalue()), "KeyboardInterrupt: ", None, stop)
     except Exception as error:
+        code = getattr(error, "exit_code", None)
+        if type(error).__name__ in ("Exit", "Abort") and isinstance(code, int):
+            text = clean.text(f"{type(error).__name__}: {code}") if code else None
+            return Outcome("fail" if code else "ok", None, clean.text(out.getvalue()), text, None, error)
         kind, message, status = error_parts(error)
         return Outcome(status, None, clean.text(out.getvalue()), clean.text(f"{kind}: {message}"))
     return Outcome("ok", clean.value(plain(result)), clean.text(out.getvalue()), None, result)

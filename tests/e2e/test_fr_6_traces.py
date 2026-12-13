@@ -315,7 +315,7 @@ def test_fr_6_late_learned_names_and_sentence_addresses_keep_one_placeholder(tmp
         text = json.dumps(trace)
         assert [part for part in ("Marisol", "Fujimori", "8653") if part in text] == []
         assert trace["inputs"]["customer"] == "cust-4471"
-        assert trace["redacted"]["name"] == 1 and trace["redacted"]["address"] == 1, trace["redacted"]
+        assert trace["redacted"]["name"] == 2 and trace["redacted"]["address"] == 1, trace["redacted"]
         replayed = subprocess.run(
             [sys.executable, str(TRACES), "replay", "--json"],
             cwd=tmp_path,
@@ -361,6 +361,13 @@ LEAKS = [
     ("key " + "_".join(["sk", "live", "51HxYzAbCdEfGh1234"]), "51HxYzAbCdEfGh1234"),
     ("GET /contacts?email=avery.q%40example.org", "avery.q"),
     ("amex 3483-646342-06974", "646342"),
+    ("text 07700 900123", "900123"),
+    ("call 206/555-0144", "555-0144"),
+    ("your code is 48 29 13", "48 29 13"),
+    ("hook https://hooks.slack.com/services/" + "/".join(["T0A1B2C3D", "B0A1B2C3D", "q8Zr2mXy4LpK0vNs"]), "q8Zr2mXy"),
+    ("store " + "shpat" + "_0f9e8d7c6b5a49382716f5e4d3c2b1a0", "0f9e8d7c6b5a"),
+    ("88 Larch Pl\nAustin, TX 78745", "88 Larch"),
+    ("meet at 1200 elm dr please", "1200 elm"),
 ]
 KEPT = [
     "buy 12 Pack Dr Pepper and 2 Kirkland Trail Mix",
@@ -372,6 +379,7 @@ KEPT = [
     "promo code SAVE10 applied",
     "Error code 4041 from api",
     "status code 2001",
+    "USPS 9400 1000 0000 0000 0000 00",
 ]
 KEPT_RECORDS = [
     {"status_code": 200, "body": "ok"},
@@ -402,6 +410,12 @@ NAMED_RECORDS = [
         {"name": "Kwame Mensah", "email": "k@x.org", "notes": ["Kwame: late", "Dear Mensah:", "re:Kwame", "Kwame_M"]},
         ["Kwame", "Mensah"],
     ),
+    ({"driver": {"name": "Kwame Mensah", "rating": 4.9}}, ["Kwame", "Mensah"]),
+    ({"children": ["Ana Lima"], "people": ["Rui Costa"], "names": ["Esme Haddad"]}, ["Ana", "Lima", "Rui", "Haddad"]),
+    ({"real_name": "Kwame Mensah", "profile": {"display_name": "Kwame"}}, ["Kwame", "Mensah"]),
+    ({"drivers_license": "WDLJ2BY0LPQQ", "passport_number": "P38009402"}, ["WDLJ2BY0LPQQ", "P38009402"]),
+    ({"headers": [{"name": "From", "value": "Kwame Mensah <k@x.org>"}]}, ["Kwame", "Mensah"]),
+    ({"zip": "98105", "pin": "4417", "note": "zip 98105, pin 4417"}, ["98105", "4417"]),
 ]
 
 
@@ -431,6 +445,16 @@ def test_fr_6_redaction_covers_common_shapes_and_keeps_plain_values() -> None:
         shown = json.dumps(Redactor(names=[]).value(cast(Json, named)))
         assert [v for v in secrets if v in shown] == [], shown
     assert "David" not in str(Redactor(names=["David"]).text("Morning, David: 3 items"))
+    shared = Redactor(names=[])
+    shared.value(cast(Json, {"customers": [{"name": "Ana Lima"}, {"name": "Rui Lima"}]}))
+    assert shared.text("Hi Ana") != shared.text("Hi Rui")
+    cased = Redactor(names=[])
+    once = json.dumps(cased.value(cast(Json, {"email": "Avery.Q@Example.org"})))
+    assert cased.text("write to AVERY.Q@EXAMPLE.ORG") == "write to <email-1>" and "<email-1>" in once
+    slugs = Redactor(names=["Kwame Mensah"])
+    assert [
+        w for w in ("kwame", "mensah", "4821", "maple") if w in slugs.label("run-kwame-mensah-ship-to-4821-maple-ave")
+    ] == []
 
 
 def test_fr_6_redaction_time_grows_about_linearly_with_learned_people() -> None:
@@ -688,3 +712,160 @@ def test_fr_6_mining_again_into_the_same_folder_keeps_one_case_per_run(tmp_path:
         (past / f"{name}.json").write_text(json.dumps(run), encoding="utf-8")
         assert traces(tmp, "mine", "past", "--adapter", "miner:adapt", "--out", "mined").returncode == 0
     assert len(list((tmp / "mined").glob("*.json"))) == 2
+
+
+JUDGED = """
+import os
+import typer
+from traces import Recorder
+
+MUT = os.environ.get("MUT", "")
+
+
+class HttpErr(Exception):
+    def __init__(self, status: int, url: str) -> None:
+        super().__init__(f"{status} {url}")
+        self.status = status
+
+
+def ship(rec: Recorder) -> str:
+    person = {"name": "Dana Whitfield", "line1": "4821 Maple Ave", "city": "Seattle", "zip": "98105"}
+    r = rec.read("crm", "c7", lambda: person)
+    city = "Portland" if MUT == "city" else r["city"]
+    rec.call("courier.book", {"ship_to": {"name": r["name"], "address": f"{r['line1']}, {city} {r['zip']}"}}, lambda: 1)
+    return "booked"
+
+
+def household(rec: Recorder) -> str:
+    people = [{"name": "Dana Whitfield"}, {"name": "Kwame Whitfield"}, {"name": "Dana Okafor"}]
+    r = rec.read("crm", "household", lambda: {"customers": people})
+    who = r["customers"][{"other": 1, "third": 2}.get(MUT, 0)]
+    rec.call("sms.send", {"name": who["name"], "body": f"Hi {who['name']}, it is ready"}, lambda: 1)
+    return "sent"
+
+
+def vaultkey(rec: Recorder) -> str:
+    token = "ghp" + "_xYXpVSc2zgzXL0iJ4cesrBObfHQAzH42j9bC"
+    v = rec.read("vault", "env", lambda: {"env": f"GITHUB_TOKEN={token}"})
+    rec.call("llm.complete", {"headers": {"X-Api-Key": v["env"]}}, lambda: 1)
+    return "asked"
+
+
+def display(rec: Recorder) -> str:
+    a = rec.read("cal", "attendees", lambda: {"attendees": [{"displayName": "Isabella Lindqvist"}]})
+    first = a["attendees"][0]["displayName"].split()[0]
+    rec.call("mail.send", {"body": f"Hi {first}, see you"}, lambda: 1)
+    return "mailed"
+
+
+def retry(rec: Recorder) -> int:
+    try:
+        rec.call("api.post", {"x": 1}, lambda: (_ for _ in ()).throw(HttpErr(503, "https://api.example/x")))
+    except HttpErr as error:
+        return error.status
+    return 0
+
+
+def leave(rec: Recorder) -> str:
+    rec.read("store", "slots", lambda: [])
+    raise typer.Exit(3)
+
+
+def deep(rec: Recorder) -> object:
+    rec.read("s", "k", lambda: 1)
+    top: dict[str, object] = {}
+    cur = top
+    for _ in range(1500):
+        cur["a"] = {}
+        cur = cur["a"]
+    return top
+"""
+JUDGED_NAMES = ("ship", "household", "vaultkey", "display", "retry", "leave", "deep")
+JUDGED_PRODUCT = """# Judged
+
+## FR-1: Ship
+
+- **Version**: 1
+"""
+
+
+def judged_project(tmp: Path) -> Path:
+    commands = "".join(f'{name} = "judged:{name}"\n' for name in JUDGED_NAMES)
+    (tmp / "pyproject.toml").write_text(
+        '[project]\nname = "judged"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\nproduct = "PRODUCT.md"\n\n'
+        f"[tool.traces.commands]\n{commands}",
+        encoding="utf-8",
+    )
+    (tmp / "PRODUCT.md").write_text(JUDGED_PRODUCT, encoding="utf-8")
+    (tmp / "judged.py").write_text(JUDGED, encoding="utf-8")
+    for name in JUDGED_NAMES:
+        script = f"import judged\nfrom traces import run\nrun({name!r}, judged.{name}, {{}}, frs=['FR-1'])\n"
+        subprocess.run([sys.executable, "-c", script], cwd=tmp, env=env(), capture_output=True, text=True, check=False)
+    return tmp
+
+
+def mutated(tmp: Path, mut: str) -> dict[str, str]:
+    done = subprocess.run(
+        [sys.executable, str(TRACES), "replay", "--json"],
+        cwd=tmp,
+        env={**env(), "MUT": mut},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return by_command(done)
+
+
+def test_fr_6_composed_values_shared_surnames_keys_exits_and_errors_replay_and_swaps_fail(tmp_path: Path) -> None:
+    tmp = judged_project(tmp_path)
+    files = list((tmp / "traces").iterdir())
+    assert len(files) == len(JUDGED_NAMES)
+    text = "".join(p.read_text(encoding="utf-8") for p in files)
+    for kept_out in ("Whitfield", "Okafor", "98105", "Isabella", "xYXpVSc2"):
+        assert kept_out not in text
+    leave = json.loads(next(p for p in files if '"command": "leave"' in p.read_text(encoding="utf-8")).read_text())
+    assert leave["outcome"] == "fail"
+    assert mutated(tmp, "") == dict.fromkeys(JUDGED_NAMES, "PASS")
+    assert mutated(tmp, "city") == {**dict.fromkeys(JUDGED_NAMES, "PASS"), "ship": "FAIL"}
+    for mut in ("other", "third"):
+        assert mutated(tmp, mut) == {**dict.fromkeys(JUDGED_NAMES, "PASS"), "household": "FAIL"}
+    (tmp / "PRODUCT.md").write_text(JUDGED_PRODUCT.replace("**Version**: 1", "**Version**: v2"), encoding="utf-8")
+    assert mutated(tmp, "") == dict.fromkeys(JUDGED_NAMES, "RE-RECORD")
+
+
+def test_fr_6_a_build_that_cannot_import_fails(tmp_path: Path) -> None:
+    tmp = judged_project(tmp_path)
+    (tmp / "judged.py").write_text("import nonexistent_dependency\n" + JUDGED, encoding="utf-8")
+    done = traces(tmp, "replay", "--json")
+    assert set(by_command(done).values()) == {"FAIL"} and done.returncode == 1
+    (tmp / "judged.py").write_text(JUDGED + "\ndef broken(:\n", encoding="utf-8")
+    done = traces(tmp, "replay", "--json")
+    assert set(by_command(done).values()) == {"FAIL"} and done.returncode == 1
+
+
+def test_fr_6_more_damaged_bodies_are_not_replayable(tmp_path: Path) -> None:
+    tmp = judged_project(tmp_path)
+    path = next(p for p in (tmp / "traces").iterdir() if '"command": "ship"' in p.read_text(encoding="utf-8"))
+    source = path.read_text(encoding="utf-8")
+    trace = json.loads(source)
+    path.unlink()
+    read = trace["reads"][0]
+    damage: list[str] = [
+        json.dumps({k: v for k, v in trace.items() if k != "inputs"}),
+        json.dumps({k: v for k, v in trace.items() if k != "reads"}),
+        json.dumps({**trace, "reads": [{**read, "error": "OSError: x"}]}),
+        json.dumps({**trace, "reads": [{**read, "value": None, "error": 5}]}),
+        json.dumps({**trace, "frs": {"orders": 1}}),
+        json.dumps({**trace, "frs": {"FR-1": "one"}}),
+        json.dumps({**trace, "outcome": "fail"}),
+        json.dumps({**trace, "redacted": "x"}),
+        json.dumps({**trace, "started": 5}),
+        source.replace('"reads": [', '"reads": [{"source": "s", "key": "k", "value": NaN}, ', 1),
+        source.replace('"inputs": {}', '"inputs": ' + '{"a": ' * 3000 + "1" + "}" * 3000, 1),
+    ]
+    for index, body in enumerate(damage):
+        (tmp / "traces" / f"broken-{index}.json").write_text(body, encoding="utf-8")
+    done = traces(tmp, "replay", "--json")
+    results = [r for r in json.loads(done.stdout)["results"] if r["name"].startswith("broken-")]
+    assert sorted(r["status"] for r in results) == ["NOT-REPLAYABLE"] * len(damage), done.stdout
+    assert done.returncode == 0
