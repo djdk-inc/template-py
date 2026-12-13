@@ -262,6 +262,13 @@ HOW TO USE THIS FILE
 - Two evals per FR: `Eval:` runs on recorded fixtures in any cloud session, so the build never waits on the owner; `Live eval:` runs against the real system, read-only first, once the inputs are given.
 - `frlint` lives in djdk-inc/development, not here, so every project checks the same contract; the gate runs it whenever `PRODUCT.md` changes and in the full plan. Gaps that predate the contract sit in `[tool.frlint] known`: a new gap fails, a fixed one must leave the list. A project derived from this template clears that list when it replaces the template's FRs.
 - The field is named "Owner inputs", not after a person, because this template never names its owner (directive 15).
+## Fan-out manifest, device leases and the Mac job queue (development directives 41 to 43, FR-27 to FR-29, 2026-12-13)
+
+`AGENTS.md`, `.claude/skills/fanout/SKILL.md`
+
+- The owner asked for structural fixes to fan-out, to the shared Mac clobbering, and to the permission cards every coordinator-to-Mac message raised. The tools live in djdk-inc/development (`fanout manifest`, `lease`, `macjob`); a project carries only the rules and the skill that drives them.
+- The old Mac-scarce rule said to split only where truly independent; directive 33 was amended the same night to fan out every independent group, so the rule now points at the manifest instead.
+- No `macjobs.toml` ships in the template: a project opts in to Mac jobs by naming its own entries on main.
 
 ## One FR group per branch (directive 44 of djdk-inc/development)
 
