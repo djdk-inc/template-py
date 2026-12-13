@@ -66,10 +66,12 @@ def test_src_holds_code_only_split_by_language() -> None:
     ]
 
 
-def test_claude_md_is_a_one_line_shim(tmp_path: Path) -> None:
-    (tmp_path / "CLAUDE.md").write_text("Read AGENTS.md\n")
+def test_claude_md_is_a_one_line_import_of_agents_md(tmp_path: Path) -> None:
+    (tmp_path / "CLAUDE.md").write_text("@AGENTS.md\n")
     assert shim_failures(tmp_path) == []
-    (tmp_path / "CLAUDE.md").write_text("Read AGENTS.md\n\nAlso: never push main.\n")
+    (tmp_path / "CLAUDE.md").write_text("Read AGENTS.md\n")
+    assert shim_failures(tmp_path) == [Failure(Rule.CLAUDE_SHIM, "CLAUDE.md")]
+    (tmp_path / "CLAUDE.md").write_text("@AGENTS.md\n\nAlso: never push main.\n")
     assert shim_failures(tmp_path) == [Failure(Rule.CLAUDE_SHIM, "CLAUDE.md")]
 
 

@@ -243,3 +243,12 @@ HOW TO USE THIS FILE
 ## Every dependency comes from one approved set (FR-3 of djdk-inc/development)
 
 - The full gate runs `mirror check .`, which refuses any lock entry outside development's approved set (`mirror/approved.jsonl`); requests 2.34.2 and semgrep 1.188.0 bumped for their advisories. mcp and wcmatch stay where semgrep pins them, accepted with reasons in the approved set.
+
+## Permissions are narrow rules, replayed (FR-19 and FR-20 of djdk-inc/development)
+
+`.claude/settings.json`, `scripts/permits.py`, `tests/conformance/permissions.toml`, `tests/conformance/test_permissions.py`, `CLAUDE.md`, `scripts/check.py`
+
+- The old allow list was `Bash(uv *)`, `Bash(git *)` and `Bash(.venv/bin/*)`. Each grants arbitrary code, and auto mode drops such rules, so auto-mode sessions met the reviewer on every routine step while manual sessions allowed far more than the work needs. There were no deny rules.
+- Now each routine step has its own rule, risky steps have deny rules, and new dependencies and settings edits ask. `uv run --frozen <tool>` rules still fall to the auto-mode reviewer, as auto mode does for every package-manager run rule.
+- The reviewer reads CLAUDE.md, not files it only names, so CLAUDE.md became `@AGENTS.md`, an import: the reviewer now sees the repo's rules. What the owner authorizes in auto mode is the owner's to write, in their own settings; a session writing it into a file its reviewer reads was refused, and that is the right line.
+- `scripts/permits.py` models Claude Code's matching (deny, then ask, then allow; compound commands split; `$()` searched; wrappers and env assignments stripped; read-only commands pass) so a rule change is tested before a session meets it. The real matcher is the truth: a case the model gets wrong is fixed in the model.
