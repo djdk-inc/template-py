@@ -236,3 +236,44 @@ def test_fr_6_mining_lists_every_past_run_once_with_reasons_and_redacts(tmp_path
     replayed = json.loads(traces(tmp, "replay", "mined", "--json").stdout)
     assert [r["reason"] for r in replayed["results"]].count("the run kept no screens") == 2
     assert replayed["counts"] == {"PASS": 1, "FAIL": 0, "RE-RECORD": 0, "CHANGED": 0, "NOT-REPLAYABLE": 2}
+
+
+GREET = """
+from traces import Recorder
+
+
+def greet(rec: Recorder, customer: str) -> str:
+    contact = rec.read("crm", f"contacts/{customer}", lambda: {"name": "Kwame Mensah",
+        "email": "kwame.m@example.net", "phone": "+1 604 555 0199", "notes": "Kwame prefers mornings"})
+    first = contact["name"].split()[0]
+    rec.call("mail.send", {"customer": customer, "to": contact["email"], "body": f"Hi {first}, your order shipped"},
+        lambda: open("side-effects.log", "a").write("sent\\n") and {"sent": True})
+    print(f"emailed {contact['name']} for {customer}")
+    return f"done for {contact['name']}"
+"""
+
+
+def test_fr_6_names_learned_from_a_record_and_redacted_ids_still_replay(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "greet"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\n\n'
+        '[tool.traces.commands]\ngreet = "greet:greet"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "greet.py").write_text(GREET, encoding="utf-8")
+    script = "from traces import run\nfrom greet import greet\nprint(run('greet', greet, {'customer': 'c7'})[1])\n"
+    plain_env = {k: v for k, v in env().items() if k != "TRACES_REDACT_NAMES"}
+    plain_env["TRACES_NAMES_FILE"] = str(tmp_path / "no-names.txt")
+    done = subprocess.run(
+        [sys.executable, "-c", script], cwd=tmp_path, env=plain_env, capture_output=True, text=True, check=True
+    )
+    text = Path(done.stdout.strip().splitlines()[-1]).read_text(encoding="utf-8")
+    assert [part for part in ("Kwame", "Mensah", "kwame.m", "555 0199") if part in text] == []
+    replayed = subprocess.run(
+        [sys.executable, str(TRACES), "replay", "--json"],
+        cwd=tmp_path,
+        env=plain_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert statuses(replayed) == ["PASS"], replayed.stdout

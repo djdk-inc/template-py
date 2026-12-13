@@ -23,6 +23,7 @@ NOT_NAME_KEYS = re.compile(r"(?:file|tab|sheet|product|item|store|app|step|comma
 ADDRESS_KEYS = re.compile(r"(?:^|_)(?:address|street|addr|address_?line\d?|postal_?code|zip(?:_?code)?)$", re.I)
 EMAIL_KEYS = re.compile(r"(?:^|_)(?:email|e_?mail)(?:_?address)?$", re.IGNORECASE)
 PHONE_KEYS = re.compile(r"(?:^|_)(?:phone|mobile|cell|tel|telephone)(?:_?number)?$", re.IGNORECASE)
+PERSON_KEYS = (EMAIL_KEYS, PHONE_KEYS, ADDRESS_KEYS)
 
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?![\w-])")
 PHONE = re.compile(
@@ -80,6 +81,11 @@ class Redactor:
     names: list[str] = field(default_factory=configured_names)
     seen: dict[tuple[str, str], str] = field(default_factory=lambda: {})
     counts: dict[str, int] = field(default_factory=lambda: {})
+    known: dict[str, tuple[str, str]] = field(default_factory=lambda: {})
+
+    def __post_init__(self) -> None:
+        for name in self.names:
+            self.remember("name", name)
 
     def placeholder(self, kind: str, value: str) -> str:
         key = (kind, value.strip().lower())
@@ -87,6 +93,30 @@ class Redactor:
             self.counts[kind] = self.counts.get(kind, 0) + 1
             self.seen[key] = f"<{kind}-{self.counts[kind]}>"
         return self.seen[key]
+
+    def remember(self, kind: str, value: str) -> None:
+        literal = value.strip()
+        if len(literal) >= 2:
+            self.known[literal.lower()] = (kind, literal)
+        if kind == "name":
+            for part in re.split(r"[\s,]+", literal):
+                if len(part) >= 3 and part.isalpha():
+                    self.known.setdefault(part.lower(), (kind, literal))
+
+    def learn(self, kind: str, value: str) -> str:
+        self.remember(kind, value)
+        return self.placeholder(kind, value)
+
+    def literals(self, text: str) -> str:
+        if not self.known:
+            return text
+        pattern = "|".join(re.escape(k) for k in sorted(self.known, key=len, reverse=True))
+        swap = re.compile(rf"(?<![\w-])(?:{pattern})(?![\w-])", re.IGNORECASE)
+        parts = re.split(f"({PLACEHOLDER.pattern})", text)
+        return "".join(part if PLACEHOLDER.fullmatch(part) else swap.sub(self.swap, part) for part in parts)
+
+    def swap(self, match: re.Match[str]) -> str:
+        return self.placeholder(*self.known[match[0].lower()])
 
     def text(self, text: str) -> str:
         if not text:
@@ -98,11 +128,7 @@ class Redactor:
         text = PHONE.sub(lambda m: self.placeholder("phone", m[0]), text)
         text = ADDRESS.sub(lambda m: self.placeholder("address", m[0]), text)
         text = TOKEN.sub(self.token, text)
-        for name in self.names:
-            text = re.sub(
-                rf"(?<!\w){re.escape(name)}(?!\w)", lambda m: self.placeholder("name", m[0]), text, flags=re.I
-            )
-        return text
+        return self.literals(text)
 
     def token(self, match: re.Match[str]) -> str:
         return self.placeholder("secret", match[0]) if secret_like(match[0]) else match[0]
@@ -126,10 +152,15 @@ class Redactor:
         ]
         for pattern, kind in rules:
             if pattern.search(key):
-                return self.placeholder(kind, text)
+                return self.learn(kind, text)
         if NAME_KEYS.search(key) and not NOT_NAME_KEYS.search(key):
-            return self.placeholder("name", text)
+            return self.learn("name", text)
         return None
+
+    def person(self, record: dict[str, Json]) -> None:
+        name = record.get("name")
+        if isinstance(name, str) and name and any(p.search(k) for k in record for p in PERSON_KEYS):
+            self.learn("name", name)
 
     def value(self, value: Json, key: str = "") -> Json:
         if key and (replaced := self.keyed(key, value)) is not None:
@@ -139,6 +170,9 @@ class Redactor:
         if isinstance(value, list):
             return [self.value(item, key) for item in value]
         if isinstance(value, dict):
+            self.person(value)
+            for k, v in value.items():
+                self.keyed(k, v)
             return {self.text(k): self.value(v, k) for k, v in value.items()}
         return value
 

@@ -29,6 +29,7 @@ HOW TO USE THIS FILE
 - A negative trace (a recorded failure) passes when the build fails the same way; when it no longer does it is changed, not failed, because the recording cannot judge a fix (groceries FR-017's rule).
 - A long token counts as a secret only when one of its `-`/`_` segments is 20+ characters of mixed letters and digits and not plain lowercase hex: the first pattern redacted groceries run ids (`20261213T052643-checkout-coupons`) and would have redacted git shas.
 - An adapter may yield plain dicts, so a project's adapter needs no import of this library (groceries runs on Python 3.14 with its own environment).
+- The first clean room (2026-12-13) found two leaks of the same root: names were redacted only from a configured list, so a contact record's `name` stayed in four traces, and a customer id redacted under its `customer` key stayed raw in the read key built from it, so the unchanged build replayed FAIL. A value redacted by key is now redacted everywhere else in the trace, a `name` beside an email, phone or address key is a person, and each word of a person's name maps to the same placeholder as the whole name, so a greeting built from the first name still replays.
 - A replayed call error keeps its recorded type name in the outcome, but the command sees it as a `RuntimeError`; code that catches a specific exception type from a call cannot be replayed exactly.
 
 ## Isolated parallel execution

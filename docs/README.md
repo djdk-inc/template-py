@@ -9,6 +9,8 @@ Longer documents that do not belong in `PRODUCT.md`, `HISTORY.md`, or `AGENTS.md
 - Delete this placeholder section once the first real document lands.
 -->
 
+- [traces.md](traces.md): recording, redaction, replay statuses and mining (FR-6).
+
 ## <First document>
 
 <Placeholder: replace with the first real document, or add it as its own file and link it here.>

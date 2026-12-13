@@ -10,7 +10,10 @@ from traces.mine import Mined, mine, report
 from traces.record import fr_versions, product_path, project_root, settings, traces_dir
 from traces.replay import replay, resolve
 
-app = typer.Typer(add_completion=False, no_args_is_help=True)
+FOLDER = "traces folder; default: dir under tool.traces in pyproject.toml"
+app = typer.Typer(
+    add_completion=False, no_args_is_help=True, help="Record, replay and mine traces. Guide: docs/traces.md"
+)
 
 
 def commands_of(root: Path) -> dict[str, str]:
@@ -20,7 +23,7 @@ def commands_of(root: Path) -> dict[str, str]:
 
 @app.command(name="replay")
 def replay_command(
-    folder: Annotated[Path | None, typer.Argument(help="traces folder; default [tool.traces] dir")] = None,
+    folder: Annotated[Path | None, typer.Argument(help=FOLDER)] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     root = project_root()
