@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import cast
 
 from traces.record import FORMAT, Diverged, Outcome, Recorder, execute
-from traces.redact import REPLAY_BASE, Json, Redactor
+from traces.redact import PLACEHOLDER, REPLAY_BASE, Json, Redactor, flatten
 
 PASS = "PASS"
 FAIL = "FAIL"
@@ -130,13 +130,31 @@ def first_difference(trace: dict[str, Json], got: Outcome, recorder: Recorder) -
     return None
 
 
+ENTRY_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "reads": (("source", "key"), ("value", "error")),
+    "calls": (("tool", "args"), ("result", "error")),
+    "clock": (("at",), ("at",)),
+}
+
+
 def malformed(trace: dict[str, Json]) -> str | None:
     if not isinstance(trace.get("inputs", {}), dict):
         return "inputs is not an object"
-    for kind in ("reads", "calls", "clock"):
+    if not isinstance(trace.get("frs", {}), dict):
+        return "frs is not an object of FR versions"
+    for kind, (required, either) in ENTRY_KEYS.items():
         entries = trace.get(kind, [])
         if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
             return f"{kind} is not a list of objects"
+        for index, entry in enumerate(cast(list[dict[str, Json]], entries), 1):
+            label = f"{kind[:-1] if kind != 'clock' else kind} {index}"
+            missing = [k for k in required if k not in entry]
+            if missing:
+                return f"{label} lacks {', '.join(missing)}"
+            if not any(k in entry for k in either):
+                return f"{label} has neither {' nor '.join(either)}"
+            if kind == "calls" and not isinstance(entry.get("args"), dict):
+                return f"call {index} args is not an object"
     for index, entry in enumerate(cast(list[dict[str, Json]], trace.get("clock") or []), 1):
         try:
             datetime.fromisoformat(str(entry.get("at")))
@@ -183,7 +201,11 @@ def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) ->
         result.reason = f"{commands[command]} does not import"
         return result
     tape = {kind: cast(list[dict[str, Json]], trace.get(kind) or []) for kind in ("reads", "calls", "clock")}
-    recorder = Recorder(redactor=Redactor(names=[], base=REPLAY_BASE), tape=tape)
+    base = replay_base(trace)
+    redactor = Redactor(base=base)
+    recorder = Recorder(redactor=redactor, tape=tape)
+    recorder.matcher.served = served(trace)
+    recorder.matcher.base = base
     inputs = cast(dict[str, Json], trace.get("inputs") or {})
     beyond = False
     try:
@@ -192,6 +214,7 @@ def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) ->
     except Diverged as error:
         got, difference, beyond = None, str(error), error.beyond
     result.side_effects = recorder.side_effects
+    difference = redactor.text(difference) if difference is not None else None
     if difference is None:
         result.status = PASS
     elif polarity == "positive" or not moved_on(trace, got, beyond):
@@ -200,6 +223,23 @@ def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) ->
         result.status = CHANGED
         result.reason = f"the build no longer repeats this recorded {trace.get('outcome')}: {difference}"
     return result
+
+
+def replay_base(trace: dict[str, Json]) -> int:
+    numbers = [int(m[0][1:-1].rsplit("-", 1)[1]) for m in PLACEHOLDER.finditer(flatten(trace))]
+    base = REPLAY_BASE
+    while numbers and max(numbers) >= base:
+        base *= 10
+    return base
+
+
+def served(trace: dict[str, Json]) -> set[str]:
+    given: list[Json] = [trace.get("inputs")]
+    for entry in cast(list[dict[str, Json]], trace.get("reads") or []):
+        given += [entry.get("value"), entry.get("error")]
+    for entry in cast(list[dict[str, Json]], trace.get("calls") or []):
+        given += [entry.get("result"), entry.get("error")]
+    return set(PLACEHOLDER.findall(flatten(cast(Json, given))))
 
 
 def moved_on(trace: dict[str, Json], got: Outcome | None, beyond: bool) -> bool:

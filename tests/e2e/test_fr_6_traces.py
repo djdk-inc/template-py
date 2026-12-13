@@ -2,8 +2,9 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[2]
 TRACES = ROOT / "src" / "python" / "traces"
@@ -32,7 +33,7 @@ def order(rec: Recorder, customer_email: str, item: str, qty: int) -> dict[str, 
         raise LookupError(f"only {stock['left']} {item} left")
     receipt = rec.call("cart.add", {"item": item, "qty": qty, "email": customer_email},
         lambda: open("side-effects.log", "a").write(item + "\\n") and {"ok": True, "code": "482913"})
-    print(f"added {qty} x {item} at {stock['price']} for {contact['note']} code 482913 at 05:42")
+    print(f"added {qty} x {item} at {stock['price']} for {contact['note']} code 771204 at 05:42")
     return {"item": item, "qty": qty, "receipt": receipt, "day": when.date().isoformat(),
         "card": "4111 1111 1111 1111", "token": "Bearer qx_demo_9aZ2kQ81mXc7Lr4tVb6NpWq3Ey5Hs0Ud"}
 """
@@ -312,8 +313,9 @@ def test_fr_6_late_learned_names_and_sentence_addresses_keep_one_placeholder(tmp
         )
         trace = json.loads(Path(done.stdout.strip().splitlines()[-1]).read_text(encoding="utf-8"))
         text = json.dumps(trace)
-        assert [part for part in ("Marisol", "Fujimori", "8653", "cust-4471") if part in text] == []
-        assert trace["redacted"]["name"] == 2 and trace["redacted"]["address"] == 1, trace["redacted"]
+        assert [part for part in ("Marisol", "Fujimori", "8653") if part in text] == []
+        assert trace["inputs"]["customer"] == "cust-4471"
+        assert trace["redacted"]["name"] == 1 and trace["redacted"]["address"] == 1, trace["redacted"]
         replayed = subprocess.run(
             [sys.executable, str(TRACES), "replay", "--json"],
             cwd=tmp_path,
@@ -337,8 +339,70 @@ LEAKS = [
     ("1420 Pine Street, Seattle, WA 98101.", "98101"),
     ("aws " + "/".join(["wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"]) + " here", "wJalrXUtnFEMI"),
     ("slack " + "-".join(["xoxb", "1234567890", "1234567890123", "AbCdEfGhIjKl"]), "1234567890123"),
+    ("Your verification code is 482-913", "482-913"),
+    ("482913 is your Microsoft account security code", "482913"),
+    ("Enter 482913 to verify your account", "482913"),
+    ("Use 7731 as your door PIN", "7731"),
+    ("Your code: 4 8 2 9 1 3", "4 8 2 9 1 3"),
+    ("Phone:206-555-0142", "555-0142"),
+    ("tel:2065550142", "2065550142"),
+    ("contacts/2065550142", "2065550142"),
+    ("call 0044 20 7946 0958", "7946"),
+    ("call 020 7946 0958", "7946"),
+    ("ship to 1420 Pine Street Seattle WA 98101", "1420 Pine"),
+    ("Deliver to 742 Evergreen Terrace Springfield", "742 Evergreen"),
+    ("220 Elm Street\nSpringfield, IL 62704", "220 Elm"),
+    ("deliver to 55 oak st apt 4, portland or 97201", "55 oak"),
+    ("34786 harbor ln #441 wa 98402", "34786 harbor"),
+    ("1200 Broadway, Seattle, WA 98122", "1200 Broadway"),
+    ("PO Box 4821, Tacoma WA", "4821"),
+    ("password: Tr0ub4dor&3", "Tr0ub4dor"),
+    ("token " + "-".join(["glpat", "x8Kq_2mZpL", "9vRtYw3nB"]), "9vRtYw3nB"),
+    ("key " + "_".join(["sk", "live", "51HxYzAbCdEfGh1234"]), "51HxYzAbCdEfGh1234"),
+    ("GET /contacts?email=avery.q%40example.org", "avery.q"),
+    ("amex 3483-646342-06974", "646342"),
 ]
-KEPT = ["buy 12 Pack Dr Pepper and 2 Kirkland Trail Mix", "12 eggs at $12.99, ready 12:30", "epoch 1765600000"]
+KEPT = [
+    "buy 12 Pack Dr Pepper and 2 Kirkland Trail Mix",
+    "12 eggs at $12.99, ready 12:30",
+    "epoch 1765600000",
+    "Starbucks 2 Pike Place",
+    "4 Pack Froot Loop",
+    "epoch ms 1765600000004",
+    "promo code SAVE10 applied",
+    "Error code 4041 from api",
+    "status code 2001",
+]
+KEPT_RECORDS = [
+    {"status_code": 200, "body": "ok"},
+    {"usage": {"input_tokens": 1532, "output_tokens": 210}, "max_tokens": 1024},
+    {"currency_code": "USD", "price": "12.99 USD"},
+    {"country_code": "US", "label": "Made in US"},
+    {"cell": "B2", "range": "A1:B2"},
+    {"package_manager": "bun", "cmd": "bun test"},
+    {"parent": "work", "path": "work/traces/x.json"},
+    {"user": "bot", "msg": "bot said hi"},
+    {"name": "Trader Joe's", "phone": "", "note": "Trader Joe's Trail Mix"},
+    {"auth": "ok", "pin": 1, "sessions": 4},
+]
+NAMED_RECORDS = [
+    ({"recipients": ["Kwame Mensah", "Ana Lima"]}, ["Kwame", "Lima"]),
+    ({"passengers": [{"first": "Kwame", "last": "Mensah"}]}, ["Kwame", "Mensah"]),
+    ({"customer": {"name": "Kwame Mensah", "tier": "gold"}}, ["Mensah"]),
+    (
+        {"shipToName": "Kwame Mensah", "doctor_name": "Priya Raman", "tenant": "Esme Haddad"},
+        ["Mensah", "Raman", "Haddad"],
+    ),
+    (
+        {"cvv": "123", "card_exp": "12/27", "signingKey": "Zr8kqLm2", "pwd": "hunter2!"},
+        ["123", "12/27", "Zr8kqLm2", "hunter2"],
+    ),
+    ({"ssn": "123-45-6789", "dob": "1988-04-12"}, ["6789", "1988-04-12"]),
+    (
+        {"name": "Kwame Mensah", "email": "k@x.org", "notes": ["Kwame: late", "Dear Mensah:", "re:Kwame", "Kwame_M"]},
+        ["Kwame", "Mensah"],
+    ),
+]
 
 
 def test_fr_6_redaction_covers_common_shapes_and_keeps_plain_values() -> None:
@@ -351,17 +415,44 @@ def test_fr_6_redaction_covers_common_shapes_and_keeps_plain_values() -> None:
     record: dict[str, Json] = {
         "customer_name": "Avery Quinlan",
         "contactName": "Li Wu",
-        "accessToken": "abc",
-        "X-Api-Key": "k1",
-        "userPassword": "pw",
+        "accessToken": "tok-81fa",
+        "X-Api-Key": "key-7c2d",
+        "userPassword": "plum-tree",
         "customer": "12",
         "note": "Hi Avery, Li and Wu said 12 eggs at $12.99",
     }
     redacted = json.dumps(Redactor(names=[]).value(record))
-    assert [v for v in ("Avery", "Quinlan", "Li ", "Wu ", '"abc"', '"k1"', '"pw"') if v in redacted] == []
+    assert [v for v in ("Avery", "Quinlan", "Li ", "Wu ", "tok-81fa", "key-7c2d", "plum-tree") if v in redacted] == []
     assert "$12.99" in redacted and '"customer": "12"' in redacted
     mail = json.dumps(Redactor(names=[]).value({"to": "Mary-Kate O'Neil", "subject": "hi", "body": "Dear Mary-Kate"}))
     assert "Mary" not in mail and "Neil" not in mail
+    assert [r for r in KEPT_RECORDS if Redactor(names=[]).value(cast(Json, r)) != r] == []
+    for named, secrets in NAMED_RECORDS:
+        shown = json.dumps(Redactor(names=[]).value(cast(Json, named)))
+        assert [v for v in secrets if v in shown] == [], shown
+    assert "David" not in str(Redactor(names=["David"]).text("Morning, David: 3 items"))
+
+
+def test_fr_6_redaction_time_grows_about_linearly_with_learned_people() -> None:
+    sys.path.insert(0, str(ROOT / "src" / "python"))
+    from traces.redact import Json, Redactor
+
+    def cost(people: int) -> float:
+        redactor = Redactor(names=[])
+        start = time.perf_counter()
+        for i in range(people):
+            tag = "".join(chr(97 + int(d)) for d in str(i))
+            record: dict[str, Json] = {
+                "name": f"Kwame{tag} Mensah{tag}",
+                "email": f"u{i}@example.org",
+                "note": "Trail Mix " * 5,
+            }
+            redactor.value(record)
+            redactor.text(f"Hi Kwame{tag}, your order of Trail Mix shipped")
+        return time.perf_counter() - start
+
+    small, large = cost(200), cost(800)
+    assert large < max(small, 0.05) * 12
 
 
 EDGES = """
@@ -474,3 +565,126 @@ def test_fr_6_corrupt_bodies_nested_versions_and_negative_regressions(tmp_path: 
     product = tmp / "PRODUCT.md"
     product.write_text(EDGE_PRODUCT.replace("**Version:** 1", "**Version:** 2"), encoding="utf-8")
     assert statuses(traces(tmp, "replay", "--json"))[0] == "RE-RECORD"
+
+
+WIRE = """
+from traces import Recorder
+
+SUPPORT = "help@shop.example"
+HOUSE_CARD = "4111 1111 1111 1111"
+
+
+def mail(rec: Recorder) -> str:
+    c = rec.read("crm", "contacts/k1", lambda: {"name": "Kwame Mensah", "email": "kwame.m@example.net"})
+    rec.call("mail.send", {"to": c["email"], "subject": "Order"}, lambda: {"ok": True})
+    return "sent"
+
+
+def charge(rec: Recorder) -> str:
+    p = rec.read("crm", "customers/c1", lambda: {"card": "4539 1488 0343 6467"})
+    rec.call("pay.charge", {"card": p["card"], "amount": "$12.99"}, lambda: {"ok": True})
+    return "charged"
+
+
+def fetch(rec: Recorder) -> str:
+    vault = {"accessToken": "tok" + "A_9f8e7d6c5b4a", "refreshToken": "tok" + "R_1a2b3c4d5e6f"}
+    cfg = rec.read("vault", "cfg", lambda: vault)
+    rec.call("http.get", {"headers": {"Authorization": f"Bearer {cfg['accessToken']}"}}, lambda: {"ok": True})
+    return "fetched"
+
+
+def model(rec: Recorder) -> str:
+    r = rec.call("model.complete", {"max_tokens": 512}, lambda: {"usage": {"input_tokens": 1532, "output_tokens": 210}})
+    s = rec.call("http.post", {"url": "https://api.example.com/cart"}, lambda: {"status_code": 200})
+    ev = rec.read("api", "events/last", lambda: {"ts_ms": "1765600000001"})
+    if s["status_code"] != 200:
+        raise RuntimeError("cart refused")
+    print(f"used {r['usage']['input_tokens'] + r['usage']['output_tokens']} tokens, {int(ev['ts_ms']) % 1000} ms")
+    return "ok"
+
+
+def ship(rec: Recorder) -> str:
+    o = rec.read("store", "orders/o-17", lambda: {"ok": False})
+    if not o["ok"]:
+        raise LookupError("order not found")
+    when = rec.now()
+    rec.call("ship.create", {"at": when.isoformat()}, lambda: {"ok": True})
+    return "shipped"
+
+
+def bulk(rec: Recorder) -> int:
+    for i in range(1200):
+        tag = "".join(chr(97 + int(d)) for d in str(i))
+        who = rec.read("crm", f"contacts/{i}", lambda tag=tag, i=i: {"name": f"Kwame{tag} M", "email": f"u{i}@x.org"})
+        rec.call("mail.send", {"to": who["email"], "body": f"Hi {who['name'].split()[0]}"}, lambda: {"ok": True})
+    return 1200
+"""
+WIRED = ("mail", "charge", "fetch", "model", "ship", "bulk")
+
+
+def wire_project(tmp: Path) -> Path:
+    commands = "".join(f'{name} = "wire:{name}"\n' for name in WIRED)
+    (tmp / "pyproject.toml").write_text(
+        '[project]\nname = "wire"\nversion = "0.1.0"\n\n[tool.traces]\ndir = "traces"\n\n'
+        f"[tool.traces.commands]\n{commands}",
+        encoding="utf-8",
+    )
+    (tmp / "wire.py").write_text(WIRE, encoding="utf-8")
+    for name in WIRED:
+        script = f"import wire\nfrom traces import run\nrun({name!r}, wire.{name}, {{}})\n"
+        subprocess.run([sys.executable, "-c", script], cwd=tmp, env=env(), capture_output=True, text=True, check=False)
+    return tmp
+
+
+def by_command(done: subprocess.CompletedProcess[str]) -> dict[str, str]:
+    return {r["command"]: r["status"] for r in json.loads(done.stdout)["results"]}
+
+
+def test_fr_6_a_new_value_in_place_of_a_personal_one_fails_and_plain_numbers_replay(tmp_path: Path) -> None:
+    tmp = wire_project(tmp_path)
+    text = "".join(p.read_text(encoding="utf-8") for p in (tmp / "traces").iterdir())
+    assert "1532" in text and '"status_code": 200' in text and "1765600000001" in text
+    assert by_command(traces(tmp, "replay", "--json")) == dict.fromkeys(WIRED, "PASS")
+    wire = tmp / "wire.py"
+    wire.write_text(
+        WIRE.replace('{"to": c["email"],', '{"to": SUPPORT,')
+        .replace('{"card": p["card"],', '{"card": HOUSE_CARD,')
+        .replace("f\"Bearer {cfg['accessToken']}\"", "f\"Token {cfg['refreshToken']}\"")
+        .replace('    if not o["ok"]:', "    if False:"),
+        encoding="utf-8",
+    )
+    got = by_command(traces(tmp, "replay", "--json"))
+    assert got == {**dict.fromkeys(WIRED, "PASS"), "mail": "FAIL", "charge": "FAIL", "fetch": "FAIL", "ship": "CHANGED"}
+
+
+def test_fr_6_damaged_entries_are_not_replayable(tmp_path: Path) -> None:
+    tmp = wire_project(tmp_path)
+    path = next(p for p in (tmp / "traces").iterdir() if '"command": "mail"' in p.read_text(encoding="utf-8"))
+    trace = json.loads(path.read_text(encoding="utf-8"))
+    path.unlink()
+    damage: list[tuple[str, Any]] = [
+        ("reads", [{}]),
+        ("calls", [{"args": {}, "result": {}}]),
+        ("reads", [{"source": "crm", "key": "k"}]),
+        ("frs", ["FR-1"]),
+        ("calls", [{"tool": "t", "args": "x", "result": {}}]),
+        ("clock", [{}]),
+    ]
+    for index, (field, broken) in enumerate(damage):
+        (tmp / "traces" / f"broken-{index}.json").write_text(json.dumps({**trace, field: broken}), encoding="utf-8")
+    done = traces(tmp, "replay", "--json")
+    results = json.loads(done.stdout)["results"]
+    assert sorted(r["status"] for r in results if r["command"] == "mail") == ["NOT-REPLAYABLE"] * len(damage)
+    assert done.returncode == 0
+
+
+def test_fr_6_mining_again_into_the_same_folder_keeps_one_case_per_run(tmp_path: Path) -> None:
+    tmp = project(tmp_path)
+    past = tmp / "past"
+    past.mkdir()
+    run = {"command": "order", "label": "positive", "why": "ended ok", "frs": ["FR-1"], "why_not": "no screens"}
+    (tmp / "miner.py").write_text(MINER, encoding="utf-8")
+    for name in ("2026-11-03-mail", "2026-11-02-mail"):
+        (past / f"{name}.json").write_text(json.dumps(run), encoding="utf-8")
+        assert traces(tmp, "mine", "past", "--adapter", "miner:adapt", "--out", "mined").returncode == 0
+    assert len(list((tmp / "mined").glob("*.json"))) == 2

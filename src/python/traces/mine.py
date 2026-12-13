@@ -55,6 +55,10 @@ def document(item: Mined) -> dict[str, Json]:
 
 def mine(source: Path, adapter: Callable[[Path], Iterable[Mined | dict[str, Any]]], out: Path) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("*.json"):
+        found = load(old)
+        if found is not None and found.get("build") == "mined":
+            old.unlink()
     written: list[Path] = []
     seen: set[str] = set()
     for index, found in enumerate(adapter(source), 1):

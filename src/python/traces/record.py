@@ -140,6 +140,8 @@ def plain(value: object) -> Json:
 @dataclass
 class Matcher:
     binding: dict[str, str] = field(default_factory=lambda: {})
+    base: int = REPLAY_BASE
+    served: set[str] = field(default_factory=lambda: set())
 
     def same(self, built: Json, recorded: Json) -> bool:
         trial = dict(self.binding)
@@ -169,10 +171,15 @@ class Matcher:
                     return False
                 continue
             kind, number = a[1:-1].rsplit("-", 1)
-            if int(number) <= REPLAY_BASE:
+            if int(number) <= self.base:
                 if a != b:
                     return False
-            elif not b.startswith(f"<{kind}-") or trial.get(a, b) != b or (a not in trial and b in trial.values()):
+            elif (
+                not b.startswith(f"<{kind}-")
+                or b in self.served
+                or trial.get(a, b) != b
+                or (a not in trial and b in trial.values())
+            ):
                 return False
             else:
                 trial[a] = b
@@ -243,7 +250,7 @@ class Recorder:
             recorded = self.tape.get("clock", [])
             index = len(self.clock)
             if index >= len(recorded):
-                raise Diverged(f"clock {index + 1}: the build read the clock more often than the trace")
+                raise Diverged(f"clock {index + 1}: the build read the clock more often than the trace", True)
             self.clock.append(recorded[index])
             return datetime.fromisoformat(str(recorded[index]["at"]))
         moment = datetime.now(UTC)
