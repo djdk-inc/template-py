@@ -305,7 +305,7 @@ def served(trace: dict[str, Json]) -> set[str]:
 def moved_on(trace: dict[str, Json], got: Outcome | None, beyond: bool, recorder: Recorder) -> bool:
     if got is None:
         return beyond and all(
-            len(getattr(recorder, kind)) >= len(trace_list(trace, kind)) for kind in ("reads", "calls")
+            len(getattr(recorder, kind)) >= len(trace_list(trace, kind)) for kind in ("reads", "calls", "clock")
         )
     if got.status == "crash" and trace.get("outcome") != "crash":
         return False

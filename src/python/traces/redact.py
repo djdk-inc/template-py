@@ -34,6 +34,12 @@ MAX_DEPTH = 200
 REPLAY_BASE = 1000
 NOT_SECRET_WORDS = {"none", "null", "true", "false", "bearer", "basic", "token", "redacted", "unset", "empty"}
 
+DOCUMENT_PARENTS = re.compile(r"(?:^|_)(?:(?:identity_|travel_)?documents?|passports?|ids)$")
+LOYALTY_PARENTS = re.compile(
+    r"(?:^|_)(?:loyalty(?:_?(?:programs?|numbers?|accounts?))?|frequent_?flyers?|rewards|memberships?)$"
+)
+DOCUMENT_FIELDS = {"number", "unique_identifier", "document_number", "value", "member_id", "membership_number", "id"}
+LOGIN_SIBLINGS = {"user", "username", "user_name", "login", "userid", "user_id"}
 SECRET_KEYS = re.compile(
     r"(?:^|_)(?:password|passwd|pwd|passphrase|passcode|secret|token|api_?key|authorization|auth|cookie|session|"
     r"credential|(?:private|signing|stripe|access|secret|encryption|client|master|license)_?key|client_?secret)s?$"
@@ -50,7 +56,11 @@ CARD_KEYS = re.compile(
 ID_KEYS = re.compile(
     r"(?:^|_)(?:ssn|sin|social_?security(?:_?number)?|passport(?:_?number|_?no)?|national_?id|tax_?id|tin|"
     r"drivers?_?licen[cs]e(?:_?(?:number|no))?|dl_?number|licen[cs]e_?number|dob|date_?of_?birth|birth_?date|birthday|"
-    r"(?:bank_?)?account_?(?:number|no)|bank_?account|routing_?(?:number|no)?|aba|iban|sort_?code|bsb)$"
+    r"(?:bank_?)?account_?(?:number|no)|bank_?account|routing_?(?:number|no)?|aba|iban|sort_?code|bsb|"
+    r"acct(?:_?(?:number|no|num))?|born_?on|unique_identifier|document_?(?:number|no)|passport_?id|"
+    r"known_?traveler(?:_?(?:number|no|id))?|ktn|redress(?:_?(?:number|no))?|"
+    r"frequent_?flyer(?:_?(?:number|no|id))?|loyalty_?(?:number|no|id)|membership_?(?:number|no)|"
+    r"aadhaa?r(?:_?(?:number|no))?|cpf|cnpj|nric|nino|pesel|curp|dni|nie|bsn|personnummer|codice_?fiscale|ssn_?last4)$"
 )
 PEOPLE = (
     r"contact|recipient|sender|customer|client|driver|courier|owner|guest|attendee|passenger|traveler|traveller|"
@@ -61,14 +71,16 @@ PEOPLE = (
     r"recipient|consignee|insured|subscriber|claimant|resident|occupant|caregiver|attorney|lawyer|witness|"
     r"ship_?to|bill_?to|deliver_?to|addressee|emergency_?contact|next_?of_?kin|who|provider|clinician|therapist|"
     r"technician|sales_?rep|rep|instructor|worker|pcp|shopper|dasher|staff|surgeon|pharmacist|counselor|counsellor|"
-    r"hygienist|dietitian|tutor|cleaner|nanny|sitter|walker|plumber|electrician|contractor|handyman|stylist|trainer"
+    r"hygienist|dietitian|tutor|cleaner|nanny|sitter|walker|plumber|electrician|contractor|handyman|stylist|trainer|"
+    r"supervisor|reports_?to|approver|candidate|booker|pax|interviewer|recruiter|referrer|referee|mentor|mentee|"
+    r"hiring_?manager|line_?manager|delegate|chaperone|companion|lead_?passenger"
 )
 NAME_KEYS = re.compile(
     rf"(?:^|_)(?:(?:{PEOPLE})s?(?:_?(?:name|names|full_?name|first_?name|last_?name))?|"
-    r"(?:first|last|full|given|family|middle|maiden|nick|display|legal|preferred|real|sur)_?name|names|username|"
+    r"(?:first|last|full|given|family|middle|maiden|nick|display|legal|preferred|real|sur|fore)_?name|names|username|"
     r"attn|signed_?by|name_?on_?card)$"
 )
-EXPLICIT_NAME_KEYS = re.compile(r"(?:^|_)(?:(?:first|last|full|given|family|middle|sur)_?name|surname)$")
+EXPLICIT_NAME_KEYS = re.compile(r"(?:^|_)(?:(?:first|last|full|given|family|middle|sur|fore)_?name|surname|forename)$")
 LOGIN_KEYS = re.compile(r"(?:^|_)(?:username|user_?name|login|handle|nick_?name|display_?name)$")
 NOT_NAME_KEYS = re.compile(
     r"(?:file|tab|sheet|product|item|store|app|step|command|tool|event|kind|host|package|model|branch|repo|"
@@ -99,7 +111,8 @@ BUSINESS_NAME = re.compile(
     r"(?:\w['\u2019]s\b|\b(?:Inc|LLC|Ltd|Co|Corp|Market|Store|Shop|Cafe|Restaurant|Bakery|Grocery|Pharmacy|"
     r"Bank|Hotel|Foods|Supermarket|Deli|Bar|Grill|Kitchen|Salon|Clinic|Hospital)\b)"
 )
-PART_KEYS = {"first", "last", "given", "family", "surname", "middle"}
+PART_KEYS = {"first", "last", "given", "family", "surname", "middle", "forename"}
+GDS_NAME = re.compile(r"[A-Z][A-Z'-]+(?: [A-Z][A-Z'-]+)*/[A-Z][A-Z'-]+(?: [A-Z][A-Z'-]+)*")
 BUSINESS_KEYS = {"hours", "website", "url", "category", "store_id", "place_id", "rating", "menu", "price_level"}
 
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+(?:@|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?![\w-])")
@@ -149,6 +162,19 @@ LOWER_ADDRESS = re.compile(
     r"court|ct|place|pl|parkway|pkwy|terrace|crescent|way|dr|cir|circle|trl|trail|hwy|highway)\b\.?"
     r"(?:,?\s*(?:#|apt\.?|unit|suite|ste\.?)\s*[\w-]+)?(?:,?\s+[a-z]+(?:\s[a-z]+)?,?\s+[a-z]{2}(?:\s+\d{5})?(?!\w))?"
 )
+UK_POSTCODE = r"[A-Z]{1,2}\d[A-Z\d]?[ \t]?\d[A-Z]{2}"
+UK_ADDRESS = re.compile(
+    rf"(?<![\w$.])\d{{1,5}}[A-Za-z]?[ \t]+[A-Z][a-z]+(?:[ \t][A-Z][a-z]+){{0,2}},[ \t]*"
+    rf"[A-Z][a-z]+(?:[ \t][A-Z][a-z]+){{0,2}},?[ \t]+{UK_POSTCODE}(?![\w-])"
+)
+IN_ADDRESS = re.compile(
+    r"(?i:\b(?:flat|apartment|apt|house|door|plot|villa)\b\.?[ \t]*(?:no\.?[ \t]*)?)\d+[A-Za-z]?(?:-\d+)?,"
+    r"(?:[ \t]*[^,\n]{2,40},){1,5}[ \t]*[A-Z][a-z]+(?:[ \t][A-Z][a-z]+)?[ \t]*[-\u2013]?[ \t]*\d{6}(?!\d)"
+)
+SSR_DOCS = re.compile(
+    r"(?i)(\bSSR[ \t]+DOCS[ \t]+\S+[ \t]+\S+[ \t]+[A-Z]/[A-Z]{3}/)([A-Z0-9]+)(/[A-Z]{3}/)(\d{2}[A-Z]{3}\d{2})"
+    r"(/[MFU]I?/\d{2}[A-Z]{3}\d{2}/)([^\s/]+)(/)([^\s/]+)"
+)
 PO_BOX = re.compile(r"(?i)\bP\.?\s?O\.?\s+Box\s+\d+")
 CODE_WORDS = (
     r"code|otp|pin|passcode|verification|one[- ]time|security code|2fa|mfa|combo|lockbox|"
@@ -156,13 +182,17 @@ CODE_WORDS = (
     r"anmeldecode|verifizierungscode|zugangscode|código|codigo|codice|kod|код|코드|인증번호"
 )
 CJK_CODE_WORDS = r"認証コード|確認コード|ワンタイムパスワード|コード|验证码|驗證碼|校验码"
-NOT_CODE_WORDS = r"(?:promo|coupon|discount|error|status|zip|area|country|currency|product|item|exit|http|tax|postal)"
+NOT_CODE_WORDS = (
+    r"(?:promo|coupon|discount|error|status|zip|area|country|currency|product|item|exit|http|tax|postal|"
+    r"confirmation|booking|reservation|order|tracking|reference|discount|airport|fare|class|seat)"
+)
 CODE_VALUE = (
     r"(?:\d{2}(?:-\d{2}){2,3}(?![\d-])|\d{3}[- ]\d{3}|(?=[A-Z0-9-]*\d)[A-Z0-9]{3}-[A-Z0-9]{3,4}(?![\w-])|"
     r"(?:\d ){3,7}\d|\d{2}(?: \d{2}){2,3}(?!\d)|\d{4,8}|(?=[A-Z0-9]*\d)[A-Z0-9]{6,8})"
 )
 CODE = re.compile(
-    rf"(?i)((?:\b(?:{CODE_WORDS})\b|{CJK_CODE_WORDS})(?:<[^>\n]{{0,20}}>|[^\d<]){{0,60}}?)(?<![\d$.])({CODE_VALUE})(?!\d|\.\d|[A-Za-z])"
+    rf"(?i)((?:\b(?:{CODE_WORDS})\b|{CJK_CODE_WORDS})(?:<(?!code-|card-)[^>\n]{{0,20}}>|(?![.!?]\s)[^\d<]){{0,60}}?)"
+    rf"(?<![\d$.])({CODE_VALUE})(?!\d|\.\d|[A-Za-z])"
 )
 CODE_FIRST = re.compile(
     rf"(?i)(?<![\d$.])(\d{{3}}[- ]\d{{3}}|\d{{4,8}})(?!\d|\.\d)"
@@ -176,6 +206,10 @@ PASSWORD_TEXT = re.compile(
     r"(?i)((?<![^\W_])(?:password|passwd|pwd|pw|passphrase|pin)(?:\"?\s*[:=]\s*\"?"
     r"|\s+(?:is|was)\s+(?:(?:set|changed|reset)\s+to\s+)?|\s+(?:set|changed|reset)\s+to\s+"
     r"|\s+(?=[^\s,;\"]*\d)(?=[^\s,;\"]*[A-Za-z])))(?!is\b|was\b|not\b|set\b)([^\s,;\"]+)"
+)
+SECRET_ASSIGN = re.compile(
+    r"(?i)(\b(?:client_?secret|api_?key|apikey|app_?secret|access_?token|refresh_?token|auth_?token|secret_?key|"
+    r"private_?key|secret)\s*[=:]\s*\"?)(?!(?:none|null|true|false|unset|empty|redacted)\b)([^\s,;&\"'<>]{6,})"
 )
 SSN = re.compile(r"(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])|(?<!\d)(?<!\d )\d{3} \d{2} \d{4}(?!\d| \d)")
 URL_PASSWORD = re.compile(r"(://[^:/\s@<>]+:)([^@/\s<>]+)(?=@)")
@@ -207,7 +241,8 @@ ADDRESS_REMNANT = re.compile(
 )
 ACCOUNT_TEXT = re.compile(r"(?i)\b((?:bank |checking |savings )?account\s*[:#]?\s*)(\d{8,17})(?!\d)")
 LOCAL_PHONE = re.compile(
-    r"(?i)(\b(?:call|text|phone|tel|cell|mobile|ph)\b\.?:?\s*(?:me\s+)?(?:at\s+|on\s+)?)(\d{3}-\d{4})(?![\w-])"
+    r"(?i)(\b(?:call|text|phone|tel|cell|mobile|ph|whatsapp)\b\.?:?\s*(?:me\s+)?(?:at\s+|on\s+)?)"
+    r"(\d{3}-\d{4}|[6-9]\d{4}[ -]?\d{5})(?![\w-])"
 )
 UNIT_START = re.compile(r",\s*(?:#|Apt\b|Apartment\b|Unit\b|Suite\b|Ste\b|Fl\b|Floor\b)", re.IGNORECASE)
 CITY_STATE = re.compile(
@@ -224,7 +259,9 @@ ID_TEXT = re.compile(
     r"passport(?: number| no\.?| #)?|date of birth|DOB|born(?: on)?|"
     r"(?:bank )?account(?: number| no\.?| #)|acct(?: #| no\.?)?|routing(?: number| no\.?)?|ABA|sort code|IBAN|"
     r"national insurance(?: number)?|NI number|tax id|TIN|ITIN|EIN|driver'?s? licen[cs]e(?: number| no\.?| #)?|"
-    r"DL ?(?:#|number|no\.?))\s*[:#]?\s*)"
+    r"DL ?(?:#|number|no\.?)|known traveler(?: number| no\.?| #)?|KTN|redress(?: number| no\.?| #)?|"
+    r"frequent flyer(?: number| no\.?| #)?|loyalty(?: number| no\.?| #)|member(?:ship)? (?:number|no\.?|#)|"
+    r"Aadhaa?r|CPF|CNPJ|NRIC|PESEL|CURP|DNI)(?![^\W\d_])\s*[:#]?\s*)"
     r"([A-Z0-9](?:[A-Z0-9./-]| (?=[A-Z0-9]*\d)){3,22}[A-Z0-9])"
 )
 DATE_WORDS = r"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
@@ -385,6 +422,10 @@ def shaped(kind: str, text: str, name: str) -> bool:
         return len(text) >= 4 and text.strip().lower() not in NOT_SECRET_WORDS
     if kind == "id":
         return digits >= 4 or (digits >= 1 and len(text.strip()) >= 6 and not re.search(r"\s", text.strip()))
+    if GDS_NAME.fullmatch(text.strip()):
+        return True
+    if digits and not LOGIN_KEYS.search(name):
+        return False
     if GENERIC_NAME_KEY.search(name) and not NAME_KEYS.search(name):
         return person_shaped(text.strip())
     letters = re.search(r"[^\W\d_]", text)
@@ -565,8 +606,11 @@ class Redactor:
         text = self.sub(KNOWN_TOKENS, lambda m: self.learn("secret", m[0]), text)
         text = self.sub(AWS_SECRET, self.aws, text)
         text = self.sub(PASSWORD_TEXT, lambda m: m[1] + self.learn("secret", m[2]), text)
+        text = self.sub(SECRET_ASSIGN, lambda m: m[1] + self.learn("secret", m[2]), text, value=2)
+        text = self.sub(SSR_DOCS, self.ssr_docs, text)
         text = self.sub(URL_PASSWORD, lambda m: m[1] + self.learn("secret", m[2]), text)
         text = self.sub(EMAIL, lambda m: self.learn("email", m[0]), text)
+        text = self.sub(CARD, self.card, text)
         text = self.sub(CODE, self.code, text, value=2)
         text = self.sub(CODE_FIRST, lambda m: self.learn("code", m[1]), text)
         text = self.sub(CODE_ENTER, lambda m: m[1] + self.learn("code", m[2]), text, value=2)
@@ -585,6 +629,8 @@ class Redactor:
         text = self.sub(LOWER_ADDRESS, self.address, text)
         text = self.sub(EU_ADDRESS, lambda m: self.learn("address", m[0]), text)
         text = self.sub(JP_ADDRESS, lambda m: self.learn("address", m[0]), text)
+        text = self.sub(UK_ADDRESS, self.address, text)
+        text = self.sub(IN_ADDRESS, lambda m: self.learn("address", m[0]), text)
         text = (
             self.sub(ADDRESS_REMNANT, lambda m: m[1] + self.learn("address", m[2]), text, value=2)
             if "<address-" in text
@@ -611,6 +657,18 @@ class Redactor:
         if zip_code := ZIP_END.search(tail_text):
             tail_text = tail_text[: zip_code.start()] + self.learn("address", zip_code[0])
         return self.learn("address", street) + tail_text
+
+    def ssr_docs(self, match: re.Match[str]) -> str:
+        return (
+            match[1]
+            + self.learn("id", match[2])
+            + match[3]
+            + self.learn("id", match[4])
+            + match[5]
+            + self.learn("name", match[6])
+            + match[7]
+            + self.learn("name", match[8])
+        )
 
     def id_text(self, match: re.Match[str]) -> str:
         return match[1] + self.learn("id", match[2]) if sum(c.isdigit() for c in match[2]) >= 4 else match[0]
@@ -667,7 +725,8 @@ class Redactor:
     def card(self, match: re.Match[str]) -> str:
         digits = re.sub(r"\D", "", match[0])
         separated = digits != match[0]
-        fits = len(digits) in (15, 16) or (separated and 13 <= len(digits) <= 19)
+        diners = len(digits) == 14 and digits[:2] in ("30", "36", "38", "39")
+        fits = len(digits) in (15, 16) or diners or (separated and 13 <= len(digits) <= 19)
         return self.learn("card", digits) if fits and luhn(digits) else match[0]
 
     def kind_of(self, name: str) -> str | None:
@@ -774,14 +833,33 @@ class Redactor:
             for k, v in value.items():
                 self.keyed(k, v)
             house = self.house_keys(value)
+            fixed = self.fixed_keys(value, key)
             return {
-                self.key(k): self.learn("address", str(v)) if k in house else self.value(v, k, depth + 1)
+                self.key(k): self.learn(fixed.get(k, "address"), str(v))
+                if k in house or k in fixed
+                else self.value(v, k, depth + 1)
                 for k, v in value.items()
             }
         return value
 
     def key(self, key: str) -> str:
         return key if IDENTIFIER.fullmatch(key) else self.text(key)
+
+    def fixed_keys(self, record: dict[str, Json], parent: str) -> dict[str, str]:
+        keys = {snake(k): k for k in record}
+        fixed: dict[str, str] = {}
+        if LOGIN_SIBLINGS & set(keys) and isinstance(record.get(keys.get("pass", "")), str):
+            fixed[keys["pass"]] = "secret"
+        if LOYALTY_PARENTS.search(snake(parent)):
+            for raw_key, raw in record.items():
+                if isinstance(raw, str | int) and not isinstance(raw, bool) and len(re.sub(r"\D", "", str(raw))) >= 6:
+                    fixed[raw_key] = "id"
+        if DOCUMENT_PARENTS.search(snake(parent)) or LOYALTY_PARENTS.search(snake(parent)):
+            for field_name in DOCUMENT_FIELDS & set(keys):
+                raw = record[keys[field_name]]
+                if isinstance(raw, str | int) and not isinstance(raw, bool) and shaped("id", str(raw), "id"):
+                    fixed[keys[field_name]] = "id"
+        return fixed
 
     def house_keys(self, record: dict[str, Json]) -> set[str]:
         streets = [k for k in record if STREET_KEYS.search(snake(k))]

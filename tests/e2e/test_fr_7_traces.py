@@ -1304,3 +1304,106 @@ def test_fr_7_seventh_judge_shapes_are_redacted_and_plain_values_stay() -> None:
     assert "Dr. Lee" in titled and "Priya" not in titled, titled
     cjk = shown({"customer": "李伟", "note": "李伟先生"})
     assert "李伟" not in cjk, cjk
+
+
+PAY = """
+import os
+
+
+def pay(rec, employee_id, note):
+    emp = rec.read("hris", f"employees/{employee_id}", lambda: {"bank": None})
+    if os.environ.get("MUT") == "read":
+        rec.read("hris", f"benefits/{employee_id}", lambda: {})
+    if os.environ.get("MUT") == "call":
+        rec.call("audit.log", {"employee": employee_id}, lambda: {"ok": True})
+    rec.call("email.send", {"to": "desk@hotel.example", "body": "Guest note: " + note}, lambda: {"status": 202})
+    when = rec.now()
+    if not emp["bank"]:
+        raise ValueError(f"{employee_id} has no bank on file")
+    return {"paid": when.isoformat()}
+"""
+
+PAY_RECORD = """
+from traces import run
+from pay import pay
+note = "Your verification code is 482913. Bill the room to card 6011-5079-7796-3071 exp 08/27."
+run("pay", pay, {"employee_id": "E-1001", "note": note}, frs=["FR-1"])
+"""
+
+
+def test_fr_7_an_extra_step_before_the_same_failure_fails_and_a_code_before_a_card_replays(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.traces]\ndir = "traces"\n\n[tool.traces.commands]\npay = "pay:pay"\n', encoding="utf-8"
+    )
+    (tmp_path / "PRODUCT.md").write_text("### FR-1: pay\n\n- **Version:** 1\n", encoding="utf-8")
+    (tmp_path / "pay.py").write_text(PAY, encoding="utf-8")
+    subprocess.run([sys.executable, "-c", PAY_RECORD], cwd=tmp_path, env=env(), check=True, capture_output=True)
+    text = next((tmp_path / "traces").glob("*.json")).read_text(encoding="utf-8")
+    assert "7796" not in text and "3071" not in text and "<card-1>" in text and "<card-2>-" not in text
+    assert statuses(traces(tmp_path, "replay", "--json")) == ["PASS"]
+    for mutation in ("read", "call"):
+        done = subprocess.run(
+            [sys.executable, str(TRACES), "replay", "--json"],
+            cwd=tmp_path,
+            env={**env(), "MUT": mutation},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert done.returncode == 1 and statuses(done) == ["FAIL"], done.stdout
+    missing = traces(tmp_path, "replay", str(tmp_path / "no-such-folder"))
+    assert missing.returncode == 2
+
+
+def test_fr_7_eighth_judge_shapes_are_redacted_and_plain_values_stay() -> None:
+    from traces.redact import Json, Redactor
+
+    def shown(value: object) -> str:
+        return json.dumps(Redactor(names=[]).value(cast(Json, value)), ensure_ascii=False)
+
+    record = {
+        "supervisor": "Ngozi Okafor",
+        "reports_to": "Bjorn Halvorsen",
+        "approver": "Giulia Rossi",
+        "candidate": "Ayse Demir",
+        "worker": {"forename": "Liam", "surname": "Byrne"},
+        "pax": [{"first": "Chloe", "last": "Dubois"}],
+        "booker": "Rahul Mehta",
+        "pnr_name": "MEHTA/RAHUL MR",
+        "passengers": [{"born_on": "1987-04-12", "identity_documents": [{"unique_identifier": "TK1234567"}]}],
+        "travelers": [{"documents": [{"documentType": "PASSPORT", "number": "TR8834512"}]}],
+        "loyalty": {"airline": "AS 88412077", "hotel": "490678681"},
+        "known_traveler_number": "TT4481517",
+        "direct_deposit": {"acct": "000987654321"},
+        "gds_credentials": {"user": "skylark", "pass": "Gd5Pass!"},
+        "aadhaar": "2345 6789 0123",
+        "cpf": "123.456.789-09",
+    }
+    out = shown(record)
+    planted = ["Ngozi", "Okafor", "Halvorsen", "Rossi", "Demir", "Liam", "Chloe", "Dubois", "Rahul", "MEHTA"]
+    planted += ["1987-04-12", "TK1234567", "TR8834512", "88412077", "490678681", "TT4481517", "000987654321"]
+    planted += ["Gd5Pass", "2345 6789", "123.456.789"]
+    for word in planted:
+        assert word not in out, (word, out)
+    free = [
+        "SSR DOCS NH HK1 P/JPN/TR8834512/JPN/11MAR82/M/01JAN30/WATANABE/KENJI",
+        "amadeus client_secret=" + "Vq9ZrT4m" + "Wx8KpL2n",
+        "Deliver to 77 Kingsway, Hove BN3 2WN",
+        "Flat 302, Sai Residency, 14th Cross, Indiranagar, Bengaluru 560038",
+        "Diners 36227206271667 exp 09/28",
+        "call 98765 43210",
+        "Known traveler number TT4481517",
+    ]
+    out = shown(free)
+    for word in ("TR8834512", "11MAR82", "WATANABE", "Vq9ZrT4m", "Kingsway", "BN3 2WN", "560038", "3622720"):
+        assert word not in out, (word, out)
+    for word in ("98765", "TT4481517"):
+        assert word not in out, (word, out)
+    kept = [
+        "Your Alaska confirmation code is KXM42P. Your record locator: ABC123.",
+        "Hotel in Singapore 238824. Office in Tinley Park 60477.",
+    ]
+    assert shown(kept) == json.dumps(kept)
+    assert shown({"employee": "E-49850", "customer": "CUST-4471"}) == json.dumps(
+        {"employee": "E-49850", "customer": "CUST-4471"}
+    )

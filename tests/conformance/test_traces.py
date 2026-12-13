@@ -74,3 +74,21 @@ def test_main_imports_run_from_traces_and_a_run_writes_a_redacted_trace_with_its
     trace = json.loads(text)
     assert [r["source"] for r in trace["reads"]] == ["crm"]
     assert "conformance.person" not in text and "<email-1>" in text
+
+
+def test_running_main_writes_one_trace_of_its_read(tmp_path: Path) -> None:
+    environment = {**os.environ, "TRACES_DIR": str(tmp_path), "TRACES_KEY": "conformance-only"}
+    environment["PYTHONPATH"] = str(ROOT / "src" / "python")
+    subprocess.run(
+        [sys.executable, str(ROOT / "src" / "python" / "main.py")],
+        env=environment,
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+    files = list(tmp_path.rglob("*.json"))
+    assert len(files) == 1
+    trace = json.loads(files[0].read_text(encoding="utf-8"))
+    assert trace["command"] == "main"
+    assert [r["source"] for r in trace["reads"]] == ["project"]
