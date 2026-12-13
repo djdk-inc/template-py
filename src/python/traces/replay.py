@@ -1,0 +1,185 @@
+import importlib
+import json
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import cast
+
+from traces.record import FORMAT, Diverged, Outcome, Recorder, execute
+from traces.redact import Json, Redactor
+
+PASS = "PASS"
+FAIL = "FAIL"
+RE_RECORD = "RE-RECORD"
+CHANGED = "CHANGED"
+NOT_REPLAYABLE = "NOT-REPLAYABLE"
+STATUSES = (PASS, FAIL, RE_RECORD, CHANGED, NOT_REPLAYABLE)
+
+
+@dataclass
+class Result:
+    name: str
+    status: str
+    command: str
+    polarity: str
+    frs: list[str]
+    reason: str = ""
+    side_effects: int = 0
+
+    def line(self) -> str:
+        frs = ",".join(self.frs) or "no FR"
+        tail = f": {self.reason}" if self.reason else ""
+        return f"{self.status} {self.name} {self.command} {self.polarity} [{frs}]{tail}"
+
+
+@dataclass
+class Summary:
+    results: list[Result] = field(default_factory=lambda: [])
+
+    def counts(self) -> dict[str, int]:
+        found = Counter(r.status for r in self.results)
+        return {status: found.get(status, 0) for status in STATUSES}
+
+    def by_fr(self) -> dict[str, dict[str, int]]:
+        table: dict[str, Counter[str]] = {}
+        for result in self.results:
+            for fr in result.frs or ["no FR"]:
+                table.setdefault(fr, Counter())[result.status] += 1
+        return {fr: dict(table[fr]) for fr in sorted(table, key=fr_order)}
+
+    def reasons(self, status: str) -> dict[str, int]:
+        return dict(Counter(r.reason for r in self.results if r.status == status).most_common())
+
+    def exit_code(self) -> int:
+        return 1 if any(r.status == FAIL for r in self.results) else 0
+
+    def lines(self) -> list[str]:
+        counts = self.counts()
+        total = len(self.results)
+        head = f"traces: {total} | " + " ".join(f"{status}={counts[status]}" for status in STATUSES)
+        frs = [f"{fr}: " + " ".join(f"{s}={n}" for s, n in sorted(c.items())) for fr, c in self.by_fr().items()]
+        unreplayable = [f"  {n}x {reason}" for reason, n in self.reasons(NOT_REPLAYABLE).items()]
+        return [
+            *[r.line() for r in self.results],
+            head,
+            *frs,
+            *(["not replayable, by reason:", *unreplayable] if unreplayable else []),
+        ]
+
+    def as_json(self) -> dict[str, Json]:
+        return {
+            "counts": cast(dict[str, Json], self.counts()),
+            "by_fr": cast(dict[str, Json], self.by_fr()),
+            "results": [cast(dict[str, Json], vars(r)) for r in self.results],
+        }
+
+
+def fr_order(fr: str) -> tuple[int, str]:
+    number = fr.removeprefix("FR-")
+    return (int(number), fr) if number.isdigit() else (10**9, fr)
+
+
+def load(path: Path) -> dict[str, Json] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return cast(dict[str, Json], data) if isinstance(data, dict) else None
+
+
+def resolve(spec: str) -> Callable[..., object]:
+    module, _, name = spec.partition(":")
+    return cast(Callable[..., object], getattr(importlib.import_module(module), name))
+
+
+def polarity_of(trace: dict[str, Json]) -> str:
+    mined = trace.get("mined")
+    if isinstance(mined, dict) and mined.get("polarity") in ("positive", "negative"):
+        return str(mined["polarity"])
+    return "positive" if trace.get("outcome") == "ok" else "negative"
+
+
+def stale(frs: dict[str, Json], current: dict[str, int]) -> str | None:
+    changed: list[str] = []
+    for fr, version in sorted(frs.items(), key=lambda item: fr_order(item[0])):
+        if fr not in current:
+            changed.append(f"{fr} is no longer in PRODUCT.md")
+        elif current[fr] != version:
+            changed.append(f"{fr} changed on purpose: version {version} to {current[fr]}")
+    return "; ".join(changed) or None
+
+
+def first_difference(trace: dict[str, Json], got: Outcome, recorder: Recorder) -> str | None:
+    for kind in ("reads", "calls", "clock"):
+        recorded = trace.get(kind)
+        used = len(getattr(recorder, kind))
+        total = len(recorded) if isinstance(recorded, list) else 0
+        if used != total:
+            return f"{kind}: the build used {used} of the trace's {total}"
+    pairs: list[tuple[str, Json, Json]] = [
+        ("outcome", trace.get("outcome"), got.status),
+        ("error", trace.get("error"), got.error),
+        ("result", trace.get("result"), got.result),
+        ("stdout", trace.get("stdout"), got.stdout),
+    ]
+    for name, want, have in pairs:
+        if want != have:
+            return f"{name}: the trace has {short(want)}, the build gave {short(have)}"
+    return None
+
+
+def short(value: Json) -> str:
+    text = json.dumps(value, ensure_ascii=False)
+    return text if len(text) <= 160 else text[:159] + "…"
+
+
+def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) -> Result:
+    trace = load(path)
+    name = path.stem
+    if trace is None:
+        return Result(name, NOT_REPLAYABLE, "?", "?", [], "the file is not a JSON trace")
+    command = str(trace.get("command", "?"))
+    frs_raw = trace.get("frs")
+    frs = cast(dict[str, Json], frs_raw) if isinstance(frs_raw, dict) else {}
+    polarity = polarity_of(trace)
+    result = Result(name, NOT_REPLAYABLE, command, polarity, sorted(frs, key=fr_order))
+    if trace.get("format") != FORMAT:
+        result.reason = f"format {trace.get('format')!r}, this build reads {FORMAT}"
+        return result
+    if trace.get("replayable") is False:
+        result.reason = str(trace.get("why_not") or "the mined run kept no reads or calls")
+        return result
+    if (why := stale(frs, current)) is not None:
+        result.status, result.reason = RE_RECORD, why
+        return result
+    if command not in commands:
+        result.reason = f"the build has no traced command {command!r} (pyproject [tool.traces.commands])"
+        return result
+    try:
+        function = resolve(commands[command])
+    except (ImportError, AttributeError):
+        result.reason = f"{commands[command]} does not import"
+        return result
+    tape = {kind: cast(list[dict[str, Json]], trace.get(kind) or []) for kind in ("reads", "calls", "clock")}
+    recorder = Recorder(redactor=Redactor(names=[]), tape=tape)
+    inputs = cast(dict[str, Json], trace.get("inputs") or {})
+    try:
+        got = execute(function, recorder, inputs)
+        difference = first_difference(trace, got, recorder)
+    except Diverged as error:
+        got, difference = None, str(error)
+    result.side_effects = recorder.side_effects
+    if difference is None:
+        result.status = PASS
+    elif polarity == "positive" or (got is not None and got.status == "crash" and trace.get("outcome") != "crash"):
+        result.status, result.reason = FAIL, difference
+    else:
+        result.status = CHANGED
+        result.reason = f"the build no longer repeats this recorded {trace.get('outcome')}: {difference}"
+    return result
+
+
+def replay(folder: Path, current: dict[str, int], commands: dict[str, str]) -> Summary:
+    paths = sorted(p for p in folder.rglob("*.json") if p.is_file()) if folder.is_dir() else []
+    return Summary([replay_one(path, current, commands) for path in paths])

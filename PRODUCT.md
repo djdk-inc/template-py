@@ -202,3 +202,18 @@ An agent picking up a feature request:
 - **PR:** https://github.com/djdk-inc/template-py/commit/0174ababc679a3f4c04f81e1679b158c8818442b
 - **Eval:** `tests/e2e/test_fr_4_hooks.py`
 - **Source:** the owner's report "our git hooks are broken, we should be using just lefthook", 2026-12-10
+
+### FR-6: Every run leaves a replayable trace, and traces replay as evals
+
+- **Outcome:** every run of a project made from this template writes one redacted `traces/1` trace (inputs, reads, calls, clock, output, outcome, FR ids and versions), and `traces replay` re-runs the traces against the current build in shadow mode, failing only on a real regression: a trace whose FR changed version on purpose is listed to re-record, and a recorded failure the build no longer repeats is listed as changed (development FR-15 to FR-18, directive 38).
+- **Version:** 1
+- **Workflow:** command runs through `traces.run` → reads, calls and clock go through the recorder → redacted at capture → `[tool.traces] dir` → `traces replay` in the evals and on the real corpus → `traces mine --adapter` for runs from before.
+- **Acceptance:**
+  - A run, failed or not, leaves one trace with its reads, calls, clock and FRs, and no planted name, email, phone number, street address, code, card number or secret.
+  - An unchanged build passes every trace without running a side effect; a changed call fails naming the first divergence.
+  - Raising an FR's `**Version:**` turns only its traces into re-record; an unknown format or missing command is not replayable; a fixed failure is changed, not failed.
+  - Mining past runs lists each once, replayable or with its reason, redacted the same way.
+- **Status:** open (partly done: library, CLI and evals built; waits on its clean-room round)
+- **PR:** none yet
+- **Eval:** `tests/e2e/test_fr_6_traces.py`; `evals/run.py` case `traces-001`
+- **Source:** the owner, 2026-12-13: "structurally fix these and backport them into development / default environment / template-py"

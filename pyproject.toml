@@ -3,7 +3,9 @@ name = "template-py"
 version = "0.1.2"
 description = "<One line: what this project does, for whom.>"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "typer==0.29.3",
+]
 
 [dependency-groups]
 dev = [
@@ -73,3 +75,10 @@ testpaths = ["tests"]
 addopts = ["-q"]
 pythonpath = [".", "src/python"]
 markers = ["rendering: tests for a rendered surface (tests/rendering/); delete that folder and this marker if the project has none"]
+
+[tool.traces]
+dir = "work/traces"
+product = "PRODUCT.md"
+
+[tool.traces.commands]
+main = "main:hello"

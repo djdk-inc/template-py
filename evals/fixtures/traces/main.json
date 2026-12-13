@@ -1,0 +1,25 @@
+{
+ "format": "traces/1",
+ "run": "20261213T052230-main-07851e",
+ "command": "main",
+ "started": "2026-12-13T05:22:30.012404+00:00",
+ "build": "24c250f0385d",
+ "frs": {
+  "FR-6": 1
+ },
+ "inputs": {},
+ "reads": [
+  {
+   "source": "project",
+   "key": "name",
+   "value": "template-py"
+  }
+ ],
+ "calls": [],
+ "clock": [],
+ "outcome": "ok",
+ "result": "template-py",
+ "stdout": "",
+ "error": null,
+ "redacted": {}
+}

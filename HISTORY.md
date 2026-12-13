@@ -18,6 +18,17 @@ HOW TO USE THIS FILE
 - <The decision, and the reason for it.>
 - <What the alternative was, and what it cost or broke.>
 
+## Replayable traces
+
+`src/python/traces/`, `src/python/main.py`, `evals/fixtures/traces/`
+
+- Development FR-15 to FR-18 and directive 38 (2026-12-13). In groceries, 459 of 466 past runs could not be replayed because each command recorded its own shape or nothing, and FR-015's intended change broke 6 recorded replay targets that then read as regressions.
+- One format (`traces/1`) for every command: reads, calls and the clock all go through the recorder, so replay serves them from the trace and no side effect runs. Divergence is a `BaseException` so a command's own `except Exception` cannot hide it.
+- Redaction happens at capture, never later: a trace on disk never held the raw value. Placeholders are numbered per trace (`<email-1>`), so equal values stay equal and replay compares redacted with redacted. A salted hash was rejected: phone numbers are few enough to brute-force. Person names come from keys (`first_name`, `recipient`) and a list outside the repo (`~/.config/traces/names.txt` or `TRACES_REDACT_NAMES`); a bare `name` key is kept, since it is usually a product.
+- An FR's `**Version:**` line (1 when absent) is what tells an intended change from a regression: replay turns traces of a changed FR into re-record and never runs them.
+- A negative trace (a recorded failure) passes when the build fails the same way; when it no longer does it is changed, not failed, because the recording cannot judge a fix (groceries FR-017's rule).
+- A replayed call error keeps its recorded type name in the outcome, but the command sees it as a `RuntimeError`; code that catches a specific exception type from a call cannot be replayed exactly.
+
 ## Isolated parallel execution
 
 `scripts/worktree.py`, `scripts/land.py`
