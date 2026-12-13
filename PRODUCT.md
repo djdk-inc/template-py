@@ -81,6 +81,18 @@ An agent picking up a feature request:
 
 <!-- New feature requests go here, in the format above. -->
 
+### FR-5: Sessions prove their access before they work
+
+- **Outcome:** a session started in a project made from this template learns at start, with no model tokens, whether it can read and push its repos, has its tools and deps, and can reach its secrets, one line per problem (development directive 35).
+- **Why:** on 2026-12-13 about ten one-time cloud runs failed before any work on GitHub 403s, an invalid token and gcloud with no account, each found only after the session had started.
+- **Acceptance:**
+  - SessionStart runs `preflight --hook` from djdk-inc/development, configured by `preflight.toml`.
+  - When djdk-inc/development cannot be fetched, the session still starts and reads one `preflight FAIL` line naming it.
+- **Status:** open (partly done: hook and preflight.toml in; PR link pending)
+- **PR:** none yet
+- **Eval:** `tests/e2e/test_fr_5_preflight.py`; the checks themselves: djdk-inc/development `preflight/tests/test_cases.py`
+- **Source:** David, voice call, 2026-12-13
+
 ### FR-2: The template's own rules run as tools
 
 - **Outcome:** every rule the toolchain review checked (no comments, directives as checks, hooks for pushing and landing, ruff, ast-grep and uv in the gate) is enforced by a tool a test runs, not by prose.
