@@ -52,7 +52,7 @@ Never message a Mac session to run something. Instead, from your own branch in t
 
 ```sh
 macjob enqueue --device pixel --entry cart-check --requested-by "<your session's name>" -- --dry-run
-macjob wait <id>        # exit 0 done and green, 1 red or refused, 3 still waiting
+macjob wait <id>        # exit 0 done and green, 1 red, refused or lost (enqueue again), 2 no such job on this branch, 3 still waiting
 ```
 
 The command must be an entry in this repo's `macjobs.toml` on main, which names the devices it may use:
