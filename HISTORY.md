@@ -262,7 +262,7 @@ HOW TO USE THIS FILE
 - Two evals per FR: `Eval:` runs on recorded fixtures in any cloud session, so the build never waits on the owner; `Live eval:` runs against the real system, read-only first, once the inputs are given.
 - `frlint` lives in djdk-inc/development, not here, so every project checks the same contract; the gate runs it whenever `PRODUCT.md` changes and in the full plan. Gaps that predate the contract sit in `[tool.frlint] known`: a new gap fails, a fixed one must leave the list. A project derived from this template clears that list when it replaces the template's FRs.
 - The field is named "Owner inputs", not after a person, because this template never names its owner (directive 15).
-## Fan-out manifest, device leases and the Mac job queue (development directives 41 to 43, FR-26 to FR-28, 2026-12-13)
+## Fan-out manifest, device leases and the Mac job queue (development directives 41 to 43, FR-27 to FR-29, 2026-12-13)
 
 `AGENTS.md`, `.claude/skills/fanout/SKILL.md`
 
