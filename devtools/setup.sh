@@ -4,7 +4,9 @@
 # and runs it as root in the folder holding the session's repo checkouts. It needs no other secret and no template-py
 # checkout. uv, git, gh and the dev tools install only from that registry, each file pinned by sha256 below; a download
 # whose sha256 differs is not installed and its package name goes to $PREFLIGHT_STATE/setup-failures (default
-# /var/lib/preflight), which preflight reports red. It never fails the container: a step that cannot run is skipped.
+# /var/lib/preflight), which preflight reports red. When $FR_BRANCH (work/fr-<n>-<slug>, set by the start card) is set, each
+# checkout is put on that branch: checked out if it exists on origin, else made from the default branch and pushed; the
+# default branch is never touched, and a branch that cannot be made is recorded as fr-branch. It never fails the container: a step that cannot run is skipped.
 set -u
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 state=${PREFLIGHT_STATE:-/var/lib/preflight}
@@ -74,10 +76,23 @@ if ! recent git; then
   if recent "$tools/bin/git"; then ln -sf "$tools/bin/git" "$bin/git" 2>/dev/null; fi
   if ! command -v gh >/dev/null 2>&1 && [ -x "$tools/bin/gh" ]; then ln -sf "$tools/bin/gh" "$bin/gh" 2>/dev/null; fi
 fi
+fr_branch() {
+  local re='^work/fr-[0-9]+-[a-z0-9-]+$' base
+  [[ $FR_BRANCH =~ $re ]] || return 1
+  base=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null); base=${base#origin/}; base=${base:-main}
+  if git fetch -q origin "+refs/heads/$FR_BRANCH:refs/remotes/origin/$FR_BRANCH" 2>/dev/null; then
+    git show-ref --verify -q "refs/heads/$FR_BRANCH" && git checkout -q "$FR_BRANCH" || git checkout -q -b "$FR_BRANCH" --track "origin/$FR_BRANCH"
+  else
+    git fetch -q origin "$base" || return 1
+    { git show-ref --verify -q "refs/heads/$FR_BRANCH" && git checkout -q "$FR_BRANCH" || git checkout -q -b "$FR_BRANCH" "origin/$base"; } &&
+      git push -q -u origin "$FR_BRANCH"
+  fi
+}
 for d in */; do
   d=${d%/}
   if [ -d "$d/.git" ]; then git -C "$d" remote set-head origin --auto >/dev/null 2>&1 || true; fi
   if [ "$(git -C "$d" rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then git -C "$d" fetch -q --unshallow origin >/dev/null 2>&1 || true; fi
+  if [ -n "${FR_BRANCH:-}" ] && [ -d "$d/.git" ]; then (cd "$d" && fr_branch) >/dev/null 2>&1 || failed fr-branch; fi
   if [ -f "$d/uv.lock" ]; then (cd "$d" && uv sync --locked --quiet >/dev/null 2>&1) || true; fi
   if [ -f "$d/scripts/setup.py" ]; then (cd "$d" && uv run --frozen --quiet python scripts/setup.py >/dev/null 2>&1) || true; fi
   if [ -f "$d/bun.lock" ] && command -v bun >/dev/null 2>&1; then
@@ -103,6 +118,7 @@ for d in */; do
   if [ -d "$d/.git" ] && command -v preflight >/dev/null 2>&1; then (cd "$d" && preflight --hook) 2>&1 | sed "s|^|${d%/}: |" || true; fi
 done > "${TMPDIR:-/tmp}/preflight.txt" 2>&1
 echo "setup: $(command -v git) $(git --version 2>/dev/null || echo 'git missing'), needs 2.45+"
+if [ -n "${FR_BRANCH:-}" ]; then for d in */; do [ -d "$d/.git" ] && echo "setup: ${d%/} on $(git -C "$d" rev-parse --abbrev-ref HEAD 2>/dev/null)"; done; fi
 ghv=$(gh --version 2>/dev/null | head -1)
 echo "setup: ${ghv:-gh missing}"
 green=$(grep -c "preflight: PASS" "${TMPDIR:-/tmp}/preflight.txt") red=$(grep -c "preflight: FAIL" "${TMPDIR:-/tmp}/preflight.txt")

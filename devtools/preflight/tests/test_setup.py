@@ -234,3 +234,54 @@ def test_the_pins_cover_uv_git_gh_and_devtools_and_the_only_host_is_the_registry
     assert {pkg for pkg, _, _, _ in PIN.findall(text)} >= {"uv", "git", "gh", "devtools"}
     hosts = set(re.findall(r"https?://([^/\s\"']+)", text))
     assert hosts == {"artifactregistry.googleapis.com"}
+
+
+def git_out(*args: str, cwd: Path) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_fr_branch_is_made_from_main_pushed_then_reused_and_main_never_moves(tmp_path: Path) -> None:
+    origin = tmp_path / "origin.git"
+    seed = tmp_path / "seed"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(seed)], check=True)
+    git_out("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "seed", cwd=seed)
+    git_out("push", "-q", str(origin), "main", cwd=seed)
+    main_before = git_out("rev-parse", "main", cwd=seed)
+    checkouts = tmp_path / "checkouts"
+    checkouts.mkdir()
+    subprocess.run(["git", "clone", "-q", str(origin), str(checkouts / "repo")], check=True)
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "uv").symlink_to(shutil.which("uv") or "/bin/true")
+    branch = "work/fr-28-session-setup"
+    env = {**hermetic(tmp_path, fake), "FR_BRANCH": branch}
+    for _ in range(2):
+        done = subprocess.run(["bash", str(SCRIPT)], cwd=checkouts, env=env, capture_output=True, text=True, check=False)
+        assert done.returncode == 0, done.stderr
+        assert git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=checkouts / "repo") == branch
+        heads = git_out("for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads", cwd=origin).splitlines()
+        assert heads == sorted([f"main {main_before}", f"{branch} {main_before}"])
+    assert git_out("branch", "--format=%(refname:short)", cwd=checkouts / "repo").splitlines() == ["main", branch]
+    state = tmp_path / "state" / "setup-failures"
+    assert "fr-branch" not in state.read_text().split()
+
+
+def test_a_branch_name_that_is_not_an_fr_branch_creates_nothing_and_is_recorded(tmp_path: Path) -> None:
+    origin = tmp_path / "origin.git"
+    seed = tmp_path / "seed"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(seed)], check=True)
+    git_out("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "seed", cwd=seed)
+    git_out("push", "-q", str(origin), "main", cwd=seed)
+    checkouts = tmp_path / "checkouts"
+    checkouts.mkdir()
+    subprocess.run(["git", "clone", "-q", str(origin), str(checkouts / "repo")], check=True)
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "uv").symlink_to(shutil.which("uv") or "/bin/true")
+    env = {**hermetic(tmp_path, fake), "FR_BRANCH": "main; rm -rf x"}
+    done = subprocess.run(["bash", str(SCRIPT)], cwd=checkouts, env=env, capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    assert git_out("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=origin) == "main"
+    assert "fr-branch" in (tmp_path / "state" / "setup-failures").read_text().split()
