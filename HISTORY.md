@@ -365,3 +365,7 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 ## FR-RUN records: the flow writes what the lifecycle evals read (2026-12-14)
 
 - `scripts/fr_run.py start` prints the FR branch, origin/main's sha and whether the branch is on GitHub; `scripts/setup.py` runs it on a `work/fr-` branch. `fr_run.py cleanup` prints the PRODUCT tree and the intermediate paths before cleanup deletes anything. Both print `FR-RUN` lines into the session transcript, so the lifecycle evals read their inputs from the run itself. Same change as security-infrastructure 2112549.
+
+## `fr_run.py cleanup` also records commits and pushes (2026-12-14)
+
+- It prints one `FR-RUN commit <sha> on_origin=<yes|no> lag=<seconds|none>` line per commit of the FR branch and an `FR-RUN main local=<sha> origin=<sha>` line, so an eval can grade push-every-commit from a real run's transcript. Same change as security-infrastructure.
