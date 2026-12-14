@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FR = "FR-5"
-DEVELOPMENT = "git+https://github.com/djdk-inc/development@96461f307dac2142a90ebed4cdef9fc219925cee"
+DEVELOPMENT = "git+https://github.com/djdk-inc/development@77054a750b82d17cc40d4be200917cc5ef296684"
 KEYS = {"repos", "deps", "tools", "secret", "gcloud", "identity", "needs"}
 
 

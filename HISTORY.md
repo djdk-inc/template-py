@@ -317,3 +317,7 @@ HOW TO USE THIS FILE
 
 - The owner approved a new FR template and a workshop-first review (2026-12-13): PRODUCT.md's Format section now holds it, with grounding of every noun and verb after scope and a review loop with the owner, on the FR and then on its evals, until both sign off. No build starts before that. Older FRs keep the list form.
 - Every install of djdk-inc/development names commit 96461f30, whose `frlint` reads the template's shape (statuses workshopped and building, Dependencies in place of Substrate and Owner inputs) and whose `preflight` tells a cloud session that no setup script ran in the exact command to run (development FR-2).
+
+## Development pin fast-forward (2026-12-14)
+
+- Every install of djdk-inc/development names commit 77054a75, development's head and the commit its own preflight pins, so a session's gate and its start-up check run the same tools; this `frlint` also reads PRODUCT/ folders (development directive 46).
