@@ -125,11 +125,11 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Owner inputs:** none
 - **Why:** on 2026-12-13 about ten one-time cloud runs failed before any work on GitHub 403s, an invalid token and gcloud with no account, each found only after the session had started.
 - **Acceptance:**
-  - SessionStart runs `preflight --hook` from djdk-inc/development, configured by `preflight.toml`.
-  - When djdk-inc/development cannot be fetched, the session still starts and reads one `preflight FAIL` line naming it.
+  - SessionStart runs `preflight --hook` from template-py's `devtools/`, configured by `preflight.toml`.
+  - When template-py's `devtools/` cannot be fetched, the session still starts and reads one `preflight FAIL` line naming it.
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/pull/11
-- **Eval:** `tests/e2e/test_fr_5_preflight.py`; the checks themselves: djdk-inc/development `preflight/tests/test_cases.py`
+- **Eval:** `tests/e2e/test_fr_5_preflight.py`; the checks themselves: `devtools/preflight/tests/test_cases.py`
 - **Source:** David, voice call, 2026-12-13
 
 ### FR-6: Every new repo starts green
