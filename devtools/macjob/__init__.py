@@ -181,7 +181,7 @@ def install(show: bool, out: TextIO) -> int:
     _, problems = load_config(config_path())
     if not binary:
         problems.append(
-            "macjob is not on PATH: install template-py's devtools at the commit its devtools/preflight.toml pins"
+            "macjob is not on PATH: run the setup script from the Artifact Registry, which installs the pinned devtools"
         )
     if problems:
         out.write("".join(f"macjob install: {p}\n" for p in problems))

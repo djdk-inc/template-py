@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
+import re
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 
 from preflight import preflight
 
 REPO = Path(__file__).resolve().parents[2]
-SCRIPT = REPO / "preflight" / "setup.sh"
+SCRIPT = REPO / "setup.sh"
+PIN = re.compile(r"^(\S+) (\S+) (\S+) ([0-9a-f]{64})$", re.MULTILINE)
 
 
 def hermetic(tmp_path: Path, fake: Path) -> dict[str, str]:
@@ -20,6 +24,7 @@ def hermetic(tmp_path: Path, fake: Path) -> dict[str, str]:
         **os.environ,
         "PATH": f"{fake}:/usr/bin:/bin",
         "HOME": str(tmp_path),
+        "TMPDIR": str(tmp_path),
         "PREFLIGHT_DEVTOOLS": str(tmp_path / "devtools"),
         "PREFLIGHT_BIN": str(tmp_path / "linked"),
         "PREFLIGHT_STATE": str(tmp_path / "state"),
@@ -92,6 +97,7 @@ def test_a_planted_wrong_hash_installs_nothing_and_preflight_names_the_tool_red(
         **os.environ,
         "PATH": f"{fake}:/usr/bin:/bin",
         "HOME": str(tmp_path),
+        "TMPDIR": str(tmp_path),
         "PREFLIGHT_DEVTOOLS": str(tmp_path / "devtools"),
         "PREFLIGHT_BIN": str(tmp_path / "linked"),
         "PREFLIGHT_STATE": str(tmp_path / "state"),
@@ -122,7 +128,7 @@ def test_a_cloud_session_whose_setup_script_never_ran_is_told_the_command(tmp_pa
     red = [r for r in results if r.check == "setup"]
     assert [r.target for r in red] == ["script"]
     assert not red[0].ok
-    assert f"{tmp_path / 'checkouts'}/template-py/devtools/preflight/setup.sh" in red[0].detail
+    assert "artifactregistry.googleapis.com" in red[0].detail
 
 
 def test_off_the_cloud_a_missing_setup_record_is_not_a_problem(tmp_path: Path) -> None:
@@ -131,85 +137,100 @@ def test_off_the_cloud_a_missing_setup_record_is_not_a_problem(tmp_path: Path) -
     assert [r for r in results if r.check == "setup"] == []
 
 
-def fake_template(checkouts: Path, marker: str) -> str:
-    repo = checkouts / "template-py"
-    dev = repo / "devtools"
-    dev.mkdir(parents=True)
-    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
-    (dev / "pyproject.toml").write_text(
-        '[project]\nname = "devtools"\nversion = "0.1.0"\nrequires-python = ">=3.11"\ndependencies = []\n\n'
-        '[project.scripts]\nhello = "hello:main"\n'
-    )
-    (dev / "hello.py").write_text(f'def main() -> int:\n    print("{marker}")\n    return 0\n')
-    subprocess.run(["uv", "lock", "--offline", "--quiet", "--project", str(dev)], check=True)
-    subprocess.run([*git, "add", "-A"], check=True)
-    subprocess.run([*git, "commit", "-q", "-m", marker], check=True)
-    return subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+REGISTRY = "https://registry.example.invalid/files"
+FETCH = (
+    '#!/bin/sh\nout=; url=\nwhile [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift;; http*) url=$1;; esac; shift; done\n'
+    'echo "$url" >> "$FETCH_LOG"\nname=${url#"$REGISTRY"/}; name=${name%:download*}\n'
+    'pkg=${name%%:*}; file=${name##*:}\ncp "$FIXTURES/$pkg/$file" "$out"\n'
+)
 
 
-def pin(checkouts: Path, commit: str) -> None:
-    dev = checkouts / "template-py" / "devtools"
-    (dev / "preflight.toml").write_text(f'[devtools]\ncommit = "{commit}"\n')
+def wheel(folder: Path, name: str, marker: str) -> tuple[str, str]:
+    file = f"{name}-0.2.0-py3-none-any.whl"
+    info = f"{name}-0.2.0.dist-info"
+    meta = f"Metadata-Version: 2.1\nName: {name}\nVersion: 0.2.0\n"
+    body = f'def main() -> int:\n    print("{marker}")\n    return 0\n'
+    entries = {
+        f"{name}.py": body,
+        f"{info}/METADATA": meta,
+        f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        f"{info}/entry_points.txt": f"[console_scripts]\n{name}hello = {name}:main\n",
+        f"{info}/RECORD": "",
+    }
+    folder.mkdir(parents=True)
+    with zipfile.ZipFile(folder / file, "w") as archive:
+        for path, text in entries.items():
+            archive.writestr(path, text)
+    return file, hashlib.sha256((folder / file).read_bytes()).hexdigest()
 
 
-def test_dev_tools_install_from_the_pinned_commit_never_the_head(tmp_path: Path) -> None:
-    checkouts = tmp_path / "checkouts"
-    pinned = fake_template(checkouts, "pinned")
-    dev = checkouts / "template-py" / "devtools"
-    git = ["git", "-C", str(dev.parent), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-    (dev / "hello.py").write_text('def main() -> int:\n    print("head")\n    return 0\n')
-    pin(checkouts, pinned)
-    subprocess.run([*git, "commit", "-qam", "head"], check=True)
-    (checkouts / "plain").mkdir()
-    subprocess.run(["git", "init", "-q", str(checkouts / "plain")], check=True)
+def registry_run(tmp_path: Path, corrupt: bool = False) -> subprocess.CompletedProcess[str]:
+    fixtures = tmp_path / "fixtures"
+    pins: list[str] = []
+    for name in ("pyyaml", "devtools"):
+        file, digest = wheel(fixtures / name, name, name)
+        if corrupt and name == "devtools":
+            digest = "0" * 64
+        pins.append(f"{name} 0.2.0 {file} {digest}")
+    text = SCRIPT.read_text()
+    block = PIN.findall(text)
+    first = text.index("\n".join(" ".join(b) for b in block[:1]))
+    last = text.index("PINS\n)", first)
+    script = tmp_path / "setup.sh"
+    script.write_text(text[:first] + "\n".join(pins) + "\n" + text[last:])
     fake = tmp_path / "bin"
     fake.mkdir()
     (fake / "uv").symlink_to(shutil.which("uv") or "/bin/true")
-    env = {**hermetic(tmp_path, fake), "PREFLIGHT_DEVHOME": str(tmp_path / "devhome"), "UV_OFFLINE": "1"}
-    done = subprocess.run(["bash", str(SCRIPT)], cwd=checkouts, env=env, capture_output=True, text=True, check=False)
+    (tmp_path / "checkouts").mkdir()
+    env = {
+        **hermetic(tmp_path, fake),
+        "PREFLIGHT_REGISTRY": REGISTRY,
+        "REGISTRY": REGISTRY,
+        "FIXTURES": str(fixtures),
+        "FETCH_LOG": str(tmp_path / "fetched"),
+        "PREFLIGHT_DEVHOME": str(tmp_path / "devhome"),
+        "UV_OFFLINE": "1",
+    }
+    (fake / "curl").write_text(FETCH)
+    return subprocess.run(
+        ["bash", str(script)], cwd=tmp_path / "checkouts", env=env, capture_output=True, text=True, check=False
+    )
+
+
+def test_dev_tools_install_from_the_registry_pins_with_no_template_py_checkout(tmp_path: Path) -> None:
+    (tmp_path / "fetched").write_text("")
+    done = registry_run(tmp_path)
     assert done.returncode == 0, done.stderr
     state = tmp_path / "state"
     assert (state / "setup-failures").read_text().split() == []
-    assert (state / "devtools-commit").read_text().strip() == pinned
-    hello = tmp_path / ".local" / "bin" / "hello"
-    ran = subprocess.run([str(hello)], capture_output=True, text=True, check=True, env={"PATH": "/usr/bin:/bin"})
-    assert ran.stdout.strip() == "pinned"
-    failures = state / "setup-failures"
-    plain = checkouts / "plain"
-    results = preflight(plain, {}, lambda a, c: (1, ""), lambda n: None, "linux", failures, cloud=True)
-    assert [r for r in results if r.check == "setup"] == []
-    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "newer"], check=True)
-    newer = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-    pin(checkouts, newer)
-    results = preflight(plain, {}, lambda a, c: (1, ""), lambda n: None, "linux", failures, cloud=True)
-    drift = [r for r in results if r.check == "setup"]
-    assert [(r.target, r.ok) for r in drift] == [("devtools", False)]
-    assert pinned[:12] in drift[0].detail and newer[:12] in drift[0].detail
+    assert (state / "devtools-version").read_text().strip() == "0.2.0"
+    ran = subprocess.run(
+        [str(tmp_path / ".local" / "bin" / "devtoolshello")], capture_output=True, text=True, check=True, env={}
+    )
+    assert ran.stdout.strip() == "devtools"
+    fetched = (tmp_path / "fetched").read_text().split()
+    assert len(fetched) == 2 and all(url.startswith(f"{REGISTRY}/") for url in fetched)
+    assert not (tmp_path / "checkouts" / "template-py").exists()
 
 
-def test_a_pin_that_cannot_install_is_named_red_and_the_container_still_starts(tmp_path: Path) -> None:
-    checkouts = tmp_path / "checkouts"
-    fake_template(checkouts, "pinned")
-    pin(checkouts, "0" * 40)
-    fake = tmp_path / "bin"
-    fake.mkdir()
-    (fake / "uv").symlink_to(shutil.which("uv") or "/bin/true")
-    env = {**hermetic(tmp_path, fake), "PREFLIGHT_DEVHOME": str(tmp_path / "devhome"), "UV_OFFLINE": "1"}
-    done = subprocess.run(["bash", str(SCRIPT)], cwd=checkouts, env=env, capture_output=True, text=True, check=False)
+def test_a_devtools_wheel_that_differs_from_its_pin_installs_nothing_and_is_named_red(tmp_path: Path) -> None:
+    (tmp_path / "fetched").write_text("")
+    done = registry_run(tmp_path, corrupt=True)
     assert done.returncode == 0, done.stderr
     failures = tmp_path / "state" / "setup-failures"
     assert failures.read_text().split() == ["devtools"]
-    assert not (tmp_path / "state" / "devtools-commit").exists()
-    assert not (tmp_path / ".local" / "bin" / "hello").exists()
-    results = preflight(tmp_path, {}, lambda a, c: (1, ""), lambda n: None, "linux", failures)
-    named = [r for r in results if r.check == "setup"]
+    assert not (tmp_path / "state" / "devtools-version").exists()
+    assert not (tmp_path / ".local" / "bin" / "devtoolshello").exists()
+    named = [
+        r
+        for r in preflight(tmp_path, {}, lambda a, c: (1, ""), lambda n: None, "linux", failures)
+        if r.check == "setup"
+    ]
     assert [r.target for r in named] == ["devtools"]
-    assert "pinned commit" in named[0].detail
 
 
-def test_the_dev_tools_pin_names_a_full_commit() -> None:
-    import tomllib
-
-    commit = tomllib.loads((REPO / "preflight.toml").read_text())["devtools"]["commit"]
-    assert len(commit) == 40 and all(c in "0123456789abcdef" for c in commit)
+def test_the_pins_cover_uv_git_gh_and_devtools_and_the_only_host_is_the_registry() -> None:
+    text = SCRIPT.read_text()
+    assert {pkg for pkg, _, _, _ in PIN.findall(text)} >= {"uv", "git", "gh", "devtools"}
+    hosts = set(re.findall(r"https?://([^/\s\"']+)", text))
+    assert hosts == {"artifactregistry.googleapis.com"}

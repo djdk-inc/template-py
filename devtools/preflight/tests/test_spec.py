@@ -30,7 +30,7 @@ def test_spec_prints_one_environment_per_project_and_a_fleet(tmp_path: Path) -> 
     checkout(tmp_path, "template-py", "")
     text = spec(tmp_path)
     assert 'Environment "stylist"' in text
-    assert "Repositories: djdk-inc/stylist, djdk-inc/template-py" in text
+    assert "Repositories: djdk-inc/stylist\n" in text
     assert "www.googleapis.com" in text and "stylist-data@djdk-inc.iam.gserviceaccount.com" in text
     assert "Secret Accessor on stylist-data-sa-key only" in text
     assert 'Environment "medbot"' in text

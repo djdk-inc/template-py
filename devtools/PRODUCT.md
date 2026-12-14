@@ -85,7 +85,7 @@ flowchart LR
 What only David can give, gathered when each FR is workshopped. Each FR's **Owner inputs:** names the numbers it
 needs; each item says `waiting` or `given`.
 
-1. **Default environment setup script** gets the whole of `preflight/setup.sh` appended below its existing lines (FR-2 setting 1): waiting.
+1. **Default environment setup script** gets the whole of `setup.sh` appended below its existing lines (FR-2 setting 1): waiting.
 2. **A "Scheduled runs" environment** listing every djdk-inc repo, with the same setup script, and every repo-touching trigger pointed at it (FR-2 setting 2): waiting.
 3. **A network secret** of type "GCP access token (with Service Account Key)" for `secretmanager.googleapis.com` and `www.googleapis.com` with the stylist-data key, and Secret Accessor for that account in djdk-inc (FR-2 setting 3): waiting.
 4. **The Mac job worker** (FR-29): run `uv tool install git+https://github.com/djdk-inc/development`, write `~/.config/macjobs/worker.toml` (`devices = ["chrome", "pixel", "mac-screen", "compute"]`, `repos` = the active project repos, `paused` = the paused ones), then run `macjob install` once: waiting.
@@ -144,7 +144,7 @@ flowchart LR
 ### FR-1: Sessions prove their access before they work
 
 - **Outcome:** every cloud session knows within seconds of starting, with no model tokens spent, whether it can read and push each repo it needs, has its tools and deps, and can reach each secret, and a session that cannot says exactly what is missing in one line per problem instead of starting work that cannot land.
-- **Workflow:** start a session → setup script installs `preflight` and deps (`preflight/setup.sh`) → SessionStart hook runs `preflight --hook` → green: work; red: report the lines, start no repo work → access fixed → new session on the branch.
+- **Workflow:** start a session → setup script installs `preflight` and deps (`setup.sh`) → SessionStart hook runs `preflight --hook` → green: work; red: report the lines, start no repo work → access fixed → new session on the branch.
 
 ```mermaid
 flowchart LR
@@ -175,11 +175,11 @@ flowchart LR
 - **Outcome:** no session or scheduled run starts repo work without its repos attached, a git and gh new enough for the gate, and a working route to each secret, so the blocks of 2026-12-13 (GitHub 403 in runs, git 2.43 failing `land`, Secret Manager unreachable) cannot recur; whatever only David can set is one short ordered list.
 - **Substrate:** cloud, owner (environment settings only David changes)
 - **Owner inputs:** 1, 2, 3
-- **Workflow:** David sets the environment once (setup script, repositories, network secrets) → each fresh container runs `preflight/setup.sh`: git 2.56.1 and gh 2.107.0 from conda-forge when git is below 2.45, deps, `preflight` → SessionStart runs preflight, which fails on a missing repo, a tool below its `preflight.toml` floor or a secret with no route → repo work runs only in sessions started with their repos (project tasks, or runs in an environment listing the repos).
+- **Workflow:** David sets the environment once (setup script, repositories, network secrets) → each fresh container runs `setup.sh`: git 2.56.1 and gh 2.107.0 from conda-forge when git is below 2.45, deps, `preflight` → SessionStart runs preflight, which fails on a missing repo, a tool below its `preflight.toml` floor or a secret with no route → repo work runs only in sessions started with their repos (project tasks, or runs in an environment listing the repos).
 - **Why:** every `create_trigger` run that night got no repository, since the tool takes none and the Default environment lists none; `land` needs git 2.45 for `cherry-pick --empty=drop` and containers ship 2.43; the Ubuntu PPA and GitHub release pages are blocked, conda.anaconda.org is open.
 - **Project threads:** a thread started from a project runs in Anthropic's default cloud environment (`CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE=cloud_default`), not in David's Default environment, so its setup script never runs; it starts in the folder above the checkouts, so no repo's SessionStart hook runs either. On 2026-12-13 such a thread found git 2.43 and no `frlint`, `land` or `mirror`. The thread runs `bash development/preflight/setup.sh` from that folder itself, first (directive 35), and preflight in a cloud session that setup never ran in is red with that command.
 - **Settings only David changes, in order:**
-  1. In the Default environment's setup script, append the whole of `preflight/setup.sh` below the existing lines (keep the in-flight lines).
+  1. In the Default environment's setup script, append the whole of `setup.sh` below the existing lines (keep the in-flight lines).
   2. Create one environment for scheduled runs (say "Scheduled runs") with every djdk-inc repo in its Repositories list and the same setup script; point every repo-touching trigger at it.
   3. Add a network secret of type "GCP access token (with Service Account Key)" for `secretmanager.googleapis.com` and `www.googleapis.com` with the stylist-data service account key, and grant that account Secret Manager Secret Accessor in djdk-inc.
   4. Leave the Default environment's network unrestricted; if it is ever restricted, allow `conda.anaconda.org`.
@@ -278,7 +278,7 @@ sha256 recorded?}
 ### FR-6: Every repo and session installs from the mirror
 
 - **Outcome:** every repo, template-py's default, the cloud setup script, the Mac and each container image resolve packages only from the mirror, and a full install still succeeds with pypi.org and registry.npmjs.org unreachable.
-- **Workflow:** template-py and every project carry the mirror as their only index (`[[tool.uv.index]] default = true`, `bunfig.toml [install] registry`) → `preflight/setup.sh` and SessionStart get a short-lived reader token (environment network secret on the mirror host in the cloud, `gcloud auth print-access-token` on the Mac) → `preflight` fails a session that cannot reach the mirror.
+- **Workflow:** template-py and every project carry the mirror as their only index (`[[tool.uv.index]] default = true`, `bunfig.toml [install] registry`) → `setup.sh` and SessionStart get a short-lived reader token (environment network secret on the mirror host in the cloud, `gcloud auth print-access-token` on the Mac) → `preflight` fails a session that cannot reach the mirror.
 - **Why:** an approved set that a session can bypass by reaching the public index protects nothing.
 - **Acceptance:**
   - Every repo's `uv sync --frozen` and `bun install --frozen-lockfile` pass in a cloud session with the public registries blocked.
@@ -326,7 +326,7 @@ sha256 recorded?}
 - **Acceptance:**
   - Base images are referenced by digest; tool downloads are hash-checked; development tools install from a tag.
   - A tampered download fails setup or the build, naming the tool.
-- **Status:** open (partly done: `preflight/setup.sh` installs development's tools from the commit `preflight.toml` `[devtools]` pins, their dependencies from that commit's `uv.lock` with hashes, and preflight is red when the installed commit differs from the pin)
+- **Status:** open (partly done: `setup.sh` installs development's tools from the commit `preflight.toml` `[devtools]` pins, their dependencies from that commit's `uv.lock` with hashes, and preflight is red when the installed commit differs from the pin)
 - **PR:** none yet
 - **Eval:** none yet (planned: build each image and run setup with one planted wrong hash; both fail)
 - **Source:** David, voice call, 2026-12-13
@@ -640,7 +640,7 @@ in the gate] --> S[(.claude/settings.json)]
 - **Acceptance:**
   - `frlint [PRODUCT.md]` prints one line per gap (`FRn <field>: <problem>`) and exits 1 on any new gap or any fixed gap still listed in `[tool.frlint] known` in `pyproject.toml`.
   - development's `.githooks/check` runs it on every push, docs-only included; template-py's gate runs it whenever PRODUCT.md changes and in every full run.
-  - Every cloud session has `frlint` on PATH, from `preflight/setup.sh`'s install of this repo.
+  - Every cloud session has `frlint` on PATH, from `setup.sh`'s install of this repo.
   - On three real project repos, read-only, it reports gaps that are really there and sees every FR heading.
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/development/commit/0a97bda247

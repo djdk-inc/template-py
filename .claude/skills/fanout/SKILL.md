@@ -5,7 +5,7 @@ description: Use at a project's kickoff, whenever work splits, when a step needs
 
 # Fan out, lease devices, queue Mac work
 
-The tools come from template-py's `devtools/`: `uv tool install "git+https://github.com/djdk-inc/template-py@31d049c0b593d65a7ad84374750971a1ccf00a09#subdirectory=devtools"` puts
+The tools come from template-py's `devtools/`: the setup script (`devtools/setup.sh`, downloaded from the djdk-inc Artifact Registry) installs them, and puts
 `fanout`, `lease` and `macjob` on PATH. Each prints its full usage with `--help`.
 
 ## 1. The fan-out manifest (directive 41)

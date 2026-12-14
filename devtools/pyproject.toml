@@ -1,6 +1,6 @@
 [project]
 name = "devtools"
-version = "0.1.0"
+version = "0.2.0"
 description = "Directives for how to write code, the /goal completion checker, and land."
 requires-python = ">=3.11"
 dependencies = [
