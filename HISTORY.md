@@ -330,3 +330,7 @@ HOW TO USE THIS FILE
 
 - The owner chose the newest FR format as the only one (2026-12-14): a new FR is a `PRODUCT/FR-<n>/` folder whose page is HTML, copied from `docs/FR_TEMPLATE.html`, with status OPEN, IN PROGRESS or RESOLVED. The PRODUCT.md template with `open | workshopped | building | done` is gone. The FRs already in PRODUCT.md keep the list form; migrating them was punted.
 - The gate runs `frlint --check` in place of `frlint PRODUCT.md`, on any change to PRODUCT.md or PRODUCT/, so the folder's pages and its index are checked too.
+
+## uv run --locked (2026-12-14)
+
+- Every `uv run` is `uv run --locked`, not `--frozen` (the owner, 2026-12-14): `--frozen` used uv.lock as it stood without checking it, so a pyproject.toml edit that left the lock stale still ran; `--locked` stops on a stale lock. `tests/conformance/test_locked_uv.py` (was `test_frozen_uv.py`) fails any `uv run` without it, `--frozen` included. Recorded fixtures under `evals/fixtures/` keep the commands they recorded.

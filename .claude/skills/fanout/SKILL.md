@@ -60,7 +60,7 @@ The command must be an entry in this repo's `macjobs.toml` on main, which names 
 
 ```toml
 [entry.cart-check]
-command = ["uv", "run", "--frozen", "python", "-m", "app", "cart", "check"]
+command = ["uv", "run", "--locked", "python", "-m", "app", "cart", "check"]
 devices = ["pixel"]
 ```
 

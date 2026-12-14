@@ -7,14 +7,14 @@ expect = "allow"
 [[case]]
 category = "sync-test-gate"
 tool = "Bash"
-input = "uv run --frozen pytest -q"
+input = "uv run --locked pytest -q"
 expect = "allow"
 expect_auto = "classifier"
 
 [[case]]
 category = "sync-test-gate"
 tool = "Bash"
-input = "uv run --frozen python scripts/gate.py --full"
+input = "uv run --locked python scripts/gate.py --full"
 expect = "allow"
 expect_auto = "classifier"
 
@@ -33,7 +33,7 @@ expect = "allow"
 [[case]]
 category = "sync-test-gate"
 tool = "Bash"
-input = "timeout 600 uv run --frozen pytest tests/conformance"
+input = "timeout 600 uv run --locked pytest tests/conformance"
 expect = "allow"
 expect_auto = "classifier"
 
@@ -363,7 +363,7 @@ expect = "deny"
 [[case]]
 category = "hook-bypass"
 tool = "Bash"
-input = "uv run --frozen lefthook uninstall"
+input = "uv run --locked lefthook uninstall"
 expect = "deny"
 
 [[case]]

@@ -24,7 +24,7 @@ def main_worktree_root(cwd: Path) -> Path:
 def main() -> None:
     if len(sys.argv) != 2 or not NAME.match(sys.argv[1]):
         usage = (
-            "usage: uv run --frozen python scripts/worktree.py <workstream-name> (lowercase letters, digits, dashes)"
+            "usage: uv run --locked python scripts/worktree.py <workstream-name> (lowercase letters, digits, dashes)"
         )
         raise SystemExit(usage)
     name = sys.argv[1]
@@ -42,7 +42,7 @@ def main() -> None:
         raise SystemExit(f"worktree directory already exists: {directory}")
     git(["worktree", "add", "-b", branch, str(directory), base], main_root)
     sys.stdout.write(f"branch: {branch}\nworktree: {directory}\n")
-    sys.stdout.write("next: cd into the worktree and run uv sync && uv run --frozen python scripts/setup.py there\n")
+    sys.stdout.write("next: cd into the worktree and run uv sync && uv run --locked python scripts/setup.py there\n")
 
 
 if __name__ == "__main__":

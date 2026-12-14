@@ -1,6 +1,6 @@
 #:schema https://lefthook.dev/schema.json
 
-lefthook = "uv run --frozen --quiet lefthook"
+lefthook = "uv run --locked --quiet lefthook"
 
 [pre-commit]
 parallel = false
@@ -8,24 +8,24 @@ parallel = false
 [[pre-commit.jobs]]
 name = "ruff-check"
 glob = "*.py"
-run = "uv run --frozen ruff check --fix {staged_files}"
+run = "uv run --locked ruff check --fix {staged_files}"
 stage_fixed = true
 
 [[pre-commit.jobs]]
 name = "ruff-format"
 glob = "*.py"
-run = "uv run --frozen ruff format {staged_files}"
+run = "uv run --locked ruff format {staged_files}"
 stage_fixed = true
 
 [[pre-commit.jobs]]
 name = "ast-grep-staged"
 glob = ["*.py", "*.yml", "*.yaml", "*.sh", "scripts/pre-push", "scripts/gate"]
-run = "uv run --frozen ast-grep scan {staged_files}"
+run = "uv run --locked ast-grep scan {staged_files}"
 
 [[pre-commit.jobs]]
 name = "toml-comments"
 glob = "*.toml"
-run = "uv run --frozen python scripts/check.py {staged_files}"
+run = "uv run --locked python scripts/check.py {staged_files}"
 
 [[pre-commit.jobs]]
 name = "gitleaks"
@@ -42,7 +42,7 @@ run = "unset $(git rev-parse --local-env-vars); scripts/pre-push"
 
 [[commit-msg.jobs]]
 name = "identity"
-run = "uv run --frozen --quiet python scripts/gate.py --commit-msg {1}"
+run = "uv run --locked --quiet python scripts/gate.py --commit-msg {1}"
 
 [post-merge]
 

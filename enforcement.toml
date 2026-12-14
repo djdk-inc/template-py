@@ -6,7 +6,7 @@ directives_through = 26
 3 = { name = "Code style", enforced_by = ["rules/no-comments.yml", "scripts/check.py", "pyproject.toml", "scripts/hooks/after_edit.py", "rules/no-comments-bash.yml", "rules/no-comments-yaml.yml", "tests/conformance/test_tree_rules.py", "tests/conformance/test_canaries.py"] }
 4 = { name = "Testing, evals and traces", enforced_by = ["tests/conformance/test_fr_coverage.py", "tests/conftest.py", "evals/run.py"] }
 5 = { name = "Git and toolchain", enforced_by = ["lefthook.toml", "scripts/hooks/guard.py", ".claude/settings.json", "scripts/check.py", "tests/conformance/test_tree_rules.py"] }
-6 = { name = "Reliability and determinism", enforced_by = ["scripts/release.py", "tests/conformance/test_frozen_uv.py"] }
+6 = { name = "Reliability and determinism", enforced_by = ["scripts/release.py", "tests/conformance/test_locked_uv.py"] }
 7 = { name = "Sources and extraction map", prose_reason = "a provenance map of the directives repo itself; a project has nothing to check against it" }
 8 = { name = "Agentic engineering heuristics", enforced_by = ["pyproject.toml"] }
 9 = { name = "Permissioning", prose_reason = "applies to an installed application's consent flow; the template ships no application entry point" }

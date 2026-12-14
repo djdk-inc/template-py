@@ -27,9 +27,9 @@ def test_no_allow_rule_grants_arbitrary_code() -> None:
         "Bash(*)",
         "Bash",
     ]
-    assert lint(Rules(("Bash(uv run --frozen python *)", "Bash(uv run --frozen *)"), (), ())) == [
-        "Bash(uv run --frozen python *)",
-        "Bash(uv run --frozen *)",
+    assert lint(Rules(("Bash(uv run --locked python *)", "Bash(uv run --locked *)"), (), ())) == [
+        "Bash(uv run --locked python *)",
+        "Bash(uv run --locked *)",
     ]
 
 

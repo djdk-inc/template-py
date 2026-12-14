@@ -23,7 +23,7 @@ jobs:
         run: uv sync --locked
 
       - name: Full gate
-        run: uv run --frozen python scripts/gate.py --full
+        run: uv run --locked python scripts/gate.py --full
 
       - name: Zizmor (workflow security)
-        run: uv run --frozen zizmor .github/workflows
+        run: uv run --locked zizmor .github/workflows

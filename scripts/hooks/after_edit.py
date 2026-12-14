@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-UV = ["uv", "run", "--frozen", "--quiet"]
+UV = ["uv", "run", "--locked", "--quiet"]
 STRUCTURAL = {".py", ".yml", ".yaml", ".sh"}
 BASH_SCRIPTS = {ROOT / "scripts" / "pre-push", ROOT / "scripts" / "gate"}
 

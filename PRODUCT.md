@@ -59,7 +59,7 @@ flowchart LR
 
 ## 4. Known gaps
 
-From `uv run --frozen python evals/run.py` (`evals/baseline.json`):
+From `uv run --locked python evals/run.py` (`evals/baseline.json`):
 
 - <Gap the evals currently record, or "None recorded yet.">
 

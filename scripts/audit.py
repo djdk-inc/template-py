@@ -12,7 +12,7 @@ def main() -> None:
         [
             "uv",
             "export",
-            "--frozen",
+            "--locked",
             "--no-dev",
             "--no-emit-project",
             "--format",

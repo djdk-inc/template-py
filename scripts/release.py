@@ -114,8 +114,8 @@ def main() -> None:
         raise SystemExit("land is not on PATH: the trunk moves only through land (TEMPLATE_DEV_TOOLS=1 installs it)")
     git(["switch", "--quiet", "-c", branch], root)
     bumped = bump(root, next_version)
-    run(["uv", "run", "--frozen", "python", "scripts/build.py"], root)
-    run(["uv", "run", "--frozen", "python", "scripts/gate.py", "--full"], root)
+    run(["uv", "run", "--locked", "python", "scripts/build.py"], root)
+    run(["uv", "run", "--locked", "python", "scripts/gate.py", "--full"], root)
     release_dir = root / "release"
     release_dir.mkdir(parents=True, exist_ok=True)
     archive_base = str(release_dir / f"{name}-{next_version}")

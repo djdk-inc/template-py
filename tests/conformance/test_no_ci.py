@@ -39,7 +39,7 @@ def test_the_pre_push_hook_is_the_gate(tmp_path: Path) -> None:
     subprocess.run(["bash", "scripts/gate", "--extra"], cwd=ROOT, env=env, input="", text=True, check=True)
     assert record.read_text().split() == [
         "run",
-        "--frozen",
+        "--locked",
         "--quiet",
         "python",
         "scripts/gate.py",
