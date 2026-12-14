@@ -97,8 +97,6 @@ def test_the_full_gate_runs_every_check() -> None:
         "sync --locked",
         "scripts/setup.py",
         "lock --check",
-        "mirror check",
-        "mirror pins",
         "gitleaks",
         "scripts/audit.py",
     }

@@ -1,9 +1,4 @@
 {
-  "env": {
-    "SEMGREP_SETTINGS_FILE": "work/semgrep/settings.yml",
-    "SEMGREP_LOG_FILE": "work/semgrep/semgrep.log",
-    "SEMGREP_VERSION_CACHE_PATH": "work/semgrep/version"
-  },
   "permissions": {
     "allow": [
       "Bash",

@@ -14,52 +14,15 @@ dev = [
     "pytest-xdist",
     "pyright",
     "ast-grep-cli",
-    "semgrep",
     "zizmor",
     "lefthook",
     "pip-audit",
     "pygit2>=1.21.0",
+    "ruamel.yaml==0.19.1",
 ]
 
 [tool.uv]
 package = false
-
-[tool.frlint]
-known = [
-    "FR2 live-eval",
-    "FR2 workflow",
-    "FR3 live-eval",
-    "FR3 workflow",
-    "FR4 live-eval",
-    "FR4 workflow",
-    "FR5 live-eval",
-    "FR5 workflow",
-    "FR6 live-eval",
-    "FR6 workflow",
-]
-
-[tool.frgroup]
-exempt = [
-    "claude/clever-heisenberg-ehwg7p",
-    "claude/project-thread-0biz6b",
-    "claude/project-thread-2um3n3",
-    "claude/project-thread-8uxj4h",
-    "claude/project-thread-ort4nq",
-    "claude/project-thread-w638cb",
-    "claude/project-thread-yajpf6",
-    "dependabot/github_actions/actions/checkout-7.0.1",
-    "dependabot/uv/semgrep-1.188.0",
-    "prepare/go-ahead",
-    "prepare/leave-it",
-    "public/initial",
-]
-
-[tool.pins.skip]
-"devtools/mirror/pins.py" = "the scanner names every banned form in its own rules"
-"devtools/mirror/tests/test_pins.py" = "the scanner's cases name every banned form as input; none runs"
-"devtools/mirror/tests/test_mirror.py" = "lock fixtures name the git sources mirror check must refuse; none installs"
-"tests/conformance/permissions.toml" = "permission replay cases name banned install commands as test input; none runs"
-"tests/conformance/test_permissions.py" = "permission tests name banned install commands as test input; none runs"
 
 [tool.ruff]
 line-length = 120

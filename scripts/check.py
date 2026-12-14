@@ -24,7 +24,7 @@ SECOND_CONFIG_HOMES = {
     ".pre-commit-config.yaml",
 }
 NOT_TOML = (".ini", ".cfg", ".conf", ".xml", ".properties")
-TOOL_YAML = re.compile(r"^(sgconfig\.yml|rules/[^/]+\.yml|tools/semgrep\.yml|\.github/.+\.ya?ml)$")
+TOOL_YAML = re.compile(r"^(sgconfig\.yml|rules/[^/]+\.yml|\.github/.+\.ya?ml)$")
 DATA = (".jsonl", ".csv", ".tsv", ".parquet", ".sqlite", ".sqlite3", ".db", ".pkl", ".pickle", ".npy", ".npz", ".h5")
 DATA_HOMES = ("tests/", "evals/")
 BACKUP = re.compile(r"(\.(bak|orig|old|swp)$|~$|\.bak\.|(^|/)backups?/|\.(zip|tar|tgz|gz|bz2|xz|7z|rar)$)")
