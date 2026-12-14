@@ -15,7 +15,7 @@ from typing import cast
 from ruamel.yaml import YAML
 
 PROJECTS = Path("~/.claude/projects").expanduser()
-OWNER_RULES = Path("~/.config/semgrep/owner.yml").expanduser()
+OWNER_RULES = Path("~/.config/interrupts/owner.yml").expanduser()
 SETTINGS = Path("~/.claude/settings.json").expanduser()
 USAGE = (
     "usage: interrupts.py START END [--root DIR] [--owner-rules FILE] [--settings FILE] [--json]"
