@@ -124,6 +124,11 @@ def main() -> None:
         return
     if not hook:
         sys.stdout.write("\n".join(lines) + "\n")
+    on_branch = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True, check=False
+    )
+    if on_branch.stdout.startswith("work/fr-"):
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "fr_run.py"), "start"], check=False)
 
 
 if __name__ == "__main__":

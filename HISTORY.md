@@ -361,3 +361,7 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 ## All of Ruff's S rules are on (2026-12-14)
 
 - DK prefers Ruff rules to another tool: `select` has `S` in place of S102, S301, S307 and S602. S603 and S607 are ignored everywhere, because every subprocess call here is a fixed argument list to git, gh, uv or ruff with no shell. S101 is ignored in tests, evals, goals and PRODUCT evals, where assert is the check; the few other per-file ignores are in `pyproject.toml`. Same change as security-infrastructure b2a5720.
+
+## FR-RUN records: the flow writes what the lifecycle evals read (2026-12-14)
+
+- `scripts/fr_run.py start` prints the FR branch, origin/main's sha and whether the branch is on GitHub; `scripts/setup.py` runs it on a `work/fr-` branch. `fr_run.py cleanup` prints the PRODUCT tree and the intermediate paths before cleanup deletes anything. Both print `FR-RUN` lines into the session transcript, so the lifecycle evals read their inputs from the run itself. Same change as security-infrastructure 2112549.

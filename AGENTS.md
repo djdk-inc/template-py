@@ -26,6 +26,8 @@ The agent brief for this repo. Rules that code can check live in code; this file
 - One FR per branch: a branch builds one FR, never a stack of FRs, and lands on its own after its own clean room as soon as it is built; a new FR carries no `Group:` line. A session holding more than one FR splits them, one branch per FR from main, and reports one line per FR, `SPLIT <FR>: <branch>` (development directive 44).
 - The persistent coordinator owns the loop and the registry: it sweeps every project hourly, restarts or splits stalled sessions and lands finished work. A session registers its FR when it starts and reports it when it ends, and never holds the only record of an FR; `PRODUCT.md` stays the source of truth for FR status (development directive 45).
 
+- Before an FR's cleanup deletes anything, run `uv run --frozen python scripts/fr_run.py cleanup`; it prints the `FR-RUN` lines (PRODUCT tree, intermediates) that the FR30 eval reads from the session transcript. `scripts/setup.py` prints the `FR-RUN start` line on a `work/fr-` branch.
+
 ## Checked rules
 
 What each check enforces is in its failure message.
