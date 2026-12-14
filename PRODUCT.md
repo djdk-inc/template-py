@@ -145,7 +145,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
   - An unreadable state holds repo writes; each worktree has its own state, so a red worktree never blocks another.
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/pull/15, https://github.com/djdk-inc/template-py/pull/17
-- **Eval:** `tests/e2e/test_fr_6_starts_green.py`; the recorded state itself: djdk-inc/development `preflight/tests/test_guard.py`
+- **Eval:** `tests/e2e/test_fr_6_starts_green.py`; the recorded state itself: `devtools/preflight/tests/test_guard.py`
 - **Source:** David, 2026-12-13: "structurally fix these and backport them into development / default environment / template-py"
 
 ### FR-2: The template's own rules run as tools
