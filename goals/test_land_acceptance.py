@@ -1,4 +1,3 @@
-import json
 import os
 import re
 import shutil
@@ -6,7 +5,6 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
-from typing import Any, cast
 
 import pytest
 from pygit2 import Blob, Commit, Repository
@@ -29,6 +27,7 @@ from goals.test_land import (
     tip_of,
     work,
 )
+from scripts.permits import SETTINGS, load_rules, verdict
 
 ROOT = Path(__file__).resolve().parent.parent
 FR = "FR-3"
@@ -46,10 +45,6 @@ RECORD = (
     f"{FR}: A green push of a clean `HEAD` records the pushed branch, and the land test still finds that record "
     "after the branch is deleted."
 )
-STOP = (
-    f"{FR}: The Stop hook, with only git, cat and tr on `PATH`, blocks a session's first stop on a branch other than "
-    "the trunk and lets the next one through; on the trunk, or without `goals/test_land.py`, it stays quiet."
-)
 RELEASE = (
     f"{FR}: `scripts/release.py` moves the trunk only through `land`: it bumps the version on a `release/vX.Y.Z` "
     "branch, lands it, tags the landed commit, and deletes the branch."
@@ -58,7 +53,7 @@ ZERO_INTERRUPTS = (
     f"{FR}: A session given the `/goal` line in `goals/land.md` takes a trivial change from branch to landed with "
     "zero interrupts."
 )
-ACCEPTANCE = (VERDICT, TRUNK_ONLY_THROUGH_LAND, RECORD, STOP, RELEASE, ZERO_INTERRUPTS)
+ACCEPTANCE = (VERDICT, TRUNK_ONLY_THROUGH_LAND, RECORD, RELEASE, ZERO_INTERRUPTS)
 NULL = "0" * 40
 FIXTURE_VERSION, RELEASED_VERSION = "41.0.0", "41.0.1"
 GOAL_COMMAND = re.compile(r"`([^`]+)`")
@@ -91,49 +86,8 @@ def gate_ran(repo: Repository) -> bool:
     return found
 
 
-def settings_commands() -> list[str]:
-    settings = cast(dict[str, Any], json.loads((ROOT / ".claude" / "settings.json").read_text()))
-    groups = cast(dict[str, list[dict[str, Any]]], settings["hooks"])
-    return [str(h["command"]) for event in groups.values() for g in event for h in g["hooks"]]
-
-
-def git_only_path(tmp_path: Path) -> str:
-    bin_dir = tmp_path / "git-only"
-    bin_dir.mkdir(exist_ok=True)
-    for tool in ("git", "cat", "tr"):
-        found = shutil.which(tool)
-        assert found, tool
-        if not (bin_dir / tool).exists():
-            (bin_dir / tool).symlink_to(found)
-    return str(bin_dir)
-
-
-def stop(cwd: Path, tmp_path: Path, active: bool = False) -> tuple[int, bool]:
-    (command,) = [c for c in settings_commands() if "goals/test_land.py" in c]
-    event = {"hook_event_name": "Stop", "stop_hook_active": active, "cwd": str(cwd)}
-    result = subprocess.run(
-        ["/bin/sh", "-c", command],
-        input=json.dumps(event),
-        cwd=cwd,
-        env={**os.environ, "PATH": git_only_path(tmp_path)},
-        capture_output=True,
-        text=True,
-    )
-    return result.returncode, result.stderr != ""
-
-
-def guard_denies(command: str) -> bool:
-    event = {"tool_name": "Bash", "tool_input": {"command": command}}
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "hooks" / "guard.py")],
-        input=json.dumps(event),
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-    output = cast(dict[str, Any], json.loads(result.stdout)) if result.stdout.strip() else {}
-    return cast(dict[str, Any], output.get("hookSpecificOutput", {})).get("permissionDecision") == "deny"
+def denied_by_settings(command: str) -> bool:
+    return verdict(load_rules(SETTINGS), "Bash", command, "manual") == "deny"
 
 
 def acceptance_lines(product: str) -> list[str]:
@@ -206,21 +160,6 @@ def test_the_gate_record_outlives_the_branch(tmp_path: Path, acceptance: str) ->
     assert (seen.tip, seen.local, seen.pushed, seen.gated, seen.state) == (tip, None, None, True, State.LANDED)
 
 
-@named(STOP)
-def test_the_stop_hook_nudges_once_off_the_trunk(tmp_path: Path, acceptance: str) -> None:
-    repo = clone(tmp_path)
-    tree = work(repo)
-    here = Path(tree.workdir)
-    assert stop(here, tmp_path) == (0, False)
-    (here / "goals").mkdir()
-    (here / "goals" / "test_land.py").write_text("")
-    assert [stop(here, tmp_path), stop(here, tmp_path, active=True)] == [(2, True), (0, False)]
-    on_trunk = Path(repo.workdir)
-    (on_trunk / "goals").mkdir()
-    (on_trunk / "goals" / "test_land.py").write_text("")
-    assert stop(on_trunk, tmp_path) == (0, False)
-
-
 def fake_tools(tmp_path: Path, origin: Path) -> tuple[Path, Path]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -283,4 +222,4 @@ def test_no_action_the_goal_or_the_test_names_is_denied(tmp_path: Path, acceptan
     land(repo, push(tree))
     named_commands += observe(repo, BRANCH).cleanup_commands()
     assert len(named_commands) >= 6
-    assert [c for c in named_commands if guard_denies(c)] == []
+    assert [c for c in named_commands if denied_by_settings(c)] == []

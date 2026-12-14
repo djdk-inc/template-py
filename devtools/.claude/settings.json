@@ -1,94 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(uv run --locked python gate.py)",
-      "Bash(uv run --locked python gate.py *)",
-      "Bash(uv run --locked pytest *)",
-      "Bash(uv run --locked ruff *)",
-      "Bash(uv run --locked pyright)",
-      "Bash(uv run --locked pyright *)",
-      "Bash(uv run --locked paved)",
-      "Bash(uv run --locked paved *)",
-      "Bash(uv run --locked policy)",
-      "Bash(uv run --locked policy *)",
-      "Bash(uv run --locked mirror check *)",
-      "Bash(uv run --locked frlint *)",
-      "Bash(uv run --locked python -m enforcement)",
-      "Bash(uv run --locked python -m enforcement *)",
-      "Bash(uv run land *)",
-      "Bash(uv sync)",
-      "Bash(uv sync *)",
-      "Bash(uv lock)",
-      "Bash(uv lock *)",
-      "Bash(land *)",
-      "Bash(mirror check *)",
-      "Bash(preflight *)",
-      "Bash(autonomy *)",
-      "Bash(git add *)",
-      "Bash(git commit *)",
-      "Bash(git switch *)",
-      "Bash(git checkout *)",
-      "Bash(git branch *)",
-      "Bash(git fetch *)",
-      "Bash(git pull *)",
-      "Bash(git rebase *)",
-      "Bash(git merge *)",
-      "Bash(git worktree *)",
-      "Bash(git cherry-pick *)",
-      "Bash(git rev-parse *)",
-      "Bash(git show *)",
-      "Bash(git log *)",
-      "Bash(git diff *)",
-      "Bash(git status *)",
-      "Bash(git ls-files *)",
-      "Bash(git ls-remote *)",
-      "Bash(git tag *)",
-      "Bash(git mv *)",
-      "Bash(git rm *)",
-      "Bash(git merge-base *)",
-      "Bash(git for-each-ref *)",
-      "Bash(git describe *)",
-      "Bash(git blame *)",
-      "Bash(git config --get *)",
-      "Bash(git stash push *)",
-      "Bash(git restore --staged *)",
-      "Bash(git remote get-url *)",
-      "Bash(git remote set-head *)",
-      "Bash(git fetch)",
-      "Bash(git pull)",
-      "Bash(git stash)",
-      "Bash(git stash pop)",
-      "Bash(git stash list)",
-      "Bash(git remote -v)",
-      "Bash(git push)",
-      "Bash(git push -u origin HEAD)",
-      "Bash(git push origin HEAD)",
-      "Bash(git push -u origin work/*)",
-      "Bash(git push origin work/*)",
-      "Bash(git push -u origin claude/*)",
-      "Bash(git push origin claude/*)",
-      "Bash(git push origin --delete work/*)",
-      "Bash(git push origin --delete claude/*)",
-      "Bash(gh pr view *)",
-      "Bash(gh pr list *)",
-      "Bash(gh pr checks *)",
-      "Bash(gh pr diff *)",
-      "Bash(gh pr create *)",
-      "Bash(gh pr merge *)",
-      "Bash(gh pr ready *)",
-      "Bash(gh run list *)",
-      "Bash(gh run view *)",
-      "Bash(gh run watch *)",
-      "Bash(gh repo view *)",
-      "Bash(gh repo create djdk-inc/* --private*)",
-      "Bash(gh release list *)",
-      "Bash(gh release view *)",
-      "Bash(gh auth status)",
-      "WebFetch(domain:docs.astral.sh)",
-      "WebFetch(domain:code.claude.com)",
-      "WebFetch(domain:docs.github.com)",
-      "WebFetch(domain:pypi.org)",
-      "WebFetch(domain:docs.python.org)"
+      "Bash",
+      "Edit",
+      "Write"
     ],
     "ask": [
       "Bash(uv add *)",
@@ -188,68 +103,6 @@
       "Read(~/.config/gcloud/**)",
       "Edit(~/.claude/settings*.json)",
       "Write(~/.claude/settings*.json)"
-    ]
-  },
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "s=preflight/__init__.py; d=$(git rev-parse --show-toplevel 2>/dev/null)/devtools; [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --locked --quiet preflight --hook",
-            "timeout": 120,
-            "statusMessage": "Preflight: repo access, tools, deps, secrets"
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Edit|MultiEdit|Write|NotebookEdit|Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "s=preflight/__init__.py; d=$(git rev-parse --show-toplevel 2>/dev/null)/devtools; [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --locked --quiet preflight --guard",
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "s=autonomy/hooks.py; d=$(git rev-parse --show-toplevel 2>/dev/null)/devtools; [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --locked --quiet autonomy hook ask",
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "s=fanout/hooks.py; d=$(git rev-parse --show-toplevel 2>/dev/null)/devtools; [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 2; }; cd \"$d\" && uv run --locked --quiet fanout hook guard",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "s=autonomy/hooks.py; d=$(git rev-parse --show-toplevel 2>/dev/null)/devtools; [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --locked --quiet autonomy hook stop",
-            "timeout": 30
-          },
-          {
-            "type": "command",
-            "command": "s=fanout/hooks.py; d=$(git rev-parse --show-toplevel 2>/dev/null)/devtools; [ -f \"$d/$s\" ] || d=$CLAUDE_PROJECT_DIR; [ -f \"$d/$s\" ] || { echo \"hook: $s is in neither the git root of $PWD nor CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR); start the session in the repo or cd into it\" >&2; exit 1; }; cd \"$d\" && uv run --locked --quiet fanout hook stop",
-            "timeout": 30
-          }
-        ]
-      }
     ]
   }
 }

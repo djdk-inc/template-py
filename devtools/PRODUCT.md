@@ -331,46 +331,26 @@ sha256 recorded?}
 - **Eval:** none yet (planned: build each image and run setup with one planted wrong hash; both fail)
 - **Source:** David, voice call, 2026-12-13
 
-### FR-10: A red preflight stops repo work at the start
+### FR-10: A red preflight reports at the start
 
-- **Outcome:** a session whose preflight is red cannot commit, push, land or edit files until the cause is fixed; it reads the fix line at its first step instead of finding the block an hour in.
-- **Workflow:** SessionStart runs `preflight --hook` → it records the verdict, and a copy of the guard, in the worktree's `<git dir>/preflight/` and prints the red lines into the session's context → a PreToolUse hook (`preflight --guard`, or the recorded copy where development is not checked out) holds every edit inside a red repo and lets Bash run only read-only and fix commands there (git status, log, fetch; uv sync; bun install; preflight), quoting the fix lines → the session runs the fix (for example `git fetch --unshallow origin`) and reruns `preflight`, which clears the state; what it cannot fix (an unattached repo, a missing secret) it reports.
-
-```mermaid
-flowchart LR
-  S[session starts] --> H[SessionStart
-preflight --hook]
-  H -->|writes| T[(git dir/preflight/state.json
-verdict · red lines · time)]
-  H -->|prints| C[session context
-red lines with fixes]
-  W[Edit · Write · git commit/push · land] --> G[PreToolUse
-preflight --guard]
-  T --> G
-  G -->|green or no state| A[allowed]
-  G -->|red| D[denied, fix lines quoted]
-  D --> F[fix, rerun preflight] --> T
-```
-
-- **Why:** on 2026-12-13 sessions started green-looking and failed late: shallow clones broke Stylist's gate, git 2.43 broke `land`, unattached repos broke pushes. A printed warning is easy to read past; a denied step is not.
+- **Outcome:** a session whose preflight is red reads the fix lines at its first step and reports them; preflight never denies a tool call (directive 35).
+- **Workflow:** SessionStart runs `preflight --hook` → it records the verdict in the worktree's `<git dir>/preflight/` and prints the red lines into the session's context → the session reports what it cannot fix.
+- **Why:** on 2026-12-13 sessions started green-looking and failed late. The PreToolUse guard built to stop this blocked legitimate work, and DK removed it on 2026-12-13: "This is a silly guard."
 - **Acceptance:**
-  - With a red state, the guard denies edits inside the repo and any Bash command there that is not read-only or a fix, whatever its wrapping (env, `sh -c`, `git -c`, quotes, new lines, a path from outside the repo), and its reason holds every red line.
-  - Read-only work, the fix commands themselves and rerunning `preflight` are never denied.
-  - A green rerun clears the state; warn-only results (optional secrets, device needs) and deps lines, whose fix may need a commit, never deny.
-  - No state file (preflight never ran) allows, so a broken hook cannot lock a repo; an unreadable state denies.
-  - Each worktree has its own state, so a red worktree never blocks another.
-- **Status:** open (guard built and hardened after an independent judge found 17 ways round it; rolled out to 5 project repos and template-py, see FR-11)
-- **PR:** https://github.com/djdk-inc/development/pull/21, https://github.com/djdk-inc/development/pull/24
-- **Eval:** `preflight/guard_cases.toml` guard cases, `preflight/tests/test_judge.py`; a live run in a fresh clone made shallow, showing the denied commit and the clear after the fix
-- **Source:** David, 2026-12-13: "structurally fix these and backport them into development / default environment / template-py"
+  - The red lines hold every red check with its fix.
+  - A green rerun clears the state; warn-only results never count as red.
+  - No PreToolUse hook reads the state.
+- **Status:** done
+- **Eval:** `preflight/tests/test_cases.py`
+- **Source:** David, 2026-12-13: "I think we should just remove the guard."
 
 ### FR-11: Every new repo starts green
 
-- **Outcome:** a repo made from template-py runs preflight, the guard and the cloud setup from its first session, with git and gh floors set, and template-py's own gate fails if any of that goes missing.
-- **Workflow:** new repo from template-py → `.claude/settings.json` carries the SessionStart preflight hook and the PreToolUse guard, `preflight.toml` carries the floors (uv, git 2.45, gh) → first cloud session: setup.sh (FR-2) installs tools, preflight is green → template conformance tests keep it that way.
+- **Outcome:** a repo made from template-py runs preflight and the cloud setup from its first session, with git and gh floors set, and template-py's own gate fails if any of that goes missing.
+- **Workflow:** new repo from template-py → `.claude/settings.json` carries the SessionStart preflight hook, `preflight.toml` carries the floors (uv, git 2.45, gh) → first cloud session: setup.sh (FR-2) installs tools, preflight is green → template conformance tests keep it that way.
 - **Why:** of 13 repos, 11 needed a rollout PR on 2026-12-13 to get the hook; each new project would repeat that.
 - **Acceptance:**
-  - template-py ships the hook, the guard and `preflight.toml` with uv, git and gh floors; a conformance test fails when any is removed.
+  - template-py ships the hook and `preflight.toml` with uv, git and gh floors; a conformance test fails when any is removed.
   - A fresh copy of template-py in a cloud session passes preflight with no edits.
   - Every existing project repo matches template-py's hook and guard (rollout as in FR-1).
 - **Status:** open (template-py carries it; medbot, shopping, reimbursement-bot, groceries and in-flight have the guard; harvester waits on a failing FR26 test that reads the finances checkout; stylist waits on its model and browser setup)

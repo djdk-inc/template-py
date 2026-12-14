@@ -486,155 +486,12 @@ def record(root: Path, passed: bool, red: list[str], blocking: list[str] | None 
     held = red if blocking is None else blocking
     state = {"pass": passed, "red": red, "blocking": held, "at": stamp, "root": str(root)}
     path.write_text(json.dumps(state))
-    (path.parent / "guard.py").write_text(Path(__file__).read_text())
-
-
-EDITS = {"Edit", "MultiEdit", "Write", "NotebookEdit"}
-SAFE = {
-    "preflight",
-    "ls",
-    "cat",
-    "head",
-    "tail",
-    "grep",
-    "rg",
-    "find",
-    "wc",
-    "stat",
-    "file",
-    "echo",
-    "printf",
-    "pwd",
-    "which",
-    "true",
-    "sleep",
-    "diff",
-    "jq",
-    "tree",
-    "du",
-    "df",
-    "cd",
-    "date",
-    "uname",
-    "id",
-    "whoami",
-    "test",
-    "[",
-}
-SAFE_GIT = {
-    "fetch",
-    "status",
-    "log",
-    "diff",
-    "show",
-    "remote",
-    "rev-parse",
-    "ls-remote",
-    "ls-files",
-    "describe",
-    "symbolic-ref",
-    "blame",
-    "shortlog",
-    "rev-list",
-    "cat-file",
-    "merge-base",
-    "help",
-    "version",
-}
-SAFE_UV = {"sync", "lock", "tree", "version", "help"}
-OPERATORS = {";", "&&", "||", "|", "&", "|&", "(", ")"}
-
-
-def segments(command: str) -> list[list[str]] | None:
-    quiet = re.sub(r"(?:&|\d)?>>?\s*/dev/null|\d*>&\d", " ", command)
-    lexer = shlex.shlex(quiet.replace("\n", " ; "), posix=True, punctuation_chars=";&|()<>")
-    lexer.whitespace_split = True
-    try:
-        tokens = list(lexer)
-    except ValueError:
-        return None
-    parts: list[list[str]] = [[]]
-    for token in tokens:
-        if token in OPERATORS:
-            parts.append([])
-        else:
-            parts[-1].append(token)
-    return [p for p in parts if p]
-
-
-def safe_segment(words: list[str]) -> bool:
-    rest = [w for w in words if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w) is None]
-    if any(re.fullmatch(r"[<>&|]*>[<>&|]*", w) for w in rest):
-        return False
-    if not rest:
-        return True
-    name, args = Path(rest[0]).name, rest[1:]
-    if name == "git":
-        sub = next((a for i, a in enumerate(args) if not a.startswith("-") and (i == 0 or args[i - 1] != "-C")), "")
-        return sub in SAFE_GIT
-    if name == "uv":
-        return bool(args) and (args[0] in SAFE_UV or args[:2] == ["run", "preflight"])
-    if name == "bun":
-        return args[:1] == ["install"]
-    return name in SAFE
-
-
-def targets(event: Mapping[str, Any], cwd: Path) -> list[Path]:
-    data = cast(dict[str, Any], event.get("tool_input") or {})
-    found = [cwd]
-    if str(event.get("tool_name", "")) in EDITS:
-        raw = Path(str(data.get("file_path") or data.get("notebook_path") or "."))
-        found = [raw if raw.is_absolute() else cwd / raw]
-    for part in segments(str(data.get("command", ""))) or []:
-        for word in part:
-            candidate = Path(word).expanduser()
-            candidate = candidate if candidate.is_absolute() else cwd / candidate
-            if word not in {".", ".."} and "/" in word and candidate.exists():
-                found.append(candidate)
-    return found
-
-
-def red_lines(path: Path) -> list[str] | None:
-    state = state_path(path)
-    if state is None or not state.is_file():
-        return None
-    try:
-        data = cast(dict[str, Any], json.loads(state.read_text()))
-    except (OSError, ValueError):
-        return [f"preflight FAIL state {state}: the state is unreadable; rerun preflight"]
-    if data.get("pass", True):
-        return None
-    held = cast(list[str], data.get("blocking", data.get("red", [])))
-    return held or None
-
-
-def guard(event: Mapping[str, Any]) -> str | None:
-    tool = str(event.get("tool_name", ""))
-    if tool not in EDITS and tool != "Bash":
-        return None
-    cwd = Path(str(event.get("cwd") or Path.cwd()))
-    data = cast(dict[str, Any], event.get("tool_input") or {})
-    if tool == "Bash":
-        parts = segments(str(data.get("command", "")))
-        if parts is not None and all(safe_segment(p) for p in parts):
-            return None
-    for path in targets(event, cwd):
-        red = red_lines(path)
-        if red is not None:
-            root = (git_dir(path) or path).parent.name
-            body = "\n".join(red)
-            return (
-                f"preflight is red for {root} ({DIRECTIVE}), so repo writes wait until it is fixed:\n{body}\n"
-                "Fix what you can (read-only commands, git fetch, uv sync, bun install and preflight stay allowed), "
-                "then rerun preflight; report what you cannot fix."
-            )
-    return None
 
 
 def verdict(results: list[Result]) -> str:
     red = [r for r in results if r.blocks]
     if red:
-        return f"preflight: FAIL, {len(red)} of {len(results)} checks red; report the lines above, do not start repo work ({DIRECTIVE})"
+        return f"preflight: FAIL, {len(red)} of {len(results)} checks red; report the lines above ({DIRECTIVE})"
     return f"preflight: PASS, {len(results)} checks green"
 
 
@@ -645,19 +502,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--hook", action="store_true", help="SessionStart: always exit 0 so the session starts and reads the lines"
     )
-    parser.add_argument(
-        "--guard", action="store_true", help="PreToolUse: read the hook event on stdin, deny repo writes while red"
-    )
     parser.add_argument("--spec", type=Path, default=None, help="print the environment settings for these checkouts")
     args = parser.parse_args(argv)
     if args.spec is not None:
         print(spec(cast(Path, args.spec)))
-        return 0
-    if args.guard:
-        reason = guard(cast(dict[str, Any], json.loads(sys.stdin.read() or "{}")))
-        if reason is not None:
-            decision = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
-            print(json.dumps({"hookSpecificOutput": decision}))
         return 0
     root = cast(Path | None, args.root)
     if root is None:
