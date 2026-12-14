@@ -46,6 +46,7 @@ from lease.store import devices
 from macjob.job import COMPUTE, CONFIG, FOLDER, MAX_TIMEOUT, MIN_TIMEOUT, NOTES, SCHEMA, entries, parse
 from macjob.repo import GitFailed, fetch_notes, git, note
 from macjob.worker import config_path, load_config, serve
+from toolversion import banner
 
 REMOTE = re.compile(r"[:/]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 LABEL = "com.djdk.macjob"
@@ -203,6 +204,7 @@ def install(show: bool, out: TextIO) -> int:
 
 def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     parser = argparse.ArgumentParser(prog="macjob", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument("--version", action="version", version=banner("macjob"))
     sub = parser.add_subparsers(dest="command", required=True)
     queue = sub.add_parser("enqueue")
     queue.add_argument("--device", required=True)

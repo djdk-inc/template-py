@@ -26,7 +26,7 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
-module-name = ["land", "autonomy", "safe_async", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "lease", "macjob"]
+module-name = ["land", "autonomy", "safe_async", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "lease", "macjob", "toolversion"]
 
 [dependency-groups]
 dev = [
@@ -40,7 +40,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["checker/tests", "land/tests", "autonomy/tests", "safe_async/tests", "enforcement/tests", "paved/tests", "policy/tests", "fanout/tests", "preflight/tests", "mirror/tests", "frlint/tests", "frgroup/tests", "permits/tests", "lease/tests", "macjob/tests"]
+testpaths = ["checker/tests", "land/tests", "autonomy/tests", "safe_async/tests", "enforcement/tests", "paved/tests", "policy/tests", "fanout/tests", "preflight/tests", "mirror/tests", "frlint/tests", "frgroup/tests", "permits/tests", "lease/tests", "macjob/tests", "toolversion/tests"]
 pythonpath = ["."]
 addopts = "-q"
 
@@ -152,7 +152,7 @@ target-version = "py311"
 extend-exclude = ["policy/tests/cases"]
 
 [tool.pyright]
-include = ["gate.py", "checker", "land", "autonomy", "safe_async", "enforcement", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "permits", "lease", "macjob"]
+include = ["gate.py", "checker", "land", "autonomy", "safe_async", "enforcement", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "permits", "lease", "macjob", "toolversion"]
 exclude = ["safe_async/tests/typefail.py", "policy/tests/cases"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"

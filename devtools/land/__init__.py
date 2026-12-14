@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import frgroup
+from toolversion import banner
 
 PUSH_ATTEMPTS = 5
 PRODUCT = "PRODUCT.md"
@@ -440,6 +441,7 @@ def main(argv: list[str] | None = None) -> int:
         cut = argv.index("--")
         argv, proof = argv[:cut], argv[cut + 1 :]
     parser = argparse.ArgumentParser(prog="land", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument("--version", action="version", version=banner("land"))
     parser.add_argument("branches", nargs="*", help="branches to land, in order (default: the current branch)")
     parser.add_argument("--remote", default="origin")
     parser.add_argument("--main", help="target branch (default: the remote's HEAD, else main)")

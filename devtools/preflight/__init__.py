@@ -36,7 +36,6 @@ import argparse
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -46,6 +45,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
+
+from toolversion import banner
 
 CONFIG = "preflight.toml"
 DIRECTIVE = "directive 35"
@@ -461,6 +462,7 @@ def verdict(results: list[Result]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="preflight", description=(__doc__ or "").split("\n", 1)[0])
+    parser.add_argument("--version", action="version", version=banner("preflight"))
     parser.add_argument("--root", type=Path, default=None, help="the repo to check (default: the git root here)")
     parser.add_argument("--json", action="store_true", help="print one JSON record per check instead of lines")
     parser.add_argument(

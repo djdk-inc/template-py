@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import TextIO
 
 from lease.store import Lease, Refused, Store, default_dir, devices, now
+from toolversion import banner
 
 POLL_SECONDS = 5.0
 
@@ -114,6 +115,7 @@ def hold_while(store: Store, lease: Lease, ttl: int, command: list[str], out: Te
 
 def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     parser = argparse.ArgumentParser(prog="lease", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument("--version", action="version", version=banner("lease"))
     parser.add_argument("--dir", type=Path, default=None, help="the lease store (default LEASE_DIR or ~/.local/state)")
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("acquire", "renew", "release", "run"):

@@ -257,10 +257,14 @@ def test_fr_branch_is_made_from_main_pushed_then_reused_and_main_never_moves(tmp
     branch = "work/fr-28-session-setup"
     env = {**hermetic(tmp_path, fake), "FR_BRANCH": branch}
     for _ in range(2):
-        done = subprocess.run(["bash", str(SCRIPT)], cwd=checkouts, env=env, capture_output=True, text=True, check=False)
+        done = subprocess.run(
+            ["bash", str(SCRIPT)], cwd=checkouts, env=env, capture_output=True, text=True, check=False
+        )
         assert done.returncode == 0, done.stderr
         assert git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=checkouts / "repo") == branch
-        heads = git_out("for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads", cwd=origin).splitlines()
+        heads = git_out(
+            "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads", cwd=origin
+        ).splitlines()
         assert heads == sorted([f"main {main_before}", f"{branch} {main_before}"])
     assert git_out("branch", "--format=%(refname:short)", cwd=checkouts / "repo").splitlines() == ["main", branch]
     state = tmp_path / "state" / "setup-failures"

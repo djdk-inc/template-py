@@ -31,6 +31,7 @@ from typing import TextIO
 from fanout import hooks, manifest
 from fanout.repo import Failed, Repo
 from fanout.start import Launcher, spawn, start
+from toolversion import banner
 
 
 def run(cwd: Path, dry_run: bool, out: TextIO, launcher: Launcher = spawn, remote: str = "origin") -> int:
@@ -112,6 +113,7 @@ def run_manifest(args: argparse.Namespace, out: TextIO) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="fanout", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument("--version", action="version", version=banner("fanout"))
     parser.add_argument("--dry-run", action="store_true", help="print the plan; start nothing")
     parser.add_argument("--remote", default="origin")
     parser.add_argument("--repo", type=Path, default=None, help="a path in the repo (default: the current directory)")

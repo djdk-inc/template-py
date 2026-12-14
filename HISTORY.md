@@ -11,6 +11,9 @@ HOW TO USE THIS FILE
 - Facts only: no release notes, no test reports — those live elsewhere.
 -->
 
+## Setup tools answer `--version` (2026-12-14)
+`devtools/toolversion/`, `devtools/{preflight,land,fanout,lease,macjob}/__init__.py`. preflight probes every tool it needs with `<tool> --version` (`version_tuple`), and the setup script and the coordinator probe the same way, but none of the five setup tools had the flag: argparse refused it with exit 2, and lease and macjob (required subcommand) never reached a parser result at all. Each parser now registers `--version`, which prints `<tool> <devtools version>` and exits 0; the version is the installed distribution's, else this tree's `pyproject.toml`, from one helper so the five cannot drift. `toolversion/tests/test_version.py` runs each tool's real CLI and reads the version from `pyproject.toml`, and fails when a new console script is neither covered nor named as out of scope.
+
 ## setup.sh puts the session on its FR branch (2026-12-14)
 
 FR-28 (security-infrastructure). The start card sets `FR_BRANCH` (`work/fr-<n>-<slug>`) in the session's environment and `devtools/setup.sh` reads it, because the session cannot choose its own branch name before it knows which FR it is for. For each checkout with `FR_BRANCH` set, the branch is checked out when it exists on origin and otherwise made from origin's default branch and pushed; only the FR branch is ever pushed, so main cannot move, and a second run checks out the same branch and creates no other. A name that does not match `work/fr-<n>-<slug>` is not used (it would reach a git argument) and is recorded as `fr-branch` in `setup-failures`, which preflight reports red. Published as `setup:0.1.3`.
