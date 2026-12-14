@@ -420,6 +420,12 @@ def fan_out(lander: Lander) -> None:
         result = subprocess.run(
             [*FANOUT, "--remote", lander.remote, "hook", "land"],
             cwd=cwd,
+            env={
+                **os.environ,
+                "PYTHONPATH": os.pathsep.join(
+                    [str(Path(__file__).resolve().parent.parent), *filter(None, [os.environ.get("PYTHONPATH")])]
+                ),
+            },
             capture_output=True,
             text=True,
             timeout=FANOUT_TIMEOUT,
