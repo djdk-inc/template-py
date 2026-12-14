@@ -86,7 +86,7 @@ for d in */; do
 done
 devtools() {
   fetch pyyaml && fetch devtools || return 1
-  rm -rf "$devhome" && mkdir -p "$devhome" || return 1
+  { [ ! -e "$devhome" ] || mv "$devhome" "$dl/previous-devhome"; } && mkdir -p "$devhome" || return 1
   UV_PYTHON_DOWNLOADS=never uv venv -q "$devhome/venv" || return 1
   echo "$pins" | while read -r pkg ver file sum; do
     case $pkg in pyyaml|devtools) echo "$pkg @ file://$dl/$pkg/$file --hash=sha256:$sum";; esac
