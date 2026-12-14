@@ -159,7 +159,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
   - Every directive through `directives_through` in `enforcement.toml` names checks that exist in the tree, or gives a prose reason.
   - A push runs the gate through the pre-push hook, and a red gate refuses the push.
   - A push straight to main is refused before it leaves the machine.
-  - The full gate runs ruff lint and format, ast-grep, pyright, pytest and gitleaks, and every Python tool in it runs through `uv run --frozen`.
+  - The full gate runs ruff lint and format, ast-grep, pyright, pytest and gitleaks, and every Python tool in it runs through uv, held to uv.lock.
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/commit/7254ef345835ea79f8d58da55b4543842e4bd5fc
 - **Eval:** `tests/e2e/test_fr_2_toolchain.py`

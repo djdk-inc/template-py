@@ -23,7 +23,7 @@ PUSH = f"{FR}: A push runs the gate through the pre-push hook, and a red gate re
 MAIN = f"{FR}: A push straight to main is refused before it leaves the machine."
 TOOLCHAIN = (
     f"{FR}: The full gate runs ruff lint and format, ast-grep, pyright, pytest and gitleaks, and every Python tool "
-    "in it runs through `uv run --frozen`."
+    "in it runs through uv, held to uv.lock."
 )
 ACCEPTANCE = (COMMENTS, DIRECTIVES, PUSH, MAIN, TOOLCHAIN)
 
@@ -143,7 +143,8 @@ def test_a_push_to_main_is_refused(tmp_path: Path, acceptance: str) -> None:
 @named(TOOLCHAIN)
 def test_the_full_gate_runs_the_toolchain_frozen(acceptance: str) -> None:
     steps = {step.name: step.cmd for step in gate.full_plan(()).steps}
-    frozen = ("uv", "run", "--frozen")
+    frozen = gate.UV
+    assert frozen[2] in ("--frozen", "--locked")
     assert steps["lint"][:5] == (*frozen, "ruff", "check")
     assert steps["format"][:6] == (*frozen, "ruff", "format", "--check")
     assert steps["ast-grep"][:5] == (*frozen, "ast-grep", "scan")
