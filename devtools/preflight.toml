@@ -5,4 +5,4 @@ git = "2.45"
 gh = "2.89"
 
 [devtools]
-commit = "77054a750b82d17cc40d4be200917cc5ef296684"
+commit = "31d049c0b593d65a7ad84374750971a1ccf00a09"

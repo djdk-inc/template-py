@@ -3,7 +3,7 @@ import shutil
 import subprocess
 import sys
 
-DEVELOPMENT = "git+https://github.com/djdk-inc/development@77054a750b82d17cc40d4be200917cc5ef296684"
+DEVTOOLS = "git+https://github.com/djdk-inc/template-py@31d049c0b593d65a7ad84374750971a1ccf00a09#subdirectory=devtools"
 OPT_IN = "TEMPLATE_DEV_TOOLS"
 TOOLS = ("autonomy", "land")
 EVENTS = ("stop", "ask")
@@ -23,12 +23,10 @@ def install() -> int:
     uv = shutil.which("uv")
     if uv is None:
         return skip("uv is not on PATH, so autonomy and land were not installed")
-    result = subprocess.run(
-        [uv, "tool", "install", "--quiet", DEVELOPMENT], capture_output=True, text=True, check=False
-    )
+    result = subprocess.run([uv, "tool", "install", "--quiet", DEVTOOLS], capture_output=True, text=True, check=False)
     if result.returncode != 0:
         reason = (result.stderr.strip().splitlines() or ["no output"])[-1]
-        return skip(f"installing {DEVELOPMENT} failed ({reason})")
+        return skip(f"installing {DEVTOOLS} failed ({reason})")
     return 0
 
 

@@ -1,6 +1,6 @@
 # Project instructions
 
-The agent brief for this repo. Rules that code can check live in code; this file keeps only the rest. `enforcement.toml` maps each development directive ([djdk-inc/development](https://github.com/djdk-inc/development), the owner's private toolchain; optional) to its check, or to the reason it is still prose. The reasons behind the code live in `HISTORY.md`.
+The agent brief for this repo. Rules that code can check live in code; this file keeps only the rest. `enforcement.toml` maps each development directive ([djdk-inc/development](https://github.com/djdk-inc/development), the owner's private rules, prose only; optional) to its check, or to the reason it is still prose. The reasons behind the code live in `HISTORY.md`.
 
 ## What this project is
 

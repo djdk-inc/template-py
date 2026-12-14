@@ -18,22 +18,24 @@ NULL_SHA = re.compile(r"^0+$")
 UV = ("uv", "run", "--locked")
 PYTEST = (*UV, "pytest", "-q", "-p", "no:cacheprovider")
 GITLEAKS = (".venv/bin/gitleaks", "git", "--redact", "--no-banner", ".")
-DEVELOPMENT = "git+https://github.com/djdk-inc/development@77054a750b82d17cc40d4be200917cc5ef296684"
+DEVTOOLS_SOURCE = (
+    "git+https://github.com/djdk-inc/template-py@31d049c0b593d65a7ad84374750971a1ccf00a09#subdirectory=devtools"
+)
 
 
-def development_tool(tool: str, run: str) -> tuple[str, ...]:
-    missing = f"echo '{tool} not installed: uv tool install --force {DEVELOPMENT}'; exit 1"
+def devtools_tool(tool: str, run: str) -> tuple[str, ...]:
+    missing = f"echo '{tool} not installed: uv tool install --force {DEVTOOLS_SOURCE}'; exit 1"
     return ("sh", "-c", f"command -v {tool} >/dev/null || {{ {missing}; }}; {run}")
 
 
-MIRROR = development_tool("mirror", "exec mirror check .")
-PINS = development_tool("mirror", "exec mirror pins .")
-FRLINT = development_tool("frlint", "exec frlint --check")
+MIRROR = devtools_tool("mirror", "exec mirror check .")
+PINS = devtools_tool("mirror", "exec mirror pins .")
+FRLINT = devtools_tool("frlint", "exec frlint --check")
 PRODUCT = re.compile(r"^PRODUCT(\.md$|/)")
 DEVTOOLS = re.compile(r"^devtools/")
 DEVTOOLS_GATE = (*UV, "--project", "devtools", "python", "devtools/gate.py")
 PUSHED = LOG_DIR / "pushed.txt"
-FRGROUP = development_tool(
+FRGROUP = devtools_tool(
     "frgroup", "if [ -s work/gate/pushed.txt ]; then exec frgroup --stdin <work/gate/pushed.txt; else exec frgroup; fi"
 )
 SEMGREP_RULES = ROOT / "tools" / "semgrep.yml"

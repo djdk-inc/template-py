@@ -54,7 +54,7 @@ def test_every_autonomy_and_land_hook_goes_through_dev_tools() -> None:
     assert not re.search(r"(^|&&\s*)(autonomy|land|uv tool install)\b", joined, re.MULTILINE)
     for args in DEV_TOOLS:
         dev_tool_command(args)
-    assert re.search(r'DEVELOPMENT = "git\+https://\S+@[0-9a-f]{40}"', SCRIPT.read_text())
+    assert re.search(r'DEVTOOLS = "git\+https://\S+@[0-9a-f]{40}#subdirectory=devtools"', SCRIPT.read_text())
 
 
 def test_each_hook_skips_with_exit_0_when_the_tools_are_missing(tmp_path: Path) -> None:

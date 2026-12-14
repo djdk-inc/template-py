@@ -36,7 +36,7 @@ This repo is a GitHub template repository. It carries the reusable structure of 
 3. Replace every `<placeholder>`: the project name and one-liner above, the name and description in `pyproject.toml`, the copyright holder in `LICENSE`, and the starter sections of `PRODUCT.md`, `HISTORY.md`, and `AGENTS.md`.
 4. Write the first real code in `src/python/` (add `src/ts/` or another language folder only when the project actually gains that language), and the first end-to-end test in `tests/e2e/`.
 5. Commit on a branch and `git push`: the pre-push hook runs the gate (`scripts/gate.py`, see `AGENTS.md`). Never skip it; a pushed, green branch is ready to land.
-6. Land it on `main`. The owner lands with `land <branch...>` from [djdk-inc/development](https://github.com/djdk-inc/development), the owner's private toolchain and optional: without it, merge the pushed, green branch yourself. Nothing waits on CI; there is none.
+6. Land it on `main`. The owner lands with `land <branch...>` from this repo's `devtools/`, the owner's toolchain and optional: without it, merge the pushed, green branch yourself. Nothing waits on CI; there is none.
    - The Claude Code hooks call `autonomy` and `land` from that toolchain only when they are installed, and print a `dev tools skipped:` line otherwise. `TEMPLATE_DEV_TOOLS=1` makes the SessionStart hook install them, pinned to one commit, for anyone with access.
 7. From then on, product work flows through `PRODUCT.md`: the owner publishes feature requests there, an agent picks one up by number and builds it end to end.
 
