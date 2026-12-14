@@ -114,6 +114,20 @@ An agent picking up a feature request:
 8. Push the branch. There is no CI: the pre-push hook is the gate, and it is never skipped. A pushed, green branch is ready to land, and `main` moves only through the shared `land <branch...>`.
 9. An FR you cannot finish stays IN PROGRESS with one line on its page saying what blocks it. Never silently drop one; removing a request needs the owner's word and a reason in `HISTORY.md`.
 
+### W3: A session starts on the template and its work lands
+
+Starts when a session opens in a project made from this template. Ends when its change is on the trunk through the gate and `land`.
+
+```mermaid
+flowchart LR
+    S([Session opens]) -->|repos · tools · secrets| A[Prove access · FR-5]
+    A -->|preflight lines| G[Start green · FR-6]
+    G -->|edits| R[Rules run as tools · FR-2]
+    R -->|commit · push| H[Hooks through lefthook · FR-4]
+    H -->|green gate| L[Merge and land · FR-3]
+    L --> D([Change on the trunk])
+```
+
 ### Queue
 
 New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below were written before it and keep the list form.
@@ -123,12 +137,14 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Outcome:** a session started in a project made from this template learns when it runs `preflight`, with no model tokens, whether it can read and push its repos, has its tools and deps, and can reach its secrets, one line per problem (development directive 35).
 - **Substrate:** cloud
 - **Owner inputs:** none
+- **Workflow:** W3: a session starts on the template and its work lands
 - **Why:** on 2026-12-13 about ten one-time cloud runs failed before any work on GitHub 403s, an invalid token and gcloud with no account, each found only after the session had started.
 - **Acceptance:**
   - `preflight` run from template-py's `devtools/` reads `preflight.toml`; no hook runs it.
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/pull/11
 - **Eval:** `tests/e2e/test_fr_5_preflight.py`; the checks themselves: `devtools/preflight/tests/test_cases.py`
+- **Live eval:** none yet
 - **Source:** David, voice call, 2026-12-13
 
 ### FR-6: Every new repo starts green
@@ -136,6 +152,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Outcome:** a project made from this template passes preflight in its first cloud session with no edits, and a red preflight reports its cause without blocking any tool call (development FR-10, FR-11; directive 35).
 - **Substrate:** cloud
 - **Owner inputs:** none
+- **Workflow:** W3: a session starts on the template and its work lands
 - **Why:** on 2026-12-13, 11 of 13 repos needed a rollout PR to get preflight, and sessions read past red lines and failed late on shallow clones and git 2.43.
 - **Acceptance:**
   - `preflight.toml` sets floors for uv, git (2.45, which `land` needs) and gh.
@@ -143,6 +160,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/pull/15, https://github.com/djdk-inc/template-py/pull/17
 - **Eval:** `tests/e2e/test_fr_6_starts_green.py`; `devtools/preflight/tests/test_cases.py`
+- **Live eval:** none yet
 - **Source:** David, 2026-12-13: "structurally fix these and backport them into development / default environment / template-py"
 
 ### FR-2: The template's own rules run as tools
@@ -150,6 +168,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Outcome:** every rule the toolchain review checked (no comments, directives as checks, hooks for pushing and landing, ruff, ast-grep and uv in the gate) is enforced by a tool a test runs, not by prose.
 - **Substrate:** cloud
 - **Owner inputs:** none
+- **Workflow:** W3: a session starts on the template and its work lands
 - **Why:** the 2026-12-08 toolchain review found comments left in the tree, directives kept as prose, and gate steps invoked more than one way; the fixes landed piecemeal and nothing proves them together.
 - **Acceptance:**
   - A comment in a Python, Bash, YAML or TOML file is rejected by the repo's checkers, and a shebang is not.
@@ -160,6 +179,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/commit/7254ef345835ea79f8d58da55b4543842e4bd5fc
 - **Eval:** `tests/e2e/test_fr_2_toolchain.py`
+- **Live eval:** none yet
 - **Source:** the toolchain review of 2026-12-08 (questions 1–4 and the TOML, YAML and Bash comment follow-up)
 
 ### FR-3: Work is merged and landed
@@ -167,6 +187,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Outcome:** A session's work ends on the trunk, through the gate and `land`, with its worktree and branches removed, and one test says whether that is true.
 - **Substrate:** cloud
 - **Owner inputs:** none
+- **Workflow:** W3: a session starts on the template and its work lands
 - **Why:** Sessions stopped short of landing and waited on the owner; the old Stop gate and guard rules enforced steps, not the outcome (`goals/land.md`).
 - **Acceptance:**
   - `goals/test_land.py <branch>` exits 0 only when the branch's change is on the trunk, passed the gate, and no worktree, local branch or pushed branch is left; every other state exits with its own code and names the next action.
@@ -177,6 +198,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/commit/638e8b01f632d9190a346e4415e8ebc395831547
 - **Eval:** `goals/test_land_acceptance.py`
+- **Live eval:** none yet
 - **Source:** the owner's "goals instead of gates" brief, 2026-12-08
 
 ### FR-4: Git hooks run only through lefthook
@@ -184,6 +206,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Outcome:** every git hook is a lefthook stub that runs the pinned lefthook, and a hook that cannot run refuses the commit or push instead of passing.
 - **Substrate:** cloud
 - **Owner inputs:** none
+- **Workflow:** W3: a session starts on the template and its work lands
 - **Why:** on 2026-12-10 the shared `.git/hooks` stubs named a deleted worktree's lefthook; with no lefthook on `PATH` each hook printed `Can't find lefthook in PATH` and exited 0, so the pre-push gate was skipped.
 - **Acceptance:**
   - Every hook stub runs the pinned lefthook through uv, held to uv.lock, whichever checkout installed it.
@@ -192,6 +215,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/commit/0174ababc679a3f4c04f81e1679b158c8818442b
 - **Eval:** `tests/e2e/test_fr_4_hooks.py`
+- **Live eval:** none yet
 - **Source:** the owner's report "our git hooks are broken, we should be using just lefthook", 2026-12-10
 
 ### FR-7: Every run leaves a replayable trace, and traces replay as evals

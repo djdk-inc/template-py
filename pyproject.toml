@@ -29,6 +29,9 @@ name = "python"
 url = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/"
 default = true
 
+[tool.frlint]
+known = ["FR2 live-eval", "FR3 live-eval", "FR4 live-eval", "FR5 live-eval", "FR6 live-eval"]
+
 [tool.ruff]
 line-length = 120
 target-version = "py312"
