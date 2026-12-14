@@ -342,3 +342,9 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 ## uv run --locked (2026-12-14)
 
 - Every `uv run` is `uv run --locked`, not `--frozen` (the owner, 2026-12-14): `--frozen` used uv.lock as it stood without checking it, so a pyproject.toml edit that left the lock stale still ran; `--locked` stops on a stale lock. `tests/conformance/test_locked_uv.py` (was `test_frozen_uv.py`) fails any `uv run` without it, `--frozen` included. Recorded fixtures under `evals/fixtures/` keep the commands they recorded.
+
+## The guard is gone (2026-12-13)
+
+- DK removed the PreToolUse guard: `scripts/hooks/guard.py`, its `enforcement.toml` rules and tests, and preflight's `--guard`. Preflight only reports; the pre-push gate and `land` stay the merge gate.
+- `allow` is plain `Bash`, `Edit` and `Write`. The deny and ask lists stay; `tests/conformance/permissions.toml` keeps only deny and ask cases.
+- Every Claude Code hook went too: `scripts/hooks/`, the SessionStart preflight and setup hooks, the land Stop nudge, the hook tests, and the `autonomy`, `fanout` and `preflight` entries in `devtools/paved.toml`. Run `preflight` by hand; `scripts/setup.py` installs the pre-push gate when run.

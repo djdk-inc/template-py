@@ -8,12 +8,6 @@ cases = "land/cases.toml"
 hook = "../scripts/pre-push"
 
 [[path]]
-job = "autonomy"
-entry = "autonomy"
-cases = "autonomy/cases.toml"
-hook = ".claude/settings.json"
-
-[[path]]
 job = "paved"
 entry = "paved"
 cases = "paved/cases.toml"
@@ -24,18 +18,6 @@ job = "policy"
 entry = "policy"
 cases = "policy/cases.toml"
 hook = "gate.py"
-
-[[path]]
-job = "fanout"
-entry = "fanout"
-cases = "fanout/cases.toml"
-hook = ".claude/settings.json"
-
-[[path]]
-job = "preflight"
-entry = "preflight"
-cases = "preflight/cases.toml"
-hook = ".claude/settings.json"
 
 [[path]]
 job = "lease"

@@ -120,13 +120,12 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 
 ### FR-5: Sessions prove their access before they work
 
-- **Outcome:** a session started in a project made from this template learns at start, with no model tokens, whether it can read and push its repos, has its tools and deps, and can reach its secrets, one line per problem (development directive 35).
+- **Outcome:** a session started in a project made from this template learns when it runs `preflight`, with no model tokens, whether it can read and push its repos, has its tools and deps, and can reach its secrets, one line per problem (development directive 35).
 - **Substrate:** cloud
 - **Owner inputs:** none
 - **Why:** on 2026-12-13 about ten one-time cloud runs failed before any work on GitHub 403s, an invalid token and gcloud with no account, each found only after the session had started.
 - **Acceptance:**
-  - SessionStart runs `preflight --hook` from template-py's `devtools/`, configured by `preflight.toml`.
-  - When template-py's `devtools/` cannot be fetched, the session still starts and reads one `preflight FAIL` line naming it.
+  - `preflight` run from template-py's `devtools/` reads `preflight.toml`; no hook runs it.
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/pull/11
 - **Eval:** `tests/e2e/test_fr_5_preflight.py`; the checks themselves: `devtools/preflight/tests/test_cases.py`
@@ -134,18 +133,16 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 
 ### FR-6: Every new repo starts green
 
-- **Outcome:** a project made from this template passes preflight in its first cloud session with no edits, and a red preflight stops its edits, commits, pushes and landing until the cause is fixed (development FR-10, FR-11).
+- **Outcome:** a project made from this template passes preflight in its first cloud session with no edits, and a red preflight reports its cause without blocking any tool call (development FR-10, FR-11; directive 35).
 - **Substrate:** cloud
 - **Owner inputs:** none
 - **Why:** on 2026-12-13, 11 of 13 repos needed a rollout PR to get preflight, and sessions read past red lines and failed late on shallow clones and git 2.43.
 - **Acceptance:**
   - `preflight.toml` sets floors for uv, git (2.45, which `land` needs) and gh.
-  - While preflight's recorded state is red, the guard denies Edit and Write inside the repo and `git commit`, `git push` and `land`, quoting the red lines; reads, fixes, edits outside the repo, a green state and no state are allowed.
-  - While red, the guard hands the call to the guard preflight recorded beside its state, so the same allowlist holds offline and in every repo; without that copy it still denies commits, pushes, landing and repo edits.
-  - An unreadable state holds repo writes; each worktree has its own state, so a red worktree never blocks another.
+  - A red preflight prints its red lines and blocks nothing: no hook denies an edit, command, commit, push or landing.
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/pull/15, https://github.com/djdk-inc/template-py/pull/17
-- **Eval:** `tests/e2e/test_fr_6_starts_green.py`; the recorded state itself: `devtools/preflight/tests/test_guard.py`
+- **Eval:** `tests/e2e/test_fr_6_starts_green.py`; `devtools/preflight/tests/test_cases.py`
 - **Source:** David, 2026-12-13: "structurally fix these and backport them into development / default environment / template-py"
 
 ### FR-2: The template's own rules run as tools
@@ -175,7 +172,6 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
   - `goals/test_land.py <branch>` exits 0 only when the branch's change is on the trunk, passed the gate, and no worktree, local branch or pushed branch is left; every other state exits with its own code and names the next action.
   - A push to the trunk from anywhere but `land`'s scratch tree is refused, and with no remote `HEAD` every push is refused before the gate runs.
   - A green push of a clean `HEAD` records the pushed branch, and the land test still finds that record after the branch is deleted.
-  - The Stop hook, with only git, cat and tr on `PATH`, blocks a session's first stop on a branch other than the trunk and lets the next one through; on the trunk, or without `goals/test_land.py`, it stays quiet.
   - `scripts/release.py` moves the trunk only through `land`: it bumps the version on a `release/vX.Y.Z` branch, lands it, tags the landed commit, and deletes the branch.
   - A session given the `/goal` line in `goals/land.md` takes a trivial change from branch to landed with zero interrupts.
 - **Status:** done

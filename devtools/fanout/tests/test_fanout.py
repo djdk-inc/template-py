@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -136,53 +135,6 @@ def test_guard(case: dict[str, Any], tmp_path: Path) -> None:
     assert ("deny" if decision.get("permissionDecision") == "deny" else "pass") == case["expect"]
     for phrase in says(case):
         assert phrase in decision["permissionDecisionReason"]
-
-
-def wired_guard() -> str:
-    settings = json.loads((HERE.parents[1] / ".claude" / "settings.json").read_text())
-    groups = settings["hooks"]["PreToolUse"]
-    found = [h["command"] for g in groups for h in g["hooks"] if h["command"].endswith("fanout hook guard")]
-    assert len(found) == 1, "no single PreToolUse hook runs `fanout hook guard`"
-    return found[0]
-
-
-def bare_env(project_dir: Path) -> dict[str, str]:
-    """The hook's own environment: no test venv on PATH, so `fanout` resolves only through the repo it finds."""
-    uv = shutil.which("uv")
-    assert uv, "uv is not on PATH"
-    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
-    return env | {"PATH": f"{Path(uv).parent}:/usr/bin:/bin", "CLAUDE_PROJECT_DIR": str(project_dir)}
-
-
-@pytest.mark.parametrize("case", cases("guard"))
-def test_the_wired_guard_decides_from_the_repo_when_the_project_dir_is_elsewhere(
-    case: dict[str, Any], tmp_path: Path
-) -> None:
-    """A session started in a scratch folder and moved into this repo keeps CLAUDE_PROJECT_DIR on the scratch folder."""
-    world = World(tmp_path, CASES["guard_product"], 4)
-    given = case["input"]
-    branch = given.get("branch") or f"work/fr-{given['fr']:03d}-x"
-    tree = tmp_path / "tree"
-    sh(["git", "worktree", "add", "-q", "-b", branch, str(tree), "origin/main"], world.dev)
-    payload = {
-        "tool_name": "Write",
-        "tool_input": {"file_path": str(tree / given["path"]), "content": "x"},
-        "cwd": str(tree),
-    }
-    scratch = tmp_path / "scratch"
-    scratch.mkdir()
-    result = subprocess.run(
-        ["/bin/sh", "-c", wired_guard()],
-        input=json.dumps(payload),
-        cwd=HERE.parent,
-        env=bare_env(scratch),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    decision: dict[str, Any] = json.loads(result.stdout)["hookSpecificOutput"] if result.stdout else {}
-    assert ("deny" if decision.get("permissionDecision") == "deny" else "pass") == case["expect"]
 
 
 def test_guard_ignores_files_outside_any_repo(tmp_path: Path) -> None:
