@@ -82,7 +82,9 @@ def test_install_is_opt_in_pinned_and_a_failed_install_skips(tmp_path: Path) -> 
     assert (off.returncode, off.stdout != "", record.exists()) == (0, True, False)
     on = subprocess.run(run, env=env(path, opt_in=True), capture_output=True, text=True, check=False)
     assert (on.returncode, on.stdout != "") == (0, True)
-    assert re.fullmatch(r"tool install --quiet git\+https://\S+@[0-9a-f]{40}\n", record.read_text())
+    assert re.fullmatch(
+        r"tool install --quiet git\+https://\S+@[0-9a-f]{40}#subdirectory=devtools\n", record.read_text()
+    )
 
 
 def test_an_installed_autonomy_gets_the_event_and_its_answer_passes_through(tmp_path: Path) -> None:

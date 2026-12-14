@@ -2,7 +2,7 @@ id: no-comments
 language: python
 severity: error
 ignores:
-  - "devtools/**"
+  - "**/devtools/**"
 message: "Comments are not allowed in generated code — remove it, or mark it '# exception: <reason>'."
 rule:
   all:

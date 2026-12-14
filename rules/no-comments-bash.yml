@@ -2,7 +2,7 @@ id: no-comments-bash
 language: bash
 severity: error
 ignores:
-  - "devtools/**"
+  - "**/devtools/**"
 message: "Comments are not allowed — remove it, or mark it '# exception: <reason>'."
 rule:
   all:
