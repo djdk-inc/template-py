@@ -67,10 +67,10 @@ def test_fr_6_a_red_preflight_blocks_repo_writes_only(
     assert (reason is not None and RED in reason) is denied, reason
 
 
-DEVELOPMENT_GUARD = ROOT.parent / "development" / "preflight" / "__init__.py"
+DEVTOOLS_GUARD = ROOT / "devtools" / "preflight" / "__init__.py"
 
 
-@pytest.mark.skipif(not DEVELOPMENT_GUARD.is_file(), reason="needs a development checkout beside this repo")
+@pytest.mark.skipif(not DEVTOOLS_GUARD.is_file(), reason="needs this repo's devtools/")
 @pytest.mark.parametrize(
     ("command", "denied"),
     [
@@ -85,7 +85,7 @@ DEVELOPMENT_GUARD = ROOT.parent / "development" / "preflight" / "__init__.py"
 )
 def test_fr_6_a_red_preflight_hands_the_call_to_the_recorded_guard(tmp_path: Path, command: str, denied: bool) -> None:
     repo = copy_with_state(tmp_path, json.dumps({"pass": False, "red": [RED], "blocking": [RED]}))
-    shutil.copy(DEVELOPMENT_GUARD, repo / ".git" / "preflight" / "guard.py")
+    shutil.copy(DEVTOOLS_GUARD, repo / ".git" / "preflight" / "guard.py")
     event: dict[str, object] = {
         "tool_name": "Bash",
         "cwd": str(repo),
