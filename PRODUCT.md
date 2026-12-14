@@ -85,70 +85,38 @@ The owner publishes feature requests here and sticks an agent on them. This sect
 
 ### Format
 
-Every new feature is workshopped with the owner before it is built (development directive 46): the FR's wording as an outcome, whether the eval decides that outcome, the user workflow, the system and data flow as an annotated drawing, how it works in plain words, how testing works, dependencies (secrets, identities, logins, devices, network), a quick technical sketch, edge cases in concrete nouns and verbs, and scope kept to the least that delivers the outcome. Once scope is settled, and before the evals are written, every noun and verb is grounded: who, what, when, where, why and how, each answered with a real thing (the service account's email, the repo's URL, the exact command and who runs it). The workshop is a review loop: rounds on the FR until the owner and Claude are both satisfied the brief is right, then rounds on the evals the same way. No build starts until both sign off; the sign-off moves its status to `building`.
+There is one FR format (development directive 46). A new FR is a folder, `PRODUCT/FR-<n>/` with no leading zero, and every file in it starts `FR_<n>_`:
 
-Copy this block for each request and write its heading as `### FR-NNN: <title>`, with `FR-NNN` in place of the number: the shared `land` gives each `FR-NNN` heading the next free number as the branch lands, so no two workstreams claim the same one (development directive 16). Tag its workflow step `FR-NNN` too, and put the number there once `land` has given it (`frlint` prints a note until you do). Refer to an FR without leading zeros (FR7).
+- `FR_<n>_FEATURE.html`: the FR page. Copy [docs/FR_TEMPLATE.html](docs/FR_TEMPLATE.html); `frlint` reads each element marked `data-field`. Keep the prose light and link each concrete noun to a note in the page's appendix, by its proper name with a direct link ("GCP service account `reader@<project>.iam.gserviceaccount.com`" to its console page, never "a service account").
+- `FR_<n>_EVAL.py`: the eval, Python on Inspect AI, one sample per acceptance line, against the real system, read-only first.
+- `FR_<n>_CR.md`: the clean room's record, and any other `FR_<n>_<name>.*` artifact.
 
-```md
-### FR{n}: {short title}
+`PRODUCT/PROJECT.md` holds the project context and numbers the owner inputs; `PRODUCT/README.md` is the index `frlint` writes, IN PROGRESS, then OPEN, then RESOLVED, each FR with its one-liner, status and PR.
 
-**Outcome:** When {trigger}, {who} gets {result}. One sentence, outcome-worded.
-**Status:** open | workshopped | building | done · **PR:** {url} · **Eval:** {path} · **Live eval:** {path}
-
-**Workflow** (W{n}): the user's steps, start to end.
-1. {step}
-- Your touch points: none per use | {the one thing only you do, and how often}
-
-**Nouns and verbs**
-- {noun}: proper name, direct link, where it lives (repo, file, account, table); who owns it, when and why it is used, how it is reached.
-- {verb}: the concrete action, who or what runs it (the exact command or identity), what changes, when, where, why.
-- Edge cases: {input or state} → {what happens}.
-
-**How it works** (3 to 5 sentences, plain words)
-
-**System and data flow:** annotated diagram; nodes are steps or stores, edges are the data handed on.
-
-**Acceptance** (each one checkable)
-1. {observable result}
-
-**Eval** (Inspect AI)
-- Dataset: {recorded fixtures, then randomized samples}
-- Solver: {what runs the real system}
-- Scorer: {what decides pass or fail, read from the real system}
-- Live: {read-only checks against the real substrate}
-- Clean room: {blind executor and judge, what's randomized}
-
-**Dependencies:** secrets, identities, logins, devices, network. Each one is either: ready | Claude sets it up | you, once.
-
-**Scope:** what this FR builds. Nothing else is listed; anything cut is gone.
-```
-
-- Every noun is the thing's proper name with a direct link, in the FR, its diagrams and its reports: "GCP service account `reader@<project>.iam.gserviceaccount.com`" linking to its console page, "Artifact Registry repo `approved-python`" with its console URL and its install URL; never "a service account" or "the repo".
-- `open` is filed, `workshopped` is designed and waiting for sign-off, `building` is signed off, `done` needs the PR and both evals passing. `dropped (<who, when, why>)` keeps the heading and needs no other line.
-- `Eval:` is the eval on recorded fixtures that any cloud session runs with no login, key or device; `Live eval:` runs against the real system and says (read-only) or (writes: <what>), read-only first; either is `none yet` only while the FR is `open`. Between them they check every Acceptance line; a line neither can check says so after it (`judge: <how>`), and the clean-room judge checks it. Evals are Python on Inspect AI.
-- A path in another repo is written after its name: djdk-inc/<repo> `path/to/eval.py`.
-- A `you, once` dependency is numbered under Owner inputs above and named in Dependencies as `owner input <n>`; an FR never assumes the answer to an owner input still `waiting`: it names the default it builds to.
-- Scope and the design add no approval or review step to the owner's day-to-day flow.
-- An FR carries no `**Group:**` line: one FR, one branch, one session (development directive 44).
-- `frlint` (development directive 31) fails the gate when a field is missing, a `workshopped` or `building` FR has no fixture eval, a dependency carries no mark, or an eval names a file that does not exist. FRs written before this template keep the list form (`- **Name:** value`) and its contract.
+- An FR's number is reserved before its workshop: its folder holding only `.reserved` is committed straight to main, so an FR started at the same time takes the next number. A dropped FR's folder is deleted; git history is its record.
+- Every new feature is workshopped with the owner before it is built: the outcome line (one crisp outcome, the North Star that anything off it is split from), whether the eval decides it, the user workflow, the system and data flow as an annotated drawing, how it works in plain words, how testing works, dependencies, a quick technical sketch, security risks and edge cases, and scope kept to the least that delivers the outcome. After scope, every noun and verb is grounded in a real thing. The workshop is a review loop until the owner and Claude both sign off, first on the FR and then on its eval.
+- Status is OPEN (filed or in workshop), IN PROGRESS (signed off and being built, on its own branch in its own session) or RESOLVED (its PR merged, with the PR linked). IN PROGRESS and RESOLVED need `FR_<n>_EVAL.py`.
+- Scope lists only what is in; anything cut is gone. Scope and the design add no approval or review step to the owner's day-to-day flow.
+- A "you, once" dependency is numbered under Owner inputs in `PRODUCT/PROJECT.md` and named on the page as `owner input <n>`; an FR never assumes the answer to an owner input still `waiting`: it names the default it builds to.
+- `frlint` (development directive 31) fails the gate when a field is missing, a placeholder is left, an IN PROGRESS or RESOLVED FR has no eval, an owner input is unlisted, or the index is stale. The FRs already in this file keep the list form (`- **Name:** value`) and its contract (`open` or `done`); they are not migrated.
 
 ### Agent pickup instructions
 
 An agent picking up a feature request:
 
 1. Read this file, `AGENTS.md`, and `HISTORY.md` first.
-2. Take the lowest-numbered request with status `building`, unless the owner names one. An `open` or `workshopped` request is not built: it is workshopped with the owner, in the format above, until he signs off (development directive 46).
+2. Take the lowest-numbered FR whose workshop the owner signed off, unless the owner names one, and set it IN PROGRESS. An OPEN FR is not built: it is workshopped with the owner, in the format above, until he signs off (development directive 46).
 3. Check its Owner inputs first: an item still `waiting` blocks only the steps that need it, so build and prove everything else, then name the item in one line.
-4. Note what exists so far as `open (partly done: <one line>)` when a request is only partly built.
+4. Note what exists so far on the FR page when an FR is only partly built.
 5. Build it end to end: the recorded-fixture eval first, then the code, then the live eval against the real system, read-only first; tests or evals that fail before and pass after and name the FR (`tests/conformance/test_fr_coverage.py` fails a `done` FR no test or eval names), and the numbered section and the FR's workflow diagram above updated to describe the shipped behavior.
-6. Prove it in a clean room (development directive 39): a fresh checkout, a blind executor on randomized input, a separate judge reading the real system; one judge may cover several FRs. After three rounds that still find an unmet outcome or an eval gap, stop: set `open (clean room: 3 rounds, <what is still unmet>)` and report it as one line. Report every FR as one line: `FRn: <one-liner>, <status>`.
-7. On completion, set the status to `done` with its `PR:`, `Eval:` and `Live eval:` links (development directive 31), and add the reasoning to `HISTORY.md` — the code carries no comments, so the reasons live there.
+6. Prove it in a clean room (development directive 39): a fresh checkout, a blind executor on randomized input, a separate judge reading the real system; one judge may cover several FRs. After three rounds that still find an unmet outcome or an eval gap, stop: note `clean room: 3 rounds, <what is still unmet>` on the FR page and report it as one line. Report every FR as one line: `FRn: <one-liner>, <status>`.
+7. On completion, set the status to RESOLVED with its PR linked (development directives 31, 46), and add the reasoning to `HISTORY.md` — the code carries no comments, so the reasons live there.
 8. Push the branch. There is no CI: the pre-push hook is the gate, and it is never skipped. A pushed, green branch is ready to land, and `main` moves only through the shared `land <branch...>`.
-9. A request you cannot finish stays `open` with one line under it saying what blocks it. Never silently drop one; removing a request needs the owner's word and a reason in `HISTORY.md`.
+9. An FR you cannot finish stays IN PROGRESS with one line on its page saying what blocks it. Never silently drop one; removing a request needs the owner's word and a reason in `HISTORY.md`.
 
 ### Queue
 
-<!-- New feature requests go here, in the format above. -->
+New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below were written before it and keep the list form.
 
 ### FR-5: Sessions prove their access before they work
 

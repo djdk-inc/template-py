@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FR{n}: {short title}</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+h2 { font-size: 1.1rem; margin-top: 2rem; border-bottom: 1px solid #ddd; }
+.meta { color: #555; font-size: .95rem; }
+.outcome { font-size: 1.15rem; border-left: 4px solid #2a6; padding: .5rem 1rem; background: #f4faf6; }
+a.note { font-size: .8rem; vertical-align: super; }
+#appendix { font-size: .9rem; color: #444; }
+</style>
+</head>
+<body>
+
+<h1>FR{n}: {short title}</h1>
+<p class="meta">
+  <span data-field="project">{project}</span> ·
+  Status <span data-field="status">OPEN</span> ·
+  Workflow <span data-field="workflow">{W1: workflow name}</span> ·
+  Group <span data-field="group">{this FR's own name; one FR, one branch, one session}</span> ·
+  PR <span data-field="pr">{pull request URL}</span> ·
+  Eval <span data-field="eval">FR_{n}_EVAL.py</span>
+</p>
+
+<p class="outcome" data-field="outcome">When {trigger}, {who} ends up with {result, with its baseline and target number}.</p>
+
+<h2>User workflow</h2>
+<ol data-field="workflow-steps">
+  <li>{the user's step, start to end; the one touch point only the owner does, and how often}</li>
+</ol>
+<div data-field="diagram">{the workflow drawn, annotated with the data each edge carries}</div>
+
+<h2>How it works</h2>
+<p data-field="how">{three to five plain sentences, each concrete noun linked to its note in the appendix}</p>
+
+<h2>Acceptance</h2>
+<ol data-field="acceptance">
+  <li>{one observable, checkable result}</li>
+</ol>
+
+<h2>Testing</h2>
+<p data-field="testing">{how the real system is checked, read-only first}</p>
+<p data-field="eval-summary">{FR_{n}_EVAL.py on Inspect AI: one sample per acceptance line; dataset, solver, scorer, the live read-only checks, and the clean room's randomized inputs}</p>
+
+<h2>Access and data</h2>
+<p data-field="iam">{each identity, by its proper name and console link, and the least it is granted}</p>
+<p data-field="secrets">{each secret, by its Secret Manager name, and who reads it}</p>
+<p data-field="data-read">{what it reads, by name and location}</p>
+<p data-field="data-write">{what it writes, by name and location}</p>
+
+<h2>Technical sketch</h2>
+<div data-field="sketch">{a quick annotated drawing of the parts and how they connect}</div>
+
+<h2>Dependencies</h2>
+<ul data-field="dependencies">
+  <li>{a secret, identity, login, device or network need}: {ready | Claude sets it up | you, once (owner input {k} in PROJECT.md)}</li>
+</ul>
+
+<h2>Scope</h2>
+<ul data-field="scope">
+  <li>{what this FR builds; nothing else is listed, and anything cut is gone}</li>
+</ul>
+
+<h2>Security</h2>
+<ul data-field="risks">
+  <li>{a confirmed risk and how the design closes it}</li>
+</ul>
+<ul data-field="edge-cases">
+  <li>{an input or state} → {what happens}</li>
+</ul>
+
+<h2 id="appendix">Appendix</h2>
+<ol id="notes">
+  <li id="n1">{the concrete thing's proper name, a direct link, where it lives, who owns it, when and why it is used}</li>
+</ol>
+
+</body>
+</html>

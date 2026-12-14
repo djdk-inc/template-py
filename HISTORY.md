@@ -325,3 +325,8 @@ HOW TO USE THIS FILE
 ## One FR, one branch, one session (development directives 33, 41, 44, 2026-12-14)
 
 - The owner settled the unit of work (2026-12-14): one FR, one branch, one session, everywhere. AGENTS.md, the `fanout` skill and PRODUCT.md's format no longer speak of FR groups: the manifest has one entry per FR, a new FR carries no `Group:` line (so `frgroup` holds a branch to that one FR), and a dependent FR waits through `Depends:` instead of sharing a session.
+
+## One FR format (development directive 46, 2026-12-14)
+
+- The owner chose the newest FR format as the only one (2026-12-14): a new FR is a `PRODUCT/FR-<n>/` folder whose page is HTML, copied from `docs/FR_TEMPLATE.html`, with status OPEN, IN PROGRESS or RESOLVED. The PRODUCT.md template with `open | workshopped | building | done` is gone. The FRs already in PRODUCT.md keep the list form; migrating them was punted.
+- The gate runs `frlint --check` in place of `frlint PRODUCT.md`, on any change to PRODUCT.md or PRODUCT/, so the folder's pages and its index are checked too.

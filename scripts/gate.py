@@ -28,7 +28,8 @@ def development_tool(tool: str, run: str) -> tuple[str, ...]:
 
 MIRROR = development_tool("mirror", "exec mirror check .")
 PINS = development_tool("mirror", "exec mirror pins .")
-FRLINT = development_tool("frlint", "exec frlint PRODUCT.md")
+FRLINT = development_tool("frlint", "exec frlint --check")
+PRODUCT = re.compile(r"^PRODUCT(\.md$|/)")
 PUSHED = LOG_DIR / "pushed.txt"
 FRGROUP = development_tool(
     "frgroup", "if [ -s work/gate/pushed.txt ]; then exec frgroup --stdin <work/gate/pushed.txt; else exec frgroup; fi"
@@ -211,7 +212,7 @@ def plan_for(
     live = [path for path in changed if not DOCS.search(path)]
     if not live:
         documents = [path for path in changed if (root / path).is_file()]
-        product = (Step("frlint", FRLINT),) if "PRODUCT.md" in changed else ()
+        product = (Step("frlint", FRLINT),) if any(PRODUCT.search(path) for path in changed) else ()
         return Plan(
             changed, "documents", (*product, *supply_chain(), Step("frgroup", FRGROUP), *identity(documents)), ()
         )
@@ -230,7 +231,7 @@ def plan_for(
         Step("frgroup", FRGROUP),
     ]
     steps.extend(identity([path for path in changed if (root / path).is_file()]))
-    if "PRODUCT.md" in changed:
+    if any(PRODUCT.search(path) for path in changed):
         steps.append(Step("frlint", FRLINT))
     tested, after = suite(tests)
     steps.extend(tested)

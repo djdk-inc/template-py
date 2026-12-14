@@ -27,6 +27,7 @@ def test_app_source_runs_the_full_suite() -> None:
 def test_a_product_change_runs_the_fr_contract_check() -> None:
     assert names(("PRODUCT.md",)) == ("documents", ["frlint", "mirror", "pins", "frgroup", "semgrep"])
     assert "frlint" in names(("PRODUCT.md", "tests/unit/test_main.py"))[1]
+    assert names(("PRODUCT/PROJECT.md",)) == ("documents", ["frlint", "mirror", "pins", "frgroup", "semgrep"])
 
 
 def test_every_push_checks_one_fr_group_per_branch() -> None:
