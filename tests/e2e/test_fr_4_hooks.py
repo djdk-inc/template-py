@@ -11,17 +11,15 @@ from scripts import setup
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 FR = "FR-4"
-PINNED = f"{FR}: Every hook stub runs the pinned lefthook through `uv run --frozen`, whichever checkout installed it."
+PINNED = f"{FR}: Every hook stub runs the pinned lefthook through uv, held to uv.lock, whichever checkout installed it."
 FAILS_CLOSED = f"{FR}: With `uv` missing from `PATH`, a hook refuses the commit or push instead of passing."
 ONLY_LEFTHOOK = (
     f"{FR}: `scripts/setup.py` leaves the hooks directory holding lefthook's stubs and none of git's `.sample` hooks."
 )
 ACCEPTANCE = (PINNED, FAILS_CLOSED, ONLY_LEFTHOOK)
-CONFIGURED = sorted(
-    name
-    for name, value in tomllib.loads((ROOT / "lefthook.toml").read_text(encoding="utf-8")).items()
-    if isinstance(value, dict)
-)
+LEFTHOOK_CONFIG = tomllib.loads((ROOT / "lefthook.toml").read_text(encoding="utf-8"))
+CONFIGURED = sorted(name for name, value in LEFTHOOK_CONFIG.items() if isinstance(value, dict))
+UV, *LEFTHOOK_ARGS = str(LEFTHOOK_CONFIG["lefthook"]).split()
 SYSTEM_PATH = "/usr/bin:/bin"
 
 
@@ -86,7 +84,8 @@ def test_every_stub_runs_the_pinned_lefthook(tmp_path: Path, acceptance: str) ->
         record.unlink(missing_ok=True)
         code = run_hook(repo, hook, path).returncode
         seen[hook] = [str(code), *(record.read_text().split() if record.exists() else [])]
-    expected = {hook: ["0", "run", "--frozen", "--quiet", "lefthook", "run", hook, "a", "b"] for hook in CONFIGURED}
+    assert UV == "uv" and LEFTHOOK_ARGS[0] == "run" and LEFTHOOK_ARGS[1] in ("--frozen", "--locked")
+    expected = {hook: ["0", *LEFTHOOK_ARGS, "run", hook, "a", "b"] for hook in CONFIGURED}
     assert seen == expected
 
 

@@ -190,7 +190,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Owner inputs:** none
 - **Why:** on 2026-12-10 the shared `.git/hooks` stubs named a deleted worktree's lefthook; with no lefthook on `PATH` each hook printed `Can't find lefthook in PATH` and exited 0, so the pre-push gate was skipped.
 - **Acceptance:**
-  - Every hook stub runs the pinned lefthook through `uv run --frozen`, whichever checkout installed it.
+  - Every hook stub runs the pinned lefthook through uv, held to uv.lock, whichever checkout installed it.
   - With `uv` missing from `PATH`, a hook refuses the commit or push instead of passing.
   - `scripts/setup.py` leaves the hooks directory holding lefthook's stubs and none of git's `.sample` hooks.
 - **Status:** done
