@@ -11,6 +11,10 @@ HOW TO USE THIS FILE
 - Facts only: no release notes, no test reports — those live elsewhere.
 -->
 
+## devtools: development's toolchain lives here (2026-12-14)
+
+The owner's call: development is prose only (AGENTS.md and directives), and every piece of Python tooling lives in template-py. `devtools/` is development's toolchain as it stood at development 77054a75 (land, autonomy, paved, policy, fanout, preflight, mirror, frlint, frgroup, lease, macjob, enforcement, permits, checker, safe_async), with its own pyproject, lock, tests, FRs and gate (`devtools/gate.py`, a Python port of development's `.githooks/check`). It stays a separate project so its install (`git archive` of the pinned commit's `devtools/`, or `uv tool install ...#subdirectory=devtools`) carries none of the template, and so the template's tree, comment, lint and lock-flag rules, written for derived projects, don't apply to it; `scripts/check.py` fails a derived project that copies it. The gate runs `devtools/gate.py` when a push touches it, and mirror and pins cover it from the root (Dependabot has a `/devtools` uv entry). `devtools/preflight/setup.sh` now archives template-py's `devtools/` at the pin in `devtools/preflight.toml`, and links `~/.local/bin/ruff` to template-py's locked ruff, so a bare `ruff` matches the gate's version. development's `.githooks` gate went away with Lefthook as the one gate; its `.githooks/pre-push` survives as a `land` test fixture.
+
 ## <Area or decision>
 
 `<path/to/file>`, `<path/to/other-file>`

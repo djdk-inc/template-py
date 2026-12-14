@@ -30,6 +30,8 @@ MIRROR = development_tool("mirror", "exec mirror check .")
 PINS = development_tool("mirror", "exec mirror pins .")
 FRLINT = development_tool("frlint", "exec frlint --check")
 PRODUCT = re.compile(r"^PRODUCT(\.md$|/)")
+DEVTOOLS = re.compile(r"^devtools/")
+DEVTOOLS_GATE = (*UV, "--project", "devtools", "python", "devtools/gate.py")
 PUSHED = LOG_DIR / "pushed.txt"
 FRGROUP = development_tool(
     "frgroup", "if [ -s work/gate/pushed.txt ]; then exec frgroup --stdin <work/gate/pushed.txt; else exec frgroup; fi"
@@ -213,9 +215,20 @@ def plan_for(
     if not live:
         documents = [path for path in changed if (root / path).is_file()]
         product = (Step("frlint", FRLINT),) if any(PRODUCT.search(path) for path in changed) else ()
-        return Plan(
-            changed, "documents", (*product, *supply_chain(), Step("frgroup", FRGROUP), *identity(documents)), ()
+        tools = (Step("devtools", DEVTOOLS_GATE),) if any(DEVTOOLS.search(path) for path in changed) else ()
+        checks = (*product, *tools, *supply_chain(), Step("frgroup", FRGROUP), *identity(documents))
+        return Plan(changed, "documents", checks, ())
+    if all(DEVTOOLS.search(path) for path in live):
+        files = [path for path in changed if (root / path).is_file()]
+        toolchain = (
+            check(ranges or []),
+            Step("devtools", DEVTOOLS_GATE),
+            *supply_chain(),
+            Step("frgroup", FRGROUP),
+            Step("gitleaks", GITLEAKS),
+            *identity(files),
         )
+        return Plan(changed, "devtools", toolchain, ())
     if any(not (TEST_FILE.search(path) or EVALS.search(path)) for path in live):
         return full_plan(changed, ranges)
     tests = [path for path in live if TEST_FILE.search(path) and (root / path).is_file()]
@@ -257,6 +270,7 @@ def full_plan(changed: tuple[str, ...], ranges: list[tuple[str, str]] | None = N
         Step("gitleaks", GITLEAKS),
         *identity(["."]),
         Step("audit", (*UV, "python", "scripts/audit.py")),
+        *((Step("devtools", DEVTOOLS_GATE),) if (ROOT / "devtools" / "gate.py").is_file() else ()),
     )
     return Plan(changed, "full", steps, after)
 

@@ -1,0 +1,6 @@
+[[policy]]
+id = "S307"
+rung = 2
+location = "pyproject.toml"
+canary = ""
+evidence = "autonomy digest 2026-12-01: 3 hits, 0 false positives since 2026-11-01"

@@ -1,0 +1,73 @@
+# Goal spec: the frozen definition of done for ONE piece of work (one /goal).
+# Copy next to goal_check.py in the piece's worktree, fill in, then:
+#   python3 goal_check.py freeze goal.toml      -> red-first proof + the /goal line
+# Paths and commands are relative to the repo root the checker runs from.
+# Every key below is the full vocabulary; an unknown key is a spec error.
+
+[goal]
+name = "Search returns ranked results"            # required
+outcome = """
+A user types a query in the search box and sees matching items, best match
+first, within 100ms.
+"""                                               # required: the prose outcome
+# PRODUCT.md outcomes this piece delivers. When set, every outcome needs a
+# check that covers it, and every check must name what it covers.
+outcomes = ["FR-3", "FR-4"]
+# Files folded into the digest: the tests and evals themselves. Editing one
+# mid-run (to loosen it) changes the digest and the /goal check fails.
+# A pattern matching no files is a spec error.
+frozen = ["tests/e2e/test_search.py", "evals/search_relevance.py"]
+# Command that takes the judge prompt on stdin and prints the answer.
+# Default: ["claude", "-p"]. Pin a model for stable grading.
+judge_cmd = ["claude", "-p", "--model", "sonnet"]
+
+# kind = "test": a normal code test. Passes when the command exits 0.
+[[check]]
+id = "search-e2e"
+kind = "test"
+covers = ["FR-3"]
+run = "uv run pytest tests/e2e/test_search.py -q"
+timeout = 300            # seconds; default 600. A timeout is a FAIL.
+
+# A budget is a test too (directive 20). An eval with max works for numbers.
+[[check]]
+id = "search-latency"
+kind = "eval"
+covers = ["FR-4"]
+run = "uv run python evals/search_latency.py --json"   # last stdout line is JSON
+score = "p95_ms"         # dotted key into that JSON: "metrics.p95_ms", "runs.0.ms"
+max = 100
+
+# kind = "eval": an AI eval on real-shaped data, scored. min and/or max.
+[[check]]
+id = "search-relevance"
+kind = "eval"
+covers = ["FR-3"]
+run = "uv run python evals/search_relevance.py --json"
+score = "ndcg_at_10"
+min = 0.82               # missing key, non-number or bad JSON is a FAIL
+
+# kind = "judge": an LLM grades FULL evidence against a rubric. Evidence is
+# whole files and/or a command's stdout, never a summary. Every sample must
+# answer VERDICT: PASS; one FAIL or a missing verdict fails the check.
+[[check]]
+id = "results-page-copy"
+kind = "judge"
+covers = ["FR-3"]
+rubric = """
+The empty-results message tells the user what to try next, names no internal
+error codes, and is under 25 words.
+"""
+evidence = ["src/search/messages.py"]
+run = "uv run python -m app.search --query 'zzzz-no-match' --render text"
+samples = 3              # default 3
+
+# guard = true: behaviour that already works and must stay green. Guards are
+# exempt from red-first; everything else must be red when frozen.
+[[check]]
+id = "existing-suite"
+kind = "test"
+covers = ["FR-3"]
+guard = true
+run = "uv run pytest tests/e2e -q --ignore tests/e2e/test_search.py"
+# Optional on any check: cwd = "subdir", env = { SEARCH_HEADED = "0" }

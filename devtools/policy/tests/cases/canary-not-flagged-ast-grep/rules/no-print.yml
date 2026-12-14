@@ -1,0 +1,6 @@
+id: no-print
+language: python
+severity: error
+message: print() in library code; log instead.
+rule:
+  pattern: print($$$ARGS)

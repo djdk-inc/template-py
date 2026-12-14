@@ -1,0 +1,11 @@
+rules:
+  - id: no-eval
+    languages: [python]
+    severity: ERROR
+    message: eval() runs arbitrary code.
+    pattern: eval(...)
+  - id: no-exec
+    languages: [python]
+    severity: ERROR
+    message: exec() runs arbitrary code.
+    pattern: exec(...)

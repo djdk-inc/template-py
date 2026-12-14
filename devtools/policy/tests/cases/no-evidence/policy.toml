@@ -1,0 +1,6 @@
+[[policy]]
+id = "S307"
+rung = 2
+location = "pyproject.toml"
+canary = "canaries/no_eval.py"
+evidence = ""

@@ -1,6 +1,8 @@
 id: no-comments-yaml
 language: yaml
 severity: error
+ignores:
+  - "devtools/**"
 message: "Comments are not allowed — remove it, or mark it '# exception: <reason>'."
 rule:
   all:

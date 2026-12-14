@@ -1,0 +1,50 @@
+# This repo's paved paths (directive 27): one entry, one case set, one hook per recurring job. `paved` checks it in
+# the gate. Other repos point at the shared case sets as devtools:<path>.
+
+[[path]]
+job = "land"
+entry = "land"
+cases = "land/cases.toml"
+hook = "../scripts/pre-push"
+
+[[path]]
+job = "autonomy"
+entry = "autonomy"
+cases = "autonomy/cases.toml"
+hook = ".claude/settings.json"
+
+[[path]]
+job = "paved"
+entry = "paved"
+cases = "paved/cases.toml"
+hook = "gate.py"
+
+[[path]]
+job = "policy"
+entry = "policy"
+cases = "policy/cases.toml"
+hook = "gate.py"
+
+[[path]]
+job = "fanout"
+entry = "fanout"
+cases = "fanout/cases.toml"
+hook = ".claude/settings.json"
+
+[[path]]
+job = "preflight"
+entry = "preflight"
+cases = "preflight/cases.toml"
+hook = ".claude/settings.json"
+
+[[path]]
+job = "lease"
+entry = "lease"
+cases = "lease/cases.toml"
+hook = "macjob/worker.py"
+
+[[path]]
+job = "macjob"
+entry = "macjob"
+cases = "macjob/cases.toml"
+hook = "macjob/__init__.py"

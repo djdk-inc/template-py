@@ -1,0 +1,66 @@
+# policy's own case set (directives 27, 28): input is a fixture repo under policy/tests/cases; expect is policy's
+# outcome, reason the one failure it names as "<policy>: <check>". Run by policy/tests/test_policy.py.
+
+[[case]]
+name = "a repo with a policy at every rung, each rule flagging its canary, passes"
+input = "pass"
+expect = "pass"
+
+[[case]]
+name = "an empty registry passes when no rung file holds a rule"
+input = "empty"
+expect = "pass"
+
+[[case]]
+name = "a policy listed at two rungs fails"
+input = "two-rungs-registry"
+expect = "fail"
+reason = "S307: two-rungs"
+
+[[case]]
+name = "a rule defined in two rung files fails"
+input = "two-rungs-files"
+expect = "fail"
+reason = "no-eval: two-rungs"
+
+[[case]]
+name = "a rung 2 policy with no canary fails"
+input = "no-canary"
+expect = "fail"
+reason = "S307: no-canary"
+
+[[case]]
+name = "a semgrep rule that does not flag its canary fails"
+input = "canary-not-flagged-semgrep"
+expect = "fail"
+reason = "no-eval: canary-not-flagged"
+
+[[case]]
+name = "an ast-grep rule that does not flag its canary fails"
+input = "canary-not-flagged-ast-grep"
+expect = "fail"
+reason = "no-print: canary-not-flagged"
+
+[[case]]
+name = "a ruff rule that does not flag its canary fails"
+input = "canary-not-flagged-ruff"
+expect = "fail"
+reason = "PLR2004: canary-not-flagged"
+
+[[case]]
+name = "a policy above rung 0 with no evidence fails"
+input = "no-evidence"
+expect = "fail"
+reason = "S307: no-evidence"
+
+[[case]]
+name = "a semgrep rule with no policy.toml entry fails"
+input = "no-entry-semgrep"
+expect = "fail"
+reason = "no-exec: no-entry"
+
+[[case]]
+name = "a ruff code selected with no policy.toml entry fails"
+input = "no-entry-ruff"
+expect = "fail"
+reason = "PLR2004: no-entry"

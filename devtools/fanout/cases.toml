@@ -1,0 +1,526 @@
+# fanout's case set (directives 27 and 29): input -> expected outcome, as data, in paved's [[case]] shape.
+# Run by fanout/tests/test_fanout.py. Shared: other repos point their paved.toml at development:fanout/cases.toml.
+#
+# input.check = "select": main's PRODUCT.md (`product`), live branch names (`branches`) and budgets.toml
+#   [fanout] sessions (`sessions`, omitted: no budget) -> the plan. `ready` is the ready FRs in order; `held` maps
+#   each held FR to a phrase its reason contains. expect is "deny" when the case holds an FR, else "pass".
+# input.check = "stop": the Stop hook replayed on a temp repo with that product and budget, on `branch` if given.
+#   deny: the turn is blocked; pass: no output.
+# input.check = "guard": an edit tool writing `path` in a worktree on `branch` (default work/fr-<fr>-x), with
+#   guard_product as main's PRODUCT.md. deny: the edit is denied; pass: no output.
+# `reason`: phrases the deny names, separated by " | ".
+
+guard_product = '''### FR-001: Search box
+- **Acceptance:** a query returns results
+- **Depends:** none
+- **Touches:** `src/search/**`, `tests/e2e/`
+- **Status:** proposed
+
+### FR-002: No touches
+- **Acceptance:** b
+- **Depends:** none
+- **Status:** proposed
+'''
+
+
+# input.check = "manifest": the fan-out manifest (directive 41). `manifest_base` below is valid; a case applies
+# `set` (dotted path -> JSON value; groups.N indexes a group, `+groups` appends a copy of group 0 with the given
+# fields) and runs `fanout manifest validate`. pass: exit 0; deny: exit 1. With `pending`, the case runs
+# `fanout manifest pending` instead and expects exactly those group ids.
+
+manifest_base = '''{
+  "schema": "fanout-manifest/1",
+  "repo": "djdk-inc/shopping",
+  "lead": "Shopping lead",
+  "updated": "2026-12-13T05:30:00Z",
+  "groups": [
+    {"id": "sheet", "title": "Errands read from the Sheet", "repo": "djdk-inc/shopping", "base": "main",
+     "branch": "claude/sheet", "frs": ["FR5", "FR6"], "touches": ["src/shopping/sheet/**"], "depends": [],
+     "substrate": "cloud", "devices": [], "dk_inputs": ["share the Sheet"], "state": "lead", "session": null},
+    {"id": "walmart", "title": "Walmart cart steps", "repo": "djdk-inc/shopping", "base": "main",
+     "branch": "claude/walmart", "frs": ["FR11"], "touches": ["src/shopping/walmart/**"], "depends": [],
+     "substrate": "device", "devices": ["chrome"], "dk_inputs": [], "state": "open", "session": null}
+  ]
+}'''
+
+[[case]]
+name = "dependency on an FR not done holds the dependent"
+expect = "deny"
+ready = ["FR-003"]
+held = { "FR-002" = "depends on FR-001 (in progress)" }
+
+[case.input]
+check = "select"
+sessions = 4
+product = '''### FR-001: Search box
+- **Outcome:** search
+- **Acceptance:**
+  - a query returns results
+- **Depends:** none
+- **Touches:** `src/search/**`
+- **Status:** in progress
+
+### FR-002: Ranking
+- **Outcome:** rank
+- **Acceptance:** best match first
+- **Depends:** FR-001
+- **Touches:** `src/rank/**`
+- **Status:** proposed
+
+### FR-003: Export
+- **Outcome:** export
+- **Acceptance:** csv export works
+- **Depends:** FR-004
+- **Touches:** `src/export/**`
+- **Status:** proposed
+
+### FR-004: Settings
+- **Outcome:** settings
+- **Acceptance:** settings save
+- **Depends:** none
+- **Touches:** `src/settings/**`
+- **Status:** done
+'''
+
+[[case]]
+name = "a dependency missing from PRODUCT.md holds"
+expect = "deny"
+ready = []
+held = { "FR-005" = "FR-099 (not in PRODUCT.md)" }
+
+[case.input]
+check = "select"
+sessions = 4
+product = '''### FR-005: Orphan
+- **Acceptance:** works
+- **Depends:** FR-099
+- **Touches:** a/**
+- **Status:** proposed
+'''
+
+[[case]]
+name = "overlapping Touches: only the lower-numbered FR is ready"
+expect = "deny"
+ready = ["FR-010", "FR-012"]
+held = { "FR-011" = "overlap ready FR-010 (src/app/views/list.py vs src/app/**)" }
+
+[case.input]
+check = "select"
+sessions = 4
+product = '''### FR-010: A
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** `src/app/**`
+- **Status:** proposed
+
+### FR-011: B
+- **Acceptance:** b
+- **Depends:** none
+- **Touches:** `src/app/views/list.py`, `tests/test_list.py`
+- **Status:** proposed
+
+### FR-012: C
+- **Acceptance:** c
+- **Depends:** none
+- **Touches:** `src/other/*.py`
+- **Status:** proposed
+'''
+
+[[case]]
+name = "an undecidable glob overlaps everything"
+expect = "deny"
+ready = ["FR-020"]
+held = { "FR-021" = "overlap ready FR-020" }
+
+[case.input]
+check = "select"
+sessions = 4
+product = '''### FR-020: A
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** docs/**
+- **Status:** proposed
+
+### FR-021: B
+- **Acceptance:** b
+- **Depends:** none
+- **Touches:** ../elsewhere/**
+- **Status:** proposed
+'''
+
+[[case]]
+name = "a leading wildcard has an empty prefix and overlaps everything"
+expect = "deny"
+ready = ["FR-022"]
+held = { "FR-023" = "overlap ready FR-022" }
+
+[case.input]
+check = "select"
+sessions = 4
+product = '''### FR-022: A
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** src/a.py
+- **Status:** proposed
+
+### FR-023: B
+- **Acceptance:** b
+- **Depends:** none
+- **Touches:** **/*.md
+- **Status:** proposed
+'''
+
+[[case]]
+name = "an FR overlapping an in-flight branch is held; the in-flight FR is not restarted"
+expect = "deny"
+ready = ["FR-032"]
+held = { "FR-031" = "overlap in-flight work/fr-030-api" }
+
+[case.input]
+check = "select"
+sessions = 4
+branches = ["work/fr-030-api", "main"]
+product = '''### FR-030: API
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** src/api/**
+- **Status:** proposed
+
+### FR-031: API docs
+- **Acceptance:** b
+- **Depends:** none
+- **Touches:** src/api/README.md
+- **Status:** proposed
+
+### FR-032: CLI
+- **Acceptance:** c
+- **Depends:** none
+- **Touches:** src/cli/**
+- **Status:** proposed
+'''
+
+[[case]]
+name = "an in-flight FR main holds no Touches: for overlaps everything"
+expect = "deny"
+ready = []
+held = { "FR-040" = "work/fr-099-ghost (Touches: undeclared)" }
+
+[case.input]
+check = "select"
+sessions = 4
+branches = ["work/fr-099-ghost"]
+product = '''### FR-040: A
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** src/a/**
+- **Status:** proposed
+'''
+
+[[case]]
+name = "the cap is sessions minus in flight, lowest FR first"
+expect = "deny"
+ready = ["FR-051", "FR-052"]
+held = { "FR-053" = "over cap: 3 sessions, 1 in flight" }
+
+[case.input]
+check = "select"
+sessions = 3
+branches = ["work/fr-050-x"]
+product = '''### FR-050: X
+- **Acceptance:** x
+- **Depends:** none
+- **Touches:** x/**
+- **Status:** in progress
+
+### FR-051: A
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** a/**
+- **Status:** proposed
+
+### FR-052: B
+- **Acceptance:** b
+- **Depends:** none
+- **Touches:** b/**
+- **Status:** proposed
+
+### FR-053: C
+- **Acceptance:** c
+- **Depends:** none
+- **Touches:** c/**
+- **Status:** proposed
+'''
+
+[[case]]
+name = "no budget means no free session"
+expect = "deny"
+ready = []
+held = { "FR-060" = "no [fanout] sessions in budgets.toml" }
+
+[case.input]
+check = "select"
+product = '''### FR-060: A
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** a/**
+- **Status:** proposed
+'''
+
+[[case]]
+name = "a missing Depends: or Touches: holds the FR and says which"
+expect = "deny"
+ready = ["FR-074"]
+held = { "FR-070" = "missing Depends:", "FR-071" = "missing Touches:", "FR-072" = "malformed Depends:", "FR-073" = "missing Acceptance:" }
+
+[case.input]
+check = "select"
+sessions = 4
+product = '''### FR-070: No depends
+- **Acceptance:** a
+- **Touches:** a/**
+- **Status:** proposed
+
+### FR-071: No touches
+- **Acceptance:** b
+- **Depends:** none
+- **Status:** proposed
+
+### FR-072: Bad depends
+- **Acceptance:** c
+- **Depends:** the search one
+- **Touches:** c/**
+- **Status:** proposed
+
+### FR-073: No acceptance
+- **Depends:** none
+- **Touches:** d/**
+- **Status:** proposed
+
+### FR-074: Complete
+- **Acceptance:** e
+- **Depends:** none
+- **Touches:** e/**
+- **Status:** proposed
+'''
+
+[[case]]
+name = "only proposed FRs on main are queued; the format example and FR-NNN placeholders are not FRs"
+expect = "pass"
+ready = ["FR-081"]
+held = {}
+
+[case.input]
+check = "select"
+sessions = 4
+product = '''```md
+### FR-001: <short title>
+- **Status:** proposed
+```
+
+### FR-NNN: Unallocated
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** a/**
+- **Status:** proposed
+
+### FR-080: Dropped
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** a/**
+- **Status:** dropped
+
+### FR-081: Plain fields, no bold
+- Outcome: works without markdown bold
+- Acceptance:
+  - first condition, which wraps
+    onto a second line
+  - second condition
+- Depends: none
+- Touches: `b/**`
+- Status: proposed
+'''
+
+[[case]]
+name = "blocks while the ready set is non-empty"
+expect = "deny"
+reason = "FR-001 | fanout"
+
+[case.input]
+check = "stop"
+sessions = 2
+product = '''### FR-001: A
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** a/**
+- **Status:** proposed
+'''
+
+[[case]]
+name = "passes when every proposed FR is held"
+expect = "pass"
+
+[case.input]
+check = "stop"
+sessions = 2
+product = '''### FR-001: A
+- **Acceptance:** a
+- **Depends:** FR-002
+- **Touches:** a/**
+- **Status:** proposed
+
+### FR-002: B
+- **Acceptance:** b
+- **Depends:** none
+- **Touches:** b/**
+- **Status:** in progress
+'''
+
+[[case]]
+name = "passes with no PRODUCT.md"
+expect = "pass"
+
+[case.input]
+check = "stop"
+
+[[case]]
+name = "passes inside a fanned-out session's worktree"
+expect = "pass"
+
+[case.input]
+check = "stop"
+sessions = 2
+branch = "work/fr-009-other"
+product = '''### FR-001: A
+- **Acceptance:** a
+- **Depends:** none
+- **Touches:** a/**
+- **Status:** proposed
+'''
+
+[[case]]
+name = "an edit inside Touches: is allowed"
+expect = "pass"
+input = { check = "guard", path = "src/search/box.py", fr = 1 }
+
+[[case]]
+name = "a new file under a Touches: directory is allowed"
+expect = "pass"
+input = { check = "guard", path = "tests/e2e/new/test_box.py", fr = 1 }
+
+[[case]]
+name = "an edit outside Touches: is denied, naming the FR and its globs"
+expect = "deny"
+reason = "FR-001 | src/search/** | tests/e2e/ | src/rank/score.py"
+input = { check = "guard", path = "src/rank/score.py", fr = 1 }
+
+[[case]]
+name = "the frozen goal spec is outside Touches:"
+expect = "deny"
+reason = "FR-001"
+input = { check = "guard", path = "goals/fr-001.toml", fr = 1 }
+
+[[case]]
+name = "a work branch whose FR has no Touches: on main may edit nothing"
+expect = "deny"
+reason = "FR-002 | no Touches:"
+input = { check = "guard", path = "src/anything.py", fr = 2 }
+
+[[case]]
+name = "edits outside work/fr-* worktrees are ignored"
+expect = "pass"
+input = { check = "guard", path = "src/rank/score.py", branch = "feature/other" }
+
+[[case]]
+name = "manifest: the base manifest is valid"
+input = { check = "manifest", set = {} }
+expect = "pass"
+
+[[case]]
+name = "manifest: an FR in two groups is refused"
+input = { check = "manifest", set = { "groups.1.frs" = ["FR6"] } }
+expect = "deny"
+
+[[case]]
+name = "manifest: overlapping touches with no depends are refused"
+input = { check = "manifest", set = { "groups.1.touches" = ["src/shopping/**"] } }
+expect = "deny"
+
+[[case]]
+name = "manifest: the shared documents every FR edits are not an overlap"
+input = { check = "manifest", set = { "groups.0.touches" = ["src/shopping/sheet/**", "PRODUCT.md", "HISTORY.md"], "groups.1.touches" = ["src/shopping/walmart/**", "PRODUCT.md", "HISTORY.md"] } }
+expect = "pass"
+
+[[case]]
+name = "manifest: a shared document is no cover for an overlap in code"
+input = { check = "manifest", set = { "groups.0.touches" = ["src/shopping/**", "PRODUCT.md"], "groups.1.touches" = ["src/shopping/walmart/**", "PRODUCT.md"] } }
+expect = "deny"
+
+[[case]]
+name = "manifest: overlapping touches ordered by depends are allowed"
+input = { check = "manifest", set = { "groups.1.touches" = ["src/shopping/**"], "groups.1.depends" = ["sheet"] } }
+expect = "pass"
+
+[[case]]
+name = "manifest: a device group names a shared device"
+input = { check = "manifest", set = { "groups.1.devices" = [] } }
+expect = "deny"
+
+[[case]]
+name = "manifest: compute is never a device"
+input = { check = "manifest", set = { "groups.1.devices" = ["gpu"] } }
+expect = "deny"
+
+[[case]]
+name = "manifest: a cloud group holds no device"
+input = { check = "manifest", set = { "groups.0.devices" = ["pixel"] } }
+expect = "deny"
+
+[[case]]
+name = "manifest: leading zeros are refused"
+input = { check = "manifest", set = { "groups.0.frs" = ["FR-005"] } }
+expect = "deny"
+
+[[case]]
+name = "manifest: two lead groups are refused"
+input = { check = "manifest", set = { "groups.1.state" = "lead" } }
+expect = "deny"
+
+[[case]]
+name = "manifest: a started group names its session"
+input = { check = "manifest", set = { "groups.1.state" = "started" } }
+expect = "deny"
+
+[[case]]
+name = "manifest: a branch on the base is refused"
+input = { check = "manifest", set = { "groups.1.branch" = "main" } }
+expect = "deny"
+
+[[case]]
+name = "manifest: two groups on one branch are refused"
+input = { check = "manifest", set = { "groups.1.branch" = "claude/sheet" } }
+expect = "deny"
+
+[[case]]
+name = "manifest: a dependency cycle is refused"
+input = { check = "manifest", set = { "groups.0.depends" = ["walmart"], "groups.1.depends" = ["sheet"] } }
+expect = "deny"
+
+[[case]]
+name = "manifest: an unknown key is refused"
+input = { check = "manifest", set = { "groups.0.priority" = 1 } }
+expect = "deny"
+
+[[case]]
+name = "manifest: an unfilled placeholder is refused"
+input = { check = "manifest", set = { "groups.1.title" = "<what it delivers>" } }
+expect = "deny"
+
+[[case]]
+name = "manifest: pending lists open groups whose depends are done, never the lead's own"
+input = { check = "manifest", set = { "+groups" = { id = "after", branch = "claude/after", frs = ["FR8"], touches = ["src/shopping/after/**"], depends = ["walmart"], state = "open" } }, pending = ["walmart"] }
+expect = "pass"
+
+[[case]]
+name = "manifest: a done dependency releases its dependent"
+input = { check = "manifest", set = { "groups.1.state" = "done", "+groups" = { id = "after", branch = "claude/after", frs = ["FR8"], touches = ["src/shopping/after/**"], depends = ["walmart"], state = "open" } }, pending = ["after"] }
+expect = "pass"

@@ -1,0 +1,6 @@
+[[policy]]
+id = "no-print"
+rung = 2
+location = "rules/no-print.yml"
+canary = "canaries/no_print.py"
+evidence = "autonomy digest 2026-12-01: 3 hits, 0 false positives since 2026-11-01"

@@ -1,0 +1,6 @@
+[[policy]]
+id = "no-eval"
+rung = 1
+location = "tools/semgrep.yml"
+canary = "canaries/no_eval.py"
+evidence = "autonomy digest 2026-12-01: 3 hits, 0 false positives since 2026-11-01"

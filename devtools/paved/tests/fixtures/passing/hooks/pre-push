@@ -1,0 +1,3 @@
+#!/bin/sh
+# main moves only through land; release tags only through release
+case "$1" in main) echo "run: land <branch>" >&2; exit 1 ;; tag) exec release ;; esac

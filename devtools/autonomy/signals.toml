@@ -1,0 +1,57 @@
+# What the miner treats as a human turn, a go/no-go ask, a correction, and a secret.
+# Human-edited data (directive 03); autonomy/transcript.py and autonomy/hooks.py load it.
+
+# Entrypoints where a person types. sdk-cli and similar are pipelines talking to a model.
+human_entrypoints = ["claude-desktop", "cli"]
+
+# A user record whose text starts with one of these was written by the harness, a hook, or another session.
+synthetic_prefixes = [
+  "<",
+  "Stop hook feedback",
+  "Caveat:",
+  "This session is being continued",
+  "Another Claude session sent",
+  "A session-scoped Stop hook",
+  "Base directory for this skill:",
+  "[Data refreshed",
+  "⁣",
+]
+
+interrupt_prefix = "[Request interrupted by user"
+
+# The last line of a turn that asks David to approve work he already asked for (directive 26).
+go_no_go = [
+  '(?i)^(do you )?want me to\b',
+  '(?i)^(should|shall|can|may) i\b',
+  '(?i)^would you like (me )?to\b',
+  '(?i)^(ok|okay) to\b',
+  '(?i)^(ready|good) to (go|proceed|ship|land|merge|push|commit)\b',
+  '(?i)^proceed\b',
+  '(?i)\b(go ahead|green light|sign[- ]?off)\b.*\?$',
+  '(?i)^(commit|push|land|merge|ship|deploy|open a pr)\b.*\?$',
+]
+
+# A line carrying this marker names a real blocker only David can clear; hooks let it through.
+needs_david_marker = "NEEDS DAVID"
+
+# A human follow-up that starts like this is a correction: the agent guessed wrong or asked when it should have acted.
+correction = [
+  '(?i)^(no|nope|nah)\b',
+  "(?i)^(don'?t|do not|stop|never)\\b",
+  '(?i)^(why|what\?|what the|wait)\b',
+  "(?i)^(you should|you shouldn'?t|i (already|said|told))\\b",
+  '(?i)^(just|instead)\b',
+  "(?i)\\b(stop asking|don'?t ask|without asking|no need to ask)\\b",
+]
+
+redact = [
+  'sk-ant-[A-Za-z0-9_\-]{10,}',
+  'sk-[A-Za-z0-9]{20,}',
+  'gh[pousr]_[A-Za-z0-9]{20,}',
+  'github_pat_[A-Za-z0-9_]{20,}',
+  'AKIA[0-9A-Z]{16}',
+  'AIza[0-9A-Za-z_\-]{30,}',
+  'xox[abprs]-[A-Za-z0-9\-]{10,}',
+  '-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----',
+  '(?i)(password|passwd|secret|token|api[_-]?key)\s*[=:]\s*\S+',
+]

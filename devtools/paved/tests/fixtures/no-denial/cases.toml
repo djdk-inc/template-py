@@ -1,0 +1,4 @@
+[[case]]
+name = "a clean build passes"
+input = "src"
+expect = "pass"

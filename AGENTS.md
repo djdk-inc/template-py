@@ -58,6 +58,7 @@ uv run --locked python scripts/release.py --bump patch|minor [--dry-run]  # from
 ```
 
 - Every workstream runs in its own session, branch and worktree (development directive 16).
+- `devtools/` is the shared toolchain (land, mirror, frlint, frgroup, preflight and the rest), template-py's alone: a derived project never copies it, and its own gate is `devtools/gate.py` (`devtools/README.md`).
 - A goal checker holds the session to its outcomes and the definition of done; `echo <dir> > work/goal` makes the Stop hook run it too.
 - `goals/` holds outcomes as tests: `<name>.md` states the outcome and its `/goal` line, `test_<name>.py` checks it against real state and names the next action. Claude runs the actions; hooks only point at the test. First: `goals/land.md`.
 - Go tools fail TLS checks in the macOS sandbox (`x509 OSStatus -26276`), so none run locally; `gh` runs outside the sandbox.

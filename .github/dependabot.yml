@@ -9,6 +9,15 @@ updates:
     groups:
       patch-and-minor:
         update-types: ["patch", "minor"]
+  - package-ecosystem: "uv"
+    directory: "/devtools"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      patch-and-minor:
+        update-types: ["patch", "minor"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

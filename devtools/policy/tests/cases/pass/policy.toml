@@ -1,0 +1,28 @@
+[[policy]]
+id = "no-bare-stash"
+rung = 0
+location = "AGENTS.md#stash"
+canary = ""
+evidence = ""
+when = ['git stash(?! push)']
+
+[[policy]]
+id = "no-eval"
+rung = 1
+location = "tools/semgrep.yml"
+canary = "canaries/no_eval.py"
+evidence = "autonomy digest 2026-12-01: 3 hits, 0 false positives since 2026-11-01"
+
+[[policy]]
+id = "no-print"
+rung = 2
+location = "rules/no-print.yml"
+canary = "canaries/no_print.py"
+evidence = "autonomy digest 2026-12-01: 3 hits, 0 false positives since 2026-11-01"
+
+[[policy]]
+id = "PLR2004"
+rung = 2
+location = "pyproject.toml"
+canary = "canaries/magic.py"
+evidence = "autonomy digest 2026-12-01: 3 hits, 0 false positives since 2026-11-01"

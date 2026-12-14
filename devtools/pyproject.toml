@@ -1,0 +1,158 @@
+[project]
+name = "devtools"
+version = "0.1.0"
+description = "Directives for how to write code, the /goal completion checker, and land."
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml>=6.0.4",
+]
+
+[project.scripts]
+land = "land:main"
+autonomy = "autonomy:main"
+paved = "paved:main"
+policy = "policy:main"
+fanout = "fanout:main"
+preflight = "preflight:main"
+mirror = "mirror:main"
+frlint = "frlint:main"
+lease = "lease:main"
+macjob = "macjob:main"
+frgroup = "frgroup:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = ["land", "autonomy", "safe_async", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "lease", "macjob"]
+
+[dependency-groups]
+dev = [
+    "ast-grep-cli>=0.51.3",
+    "pyright>=1.1.414",
+    "pytest>=8",
+    "pytest-xdist>=3.8.0",
+    "ruff>=0.17.6",
+    "semgrep>=1.188.0",
+    "types-pyyaml>=6.0.12.20261206",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["checker/tests", "land/tests", "autonomy/tests", "safe_async/tests", "enforcement/tests", "paved/tests", "policy/tests", "fanout/tests", "preflight/tests", "mirror/tests", "frlint/tests", "frgroup/tests", "permits/tests", "lease/tests", "macjob/tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.frlint]
+known = [
+    "FR1 live-eval",
+    "FR1 owner-inputs",
+    "FR1 substrate",
+    "FR1 workflow",
+    "FR2 live-eval",
+    "FR2 workflow",
+    "FR3 live-eval",
+    "FR3 owner-inputs",
+    "FR3 substrate",
+    "FR3 workflow",
+    "FR4 live-eval",
+    "FR4 owner-inputs",
+    "FR4 substrate",
+    "FR4 workflow",
+    "FR5 live-eval",
+    "FR5 owner-inputs",
+    "FR5 substrate",
+    "FR5 workflow",
+    "FR6 live-eval",
+    "FR6 owner-inputs",
+    "FR6 substrate",
+    "FR6 workflow",
+    "FR7 live-eval",
+    "FR7 owner-inputs",
+    "FR7 substrate",
+    "FR7 workflow",
+    "FR8 live-eval",
+    "FR8 owner-inputs",
+    "FR8 substrate",
+    "FR8 workflow",
+    "FR9 live-eval",
+    "FR9 owner-inputs",
+    "FR9 substrate",
+    "FR9 workflow",
+    "FR10 live-eval",
+    "FR10 owner-inputs",
+    "FR10 substrate",
+    "FR10 workflow",
+    "FR11 eval-path",
+    "FR11 live-eval",
+    "FR11 owner-inputs",
+    "FR11 substrate",
+    "FR11 workflow",
+    "FR12 live-eval",
+    "FR12 owner-inputs",
+    "FR12 substrate",
+    "FR12 workflow",
+    "FR13 eval",
+    "FR13 live-eval",
+    "FR13 owner-inputs",
+    "FR13 substrate",
+    "FR13 workflow",
+    "FR14 live-eval",
+    "FR14 owner-inputs",
+    "FR14 substrate",
+    "FR14 workflow",
+    "FR15 eval-path",
+    "FR15 live-eval",
+    "FR15 owner-inputs",
+    "FR15 substrate",
+    "FR15 workflow",
+    "FR16 eval-path",
+    "FR16 live-eval",
+    "FR16 owner-inputs",
+    "FR16 substrate",
+    "FR16 workflow",
+    "FR17 eval-path",
+    "FR17 live-eval",
+    "FR17 owner-inputs",
+    "FR17 substrate",
+    "FR17 workflow",
+    "FR18 eval-path",
+    "FR18 live-eval",
+    "FR18 owner-inputs",
+    "FR18 substrate",
+    "FR18 workflow",
+    "FR19 eval-path",
+    "FR19 live-eval",
+    "FR19 owner-inputs",
+    "FR19 substrate",
+    "FR19 workflow",
+    "FR20 eval-path",
+    "FR20 live-eval",
+    "FR20 owner-inputs",
+    "FR20 substrate",
+    "FR20 workflow",
+    "FR21 live-eval",
+    "FR21 owner-inputs",
+    "FR21 substrate",
+    "FR21 workflow",
+]
+
+[tool.pins.skip]
+"mirror/pins.py" = "the scanner names every banned form in its own rules"
+"mirror/tests/test_pins.py" = "the scanner's cases name every banned form as input; none runs"
+"mirror/tests/test_mirror.py" = "lock fixtures name the git sources mirror check must refuse; none installs"
+
+[tool.frgroup]
+exempt = []
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["policy/tests/cases"]
+
+[tool.pyright]
+include = ["gate.py", "checker", "land", "autonomy", "safe_async", "enforcement", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "permits", "lease", "macjob"]
+exclude = ["safe_async/tests/typefail.py", "policy/tests/cases"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"

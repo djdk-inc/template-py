@@ -1,0 +1,11 @@
+# Shared physical devices: the only things `lease` queues (directive 42). Plain compute is never leased.
+# One entry per device a job holds exclusively. Add a device here, never a compute pool.
+
+[device.chrome]
+what = "Chrome on the Mac, driven by Claude in Chrome or a browser automation"
+
+[device.pixel]
+what = "the Pixel phone, driven through adb or Mobilerun"
+
+[device.mac-screen]
+what = "the Mac's screen, keyboard and apps, driven by computer use"

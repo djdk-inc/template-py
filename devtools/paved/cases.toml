@@ -1,0 +1,74 @@
+# paved's own case set (directive 27): input is a fixture repo under paved/tests/fixtures, run with
+# --workspace paved/tests/fixtures/workspace; expect is paved's outcome, reason the rule its one failure names.
+# Run by paved/tests/test_paved.py.
+
+[[case]]
+name = "a repo whose every job has an entry, a case set with a denial, and a hook naming the entry passes"
+input = "passing"
+expect = "pass"
+
+[[case]]
+name = "a repo with no paved.toml fails"
+input = "no-config"
+expect = "fail"
+reason = "no paved.toml"
+
+[[case]]
+name = "an entry without its entry point fails"
+input = "missing-entry"
+expect = "fail"
+reason = "build: lacks its entry point"
+
+[[case]]
+name = "an entry without its case set fails"
+input = "missing-cases"
+expect = "fail"
+reason = "build: lacks its case set"
+
+[[case]]
+name = "an entry without its hook fails"
+input = "missing-hook"
+expect = "fail"
+reason = "build: lacks its hook"
+
+[[case]]
+name = "an entry whose hook file is absent fails"
+input = "missing-hook-file"
+expect = "fail"
+reason = "build: lacks its hook: hooks/absent not found"
+
+[[case]]
+name = "a case set with no failing or denial case fails"
+input = "no-denial"
+expect = "fail"
+reason = "build: case set cases.toml has no failing or denial case"
+
+[[case]]
+name = "a hook that does not reference the entry command fails"
+input = "hook-omits-entry"
+expect = "fail"
+reason = "build: hook hooks/pre-commit does not reference its entry command `build`"
+
+[[case]]
+name = "a hook that names the entry only in a comment fails"
+input = "hook-names-entry-only-in-comment"
+expect = "fail"
+reason = "build: hook hooks/pre-commit does not reference its entry command `build`"
+
+[[case]]
+name = "two entries serving one job fail"
+input = "two-entries"
+expect = "fail"
+reason = "build: two entries serve one job"
+
+[[case]]
+name = "two entry points serving one job fail"
+input = "two-entry-points"
+expect = "fail"
+reason = "build: two entry points serve one job: build, make"
+
+[[case]]
+name = "a <repo>:<path> case set that is not in the sibling checkout fails"
+input = "shared-case-set-missing"
+expect = "fail"
+reason = "build: lacks its case set: other:absent.toml not found"

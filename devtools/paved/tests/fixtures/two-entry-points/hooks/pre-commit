@@ -1,0 +1,3 @@
+#!/bin/sh
+# the commit hook routes to the one build path
+exec build "$@"

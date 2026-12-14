@@ -55,12 +55,17 @@ exempt = [
 ]
 
 [tool.pins.skip]
+"devtools/mirror/pins.py" = "the scanner names every banned form in its own rules"
+"devtools/mirror/tests/test_pins.py" = "the scanner's cases name every banned form as input; none runs"
+"devtools/mirror/tests/test_mirror.py" = "lock fixtures name the git sources mirror check must refuse; none installs"
 "tests/conformance/permissions.toml" = "permission replay cases name banned install commands as test input; none runs"
 "tests/conformance/test_permissions.py" = "permission tests name banned install commands as test input; none runs"
 
 [tool.ruff]
 line-length = 120
 target-version = "py312"
+extend-exclude = ["devtools"]
+force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S102", "S301", "S307", "S602", "T201", "TID251"]

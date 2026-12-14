@@ -1,0 +1,6 @@
+id: no-eval
+language: python
+severity: error
+message: eval() runs arbitrary code.
+rule:
+  pattern: eval($$$ARGS)

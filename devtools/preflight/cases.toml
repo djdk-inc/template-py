@@ -1,0 +1,192 @@
+# preflight's case set (directive 27, 30): each case is a session's world, written as the output of the commands
+# preflight runs, mined from the 2026-12-13 one-time runs that all failed before work. input.answers maps a command
+# prefix to [exit code, output]; unlisted commands succeed with no output. expect is preflight's verdict, reason the
+# text its red line names. Run by preflight/tests/test_cases.py. Shared: other repos point at development:preflight/cases.toml.
+
+[[case]]
+name = "a session with its repo readable and pushable, tools and deps in place passes"
+input = { origin = "https://github.com/djdk-inc/medbot", answers = { "gh api" = [0, "true"] } }
+expect = "pass"
+
+[[case]]
+name = "a scheduled run with no repos attached fails on the GitHub 403, naming how to attach the repo"
+input = { origin = "https://github.com/djdk-inc/trips", answers = { "git ls-remote" = [128, "fatal: could not read Username for 'https://github.com': terminal prompts disabled"], "gh api" = [1, "gh: GitHub access to this repository is not enabled for this session. (HTTP 403)"] } }
+expect = "fail"
+reason = "this session was not given djdk-inc/trips"
+
+[[case]]
+name = "an invalid GitHub token fails, naming the reconnect page"
+input = { origin = "https://github.com/djdk-inc/finances", answers = { "gh api" = [1, "gh: Bad credentials (HTTP 401)"] } }
+expect = "fail"
+reason = "token is invalid or expired"
+
+[[case]]
+name = "a repo readable but not pushable (read-only clone) fails on push, with nothing pushed and no hook run"
+input = { origin = "https://github.com/djdk-inc/medbot", answers = { "curl -s -o /dev/null -w %{http_code} --max-time 15 https://github.com/" = [0, "403"], "gh api" = [0, "false"] } }
+expect = "fail"
+reason = "GitHub refused access to djdk-inc/medbot"
+
+[[case]]
+name = "gh auth status calling a working proxied token invalid does not fail preflight"
+input = { origin = "https://github.com/djdk-inc/development", answers = { "gh auth status" = [1, "The token in GH_TOKEN is invalid."], "gh api" = [0, "true"] } }
+expect = "pass"
+
+[[case]]
+name = "a needed secret with no network secret and no gcloud account fails without reading any value"
+input = { origin = "https://github.com/djdk-inc/stylist", config = { gcloud = { project = "djdk-inc" }, secret = [{ name = "drive", probe = "https://www.googleapis.com/drive/v3/about?fields=user", fallback = "stylist-data-sa-key" }] }, answers = { "gh api" = [0, "true"], "curl -s -o /dev/null -w %{http_code} --max-time 15 https://www.googleapis.com/" = [0, "401"], "curl -s -o /dev/null -w %{http_code} --max-time 15 https://secretmanager" = [0, "401"], "gcloud secrets" = [1, "ERROR: (gcloud.secrets.describe) You do not currently have an active account selected."] } }
+expect = "fail"
+reason = "www.googleapis.com answered 401"
+
+[[case]]
+name = "a needed secret the environment's network secret carries passes"
+input = { origin = "https://github.com/djdk-inc/stylist", config = { secret = [{ name = "drive", probe = "https://www.googleapis.com/drive/v3/about?fields=user" }] }, answers = { "gh api" = [0, "true"], "curl" = [0, "200"] } }
+expect = "pass"
+
+[[case]]
+name = "a required tool older than the floor fails"
+input = { origin = "https://github.com/djdk-inc/in-flight", config = { tools = { bun = "1.4" } }, answers = { "gh api" = [0, "true"], "bun --version" = [0, "1.2.9"] } }
+expect = "fail"
+reason = "bun 1.2.9 is older than 1.4; update it in the environment's setup script"
+
+[[case]]
+name = "a required tool missing from PATH fails"
+input = { origin = "https://github.com/djdk-inc/groceries", config = { tools = { adb = "1" } }, missing = ["adb"], answers = { "gh api" = [0, "true"] } }
+expect = "fail"
+reason = "adb is not on PATH"
+
+[[case]]
+name = "a stale venv fails on deps"
+input = { origin = "https://github.com/djdk-inc/harvester", uv_lock = true, answers = { "gh api" = [0, "true"], "uv sync" = [1, "The environment is outdated"] } }
+expect = "fail"
+reason = "venv is missing or stale"
+
+[[case]]
+name = "a fresh cloud clone with no origin/HEAD fails, since the pre-push gate cannot name main"
+input = { origin = "https://github.com/djdk-inc/template-py", answers = { "gh api" = [0, "true"], "git symbolic-ref" = [128, "fatal: ref refs/remotes/origin/HEAD is not a symbolic ref"] } }
+expect = "fail"
+reason = "run git fetch origin && git remote set-head origin --auto"
+
+[[case]]
+name = "git older than land needs (cherry-pick --empty=drop, git 2.45) fails"
+input = { origin = "https://github.com/djdk-inc/development", config = { tools = { git = "2.45" } }, answers = { "gh api" = [0, "true"], "git --version" = [0, "git version 2.43.0"] } }
+expect = "fail"
+reason = "git 2.43.0 is older than 2.45"
+
+[[case]]
+name = "an optional secret with no route warns and does not stop the session"
+input = { origin = "https://github.com/djdk-inc/trips", config = { gcloud = { project = "djdk-inc" }, secret = [{ name = "duffel", fallback = "trips-duffel-api-key", optional = true }] }, answers = { "gh api" = [0, "true"], "curl -s -o /dev/null -w %{http_code} --max-time 15 https://secretmanager" = [0, "401"] }, missing = ["gcloud"] }
+expect = "pass"
+reason = "Secret Manager trips-duffel-api-key in djdk-inc unreachable"
+
+[[case]]
+name = "a repo that does not exist, or that the session cannot see, names how to attach it instead of git's raw prompt error"
+input = { origin = "https://github.com/djdk-inc/no-such-repo", answers = { "git ls-remote" = [128, "fatal: unable to get password from user"], "gh api" = [1, "gh: Not Found (HTTP 404)"] } }
+expect = "fail"
+reason = "this session was not given djdk-inc/no-such-repo"
+
+[[case]]
+name = "an unreadable repo still lists its push check, marked not checked"
+input = { origin = "https://github.com/djdk-inc/no-such-repo", answers = { "git ls-remote" = [128, "fatal: unable to get password from user"] }, missing = ["gh"] }
+expect = "fail"
+reason = "git-push djdk-inc/no-such-repo: not checked"
+
+[[case]]
+name = "node_modules older than bun.lock fails as stale"
+input = { origin = "https://github.com/djdk-inc/in-flight", bun = "stale", answers = { "gh api" = [0, "true"] } }
+expect = "fail"
+reason = "node_modules is older than bun.lock"
+
+[[case]]
+name = "a folder with no GitHub origin and no repos listed fails as git-origin, not as a read failure"
+input = { origin = "" }
+expect = "fail"
+reason = "preflight FAIL git-origin"
+
+[[case]]
+name = "a whole-number tool floor that is met passes"
+input = { origin = "https://github.com/djdk-inc/development", config = { tools = { git = "2" } }, answers = { "gh api" = [0, "true"], "git --version" = [0, "git version 2.56.1"] } }
+expect = "pass"
+
+[[case]]
+name = "no origin but repos listed still fails as git-origin, naming the checkout, not the listed repo's trunk"
+input = { origin = "", config = { repos = ["djdk-inc/development"] }, answers = { "gh api" = [0, "true"] } }
+expect = "fail"
+reason = "preflight FAIL git-origin"
+
+[[case]]
+name = "a lock out of date with pyproject names uv lock, since uv sync --locked cannot fix it"
+input = { origin = "https://github.com/djdk-inc/harvester", uv_lock = true, answers = { "gh api" = [0, "true"], "uv sync" = [2, "error: The lockfile at `uv.lock` needs to be updated, but `--locked` was provided."] } }
+expect = "fail"
+reason = "run uv lock"
+
+[[case]]
+name = "a required secret's red line names where to add it, not only what failed"
+input = { origin = "https://github.com/djdk-inc/stylist", config = { secret = [{ name = "drive", probe = "https://www.googleapis.com/drive/v3/about?fields=user" }] }, answers = { "gh api" = [0, "true"], "curl -s -o /dev/null -w %{http_code} --max-time 15 https://www.googleapis.com/" = [0, "401"] } }
+expect = "fail"
+reason = "network secret for www.googleapis.com"
+
+[[case]]
+name = "an empty node_modules newer than bun.lock is not an install"
+input = { origin = "https://github.com/djdk-inc/in-flight", bun = "empty-newer", answers = { "gh api" = [0, "true"] } }
+expect = "fail"
+reason = "node_modules is empty"
+
+[[case]]
+name = "bun.lock with bun missing names installing bun"
+input = { origin = "https://github.com/djdk-inc/in-flight", bun = "installed", missing = ["bun"], answers = { "gh api" = [0, "true"] } }
+expect = "fail"
+reason = "bun is not on PATH; install it in the environment's setup script"
+
+[[case]]
+name = "a shallow clone fails, since gates that read history break on it"
+input = { origin = "https://github.com/djdk-inc/trips", answers = { "gh api" = [0, "true"], "git rev-parse --is-shallow-repository" = [0, "true"] } }
+expect = "fail"
+reason = "git fetch --unshallow origin"
+
+[[case]]
+name = "a TLS failure to github.com names the proxy settings instead of git's raw line"
+input = { origin = "https://github.com/djdk-inc/medbot", answers = { "git ls-remote" = [128, "fatal: unable to access 'https://github.com/djdk-inc/medbot/': SSL certificate problem: unable to get local issuer certificate"], "gh api" = [0, "true"] } }
+expect = "fail"
+reason = "proxy"
+
+[[case]]
+name = "uv.lock with uv missing names installing uv"
+input = { origin = "https://github.com/djdk-inc/harvester", uv_lock = true, missing = ["uv"], answers = { "gh api" = [0, "true"] } }
+expect = "fail"
+reason = "uv is not on PATH; install it in the environment's setup script"
+
+[[case]]
+name = "a cloud session names its substrate"
+input = { origin = "https://github.com/djdk-inc/medbot", system = "linux", answers = { "gh api" = [0, "true"] } }
+expect = "pass"
+reason = "substrate"
+note = "substrate cloud"
+
+[[case]]
+name = "a device a repo needs that is not here warns with the Mac queue, never fails"
+input = { origin = "https://github.com/djdk-inc/groceries", system = "linux", config = { needs = [{ device = "pixel", probe = ["adb", "get-state"], steps = "cart and checkout evals" }] }, answers = { "gh api" = [0, "true"], "adb get-state" = [1, "error: no devices/emulators found"] } }
+expect = "pass"
+reason = "pixel is not here; run cart and checkout evals through the Mac queue"
+
+[[case]]
+name = "a device that answers its probe is here"
+input = { origin = "https://github.com/djdk-inc/groceries", system = "darwin", config = { needs = [{ device = "pixel", probe = ["adb", "get-state"], steps = "cart evals" }] }, answers = { "gh api" = [0, "true"], "adb get-state" = [0, "device"] } }
+expect = "pass"
+note = "needs pixel: here"
+
+[[case]]
+name = "a device need with a missing probe tool warns, not crashes"
+input = { origin = "https://github.com/djdk-inc/groceries", system = "linux", config = { needs = [{ device = "pixel", probe = ["adb", "get-state"], steps = "cart evals" }] }, missing = ["adb"], answers = { "gh api" = [0, "true"] } }
+expect = "pass"
+reason = "pixel is not here"
+
+[[case]]
+name = "a secret outside the project's own prefix fails, so a project never reaches another's secrets"
+input = { origin = "https://github.com/djdk-inc/shopping", config = { gcloud = { project = "djdk-inc" }, secret = [{ name = "sheet", fallback = "groceries-sheet-key" }] }, answers = { "gh api" = [0, "true"], "curl" = [0, "200"] } }
+expect = "fail"
+reason = "groceries-sheet-key is not a shopping- secret"
+
+[[case]]
+name = "a project may name its own identity prefix"
+input = { origin = "https://github.com/djdk-inc/stylist", config = { identity = { project = "stylist" }, gcloud = { project = "djdk-inc" }, secret = [{ name = "drive", fallback = "stylist-data-sa-key" }] }, answers = { "gh api" = [0, "true"], "curl" = [0, "200"] } }
+expect = "pass"

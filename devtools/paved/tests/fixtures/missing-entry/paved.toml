@@ -1,0 +1,4 @@
+[[path]]
+job = "build"
+cases = "cases.toml"
+hook = "hooks/pre-commit"

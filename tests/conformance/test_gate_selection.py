@@ -30,6 +30,15 @@ def test_a_product_change_runs_the_fr_contract_check() -> None:
     assert names(("PRODUCT/PROJECT.md",)) == ("documents", ["frlint", "mirror", "pins", "frgroup", "semgrep"])
 
 
+def test_a_devtools_change_runs_the_devtools_gate_and_not_the_template_suite() -> None:
+    selection, steps = names(("devtools/land/__init__.py",))
+    assert selection == "devtools"
+    assert steps == ["check", "devtools", "mirror", "pins", "frgroup", "gitleaks", "semgrep"]
+    assert "devtools" in names(("devtools/PRODUCT.md",))[1]
+    assert "devtools" in names(("src/python/main.py",))[1]
+    assert "devtools" not in names(("README.md",))[1]
+
+
 def test_every_push_checks_one_fr_group_per_branch() -> None:
     for changed in (("README.md",), ("tests/unit/test_main.py",), ("src/python/main.py",)):
         assert "frgroup" in names(changed)[1]

@@ -35,6 +35,7 @@ ALLOWED_COMMENT = re.compile(r"^#:schema |exception:")
 PLACEHOLDER = re.compile(r"<[A-Z][^<>\n]{2,}>")
 CODE = re.compile(r"^```.*?^```|`[^`\n]+`", flags=re.MULTILINE | re.DOTALL)
 TEMPLATE = "template-py"
+DEVTOOLS = "devtools/"
 
 
 def git(root: Path, args: list[str]) -> str:
@@ -78,6 +79,7 @@ class Rule(StrEnum):
     SRC_WITHOUT_REASON = "src-without-reason"
     NEW_FILE_WITHOUT_HISTORY = "new-file-without-history"
     DOCS_ONLY_BUMP = "docs-only-bump"
+    DEVTOOLS_COPIED = "devtools-copied"
 
 
 GUIDANCE = {
@@ -96,6 +98,7 @@ GUIDANCE = {
     Rule.SRC_WITHOUT_REASON: "src/ changed without PRODUCT.md (behavior) or HISTORY.md (reason) in the same change",
     Rule.NEW_FILE_WITHOUT_HISTORY: "new scripts/ or rules/ file without a HISTORY.md section saying why",
     Rule.DOCS_ONLY_BUMP: "a docs- or test-only change bumps the version; it moves only at release",
+    Rule.DEVTOOLS_COPIED: "devtools/ is template-py's own toolchain, installed from template-py; delete the copy",
 }
 
 
@@ -193,6 +196,11 @@ def placeholder_failures(root: Path, paths: list[str], name: str) -> list[Failur
     ]
 
 
+def devtools_failures(paths: list[str], name: str) -> list[Failure]:
+    copied = name != TEMPLATE and any(path.startswith(DEVTOOLS) for path in paths)
+    return [Failure(Rule.DEVTOOLS_COPIED, DEVTOOLS)] if copied else []
+
+
 def version_at(root: Path, ref: str | None) -> str:
     text = git(root, ["show", f"{ref}:pyproject.toml"]) if ref else (root / "pyproject.toml").read_text("utf-8")
     return str(tomllib.loads(text)["project"]["version"])
@@ -238,13 +246,16 @@ def diff_failures(root: Path, spec: str) -> list[Failure]:
 def failures(root: Path, argv: list[str]) -> tuple[list[str], list[Failure]]:
     specs = [argv[index + 1] for index, arg in enumerate(argv) if arg == "--diff" and index + 1 < len(argv)]
     named = [arg for index, arg in enumerate(argv) if arg != "--diff" and (index == 0 or argv[index - 1] != "--diff")]
-    paths = tracked(root)
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    everything = tracked(root)
+    paths = [path for path in everything if not path.startswith(DEVTOOLS)]
+    named = [path for path in named if not path.startswith(DEVTOOLS)]
     limit = int(tomllib.loads((root / "budgets.toml").read_text(encoding="utf-8"))["repo"]["max_file_bytes"])
     found = [] if str(project.get("version") or "") else [Failure(Rule.VERSION_MISSING, "pyproject.toml")]
     found += comment_failures(root, named or paths)
     found += layout_failures(paths) + config_failures(paths) + data_failures(root, paths, limit)
     found += backup_failures(paths) + shim_failures(root) + placeholder_failures(root, paths, project["name"])
+    found += devtools_failures(everything, project["name"])
     for spec in specs:
         found += diff_failures(root, spec)
     return paths, found

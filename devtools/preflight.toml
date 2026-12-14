@@ -1,0 +1,8 @@
+# git: land cherry-picks with --empty=drop (git 2.45+); gh: the version setup.sh installs from conda-forge (2026-12-13). devtools: the template-py commit setup.sh installs the tools from (its devtools/ folder), bumped in a commit after the one it names lands.
+[tools]
+uv = "0.9"
+git = "2.45"
+gh = "2.89"
+
+[devtools]
+commit = "77054a750b82d17cc40d4be200917cc5ef296684"

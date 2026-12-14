@@ -1,0 +1,40 @@
+# macjob's case set (directives 27 and 40), in paved's [[case]] shape. Run by macjob/tests/test_macjob.py.
+# input.job: fields over a valid compute job for entry "hello" on branch claude/x of djdk-inc/shop, whose main
+# macjobs.toml allows "hello" on compute and pixel. input.branch_config: true commits a macjobs.toml on the job's
+# branch that adds the job's entry. expect: "pass" the worker runs it and answers done, exit 0; "deny" the worker
+# answers refused and runs nothing.
+
+[[case]]
+name = "a job for an entry main names runs"
+input = { job = {} }
+expect = "pass"
+
+[[case]]
+name = "an entry main does not name is refused"
+input = { job = { entry = "nope" } }
+expect = "deny"
+
+[[case]]
+name = "a branch cannot add its own entry"
+input = { job = { entry = "evil" }, branch_config = true }
+expect = "deny"
+
+[[case]]
+name = "a job naming another repo is refused"
+input = { job = { repo = "djdk-inc/other" } }
+expect = "deny"
+
+[[case]]
+name = "a job naming another branch is refused"
+input = { job = { ref = "claude/elsewhere" } }
+expect = "deny"
+
+[[case]]
+name = "a prompt job is refused where main allows no prompt jobs"
+input = { job = { entry = "", prompt = "do anything" } }
+expect = "deny"
+
+[[case]]
+name = "a job whose file name is not its id is refused"
+input = { job = { id = "renamed-job" }, file = "other-name" }
+expect = "deny"

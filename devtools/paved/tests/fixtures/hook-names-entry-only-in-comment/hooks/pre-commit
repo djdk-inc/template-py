@@ -1,0 +1,3 @@
+#!/bin/sh
+# build runs elsewhere
+exec make all

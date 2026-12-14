@@ -1,0 +1,4 @@
+[[path]]
+job = "build"
+entry = "build"
+hook = "hooks/pre-commit"

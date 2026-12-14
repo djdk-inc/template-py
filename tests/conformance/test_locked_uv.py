@@ -10,7 +10,8 @@ UNLOCKED = re.compile(r"""\buv\b["',\s]+run\b(?!["',\s]+--locked\b)""")
 
 def tracked() -> list[str]:
     listed = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [path for path in listed.splitlines() if Path(path).suffix in SUFFIXES or path in BASH_SCRIPTS]
+    paths = [path for path in listed.splitlines() if not path.startswith("devtools/")]
+    return [path for path in paths if Path(path).suffix in SUFFIXES or path in BASH_SCRIPTS]
 
 
 def unlocked(text: str) -> list[str]:

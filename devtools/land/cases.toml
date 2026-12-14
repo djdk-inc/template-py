@@ -1,0 +1,27 @@
+# land's case set (directive 27): input is a branch's files, how it tries to reach main, and the gate's state at
+# landing; expect is the outcome on the remote (pass: main has the files; fail or deny: main did not move), reason
+# what the refusal names. Run by land/tests/test_land_cases.py against this repo's real .githooks/pre-push.
+# Shared: other repos point their paved.toml at devtools:land/cases.toml.
+
+[[case]]
+name = "a pushed branch whose gate is green lands on main"
+input = { via = "land", files = { "feat.txt" = "feat\n" } }
+expect = "pass"
+
+[[case]]
+name = "a plain push to main is denied, naming land"
+input = { via = "push", files = { "feat.txt" = "feat\n" } }
+expect = "deny"
+reason = "main moves only through land"
+
+[[case]]
+name = "a branch never pushed is refused"
+input = { via = "land", pushed = false, files = { "feat.txt" = "feat\n" } }
+expect = "deny"
+reason = "never pushed"
+
+[[case]]
+name = "a branch whose gate is red on top of main never reaches main"
+input = { via = "land", gate = "red", files = { "feat.txt" = "feat\n" } }
+expect = "fail"
+reason = "gate RED"

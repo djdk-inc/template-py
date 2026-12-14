@@ -1,0 +1,48 @@
+# lease's case set (directives 27 and 39), in paved's [[case]] shape. Run by lease/tests/test_lease.py.
+# input.steps: CLI calls in order, each [args...]; expect: the last call's outcome ("pass" exit 0, "fail" exit 1,
+# "deny" exit 2). `reason`: a field the refusal is about, checked against the store, not the message text.
+
+[[case]]
+name = "a free device is leased"
+input = { steps = [["acquire", "pixel", "--holder", "a", "--purpose", "t"]] }
+expect = "pass"
+
+[[case]]
+name = "a second holder is refused while the first holds it"
+input = { steps = [["acquire", "pixel", "--holder", "a", "--purpose", "t"], ["acquire", "pixel", "--holder", "b", "--purpose", "t"]] }
+expect = "fail"
+reason = "holder stays a"
+
+[[case]]
+name = "plain compute is never leased"
+input = { steps = [["acquire", "gpu", "--holder", "a", "--purpose", "t"]] }
+expect = "deny"
+
+[[case]]
+name = "only the holder releases"
+input = { steps = [["acquire", "chrome", "--holder", "a", "--purpose", "t"], ["release", "chrome", "--holder", "b"]] }
+expect = "fail"
+reason = "holder stays a"
+
+[[case]]
+name = "only the holder renews"
+input = { steps = [["acquire", "chrome", "--holder", "a", "--purpose", "t"], ["renew", "chrome", "--holder", "b"]] }
+expect = "fail"
+reason = "holder stays a"
+
+[[case]]
+name = "an expired lease is taken over"
+input = { steps = [["acquire", "mac-screen", "--holder", "a", "--purpose", "t", "--ttl", "1"], ["sleep", "2"], ["acquire", "mac-screen", "--holder", "b", "--purpose", "t"]] }
+expect = "pass"
+reason = "holder becomes b"
+
+[[case]]
+name = "a released device goes to the next holder"
+input = { steps = [["acquire", "pixel", "--holder", "a", "--purpose", "t"], ["release", "pixel", "--holder", "a"], ["acquire", "pixel", "--holder", "b", "--purpose", "t"]] }
+expect = "pass"
+reason = "holder becomes b"
+
+[[case]]
+name = "a holder is required"
+input = { steps = [["acquire", "pixel", "--purpose", "t"]] }
+expect = "deny"

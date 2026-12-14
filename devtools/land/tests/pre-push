@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Pre-push is the merge gate (directive 25). stdin: <local ref> <local sha> <remote ref> <remote sha>.
+# On green it writes the gate record land --auto reads: <git common dir>/land/gate/<sha>, only for a pushed sha
+# that is the clean HEAD the gate just tested.
+set -euo pipefail
+"$(dirname "$0")/install" || echo "warning: .githooks/install failed; pushes from branches without .githooks stay unguarded" >&2
+zero=0000000000000000000000000000000000000000
+base=""
+pushed=""
+refs=0
+lines=""
+land_tree="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)/land/tree"
+top="$(cd "$(git rev-parse --show-toplevel)" && pwd -P)"
+while read -r local_ref local_sha remote_ref remote_sha; do
+  refs=$((refs + 1))
+  lines="$lines$local_ref $local_sha $remote_ref $remote_sha"$'\n'
+  [ "$local_sha" = "$zero" ] && continue
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac # notes and tags carry no code to gate
+  # Main moves only through land (directive 27): land gates main from its scratch tree, so only there is main allowed.
+  if [ "$remote_ref" = refs/heads/main ] && [ "$top" != "$land_tree" ]; then
+    echo "push refused: main moves only through land; push your branch, then run: land <branch> (directive 27)" >&2
+    exit 1
+  fi
+  pushed="$pushed $local_sha"
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha" 2>/dev/null; then base=$remote_sha; fi
+done
+[ -n "$pushed" ] || [ "$refs" = 0 ] || exit 0 # only deletes, notes or tags; no input at all still gates
+"$(dirname "$0")/check" "${base:-$(git rev-parse --verify --quiet origin/main || true)}"
+# One FR group per pushed branch (directive 44), checked by the name each lands under, in a repo that has the step.
+groups="$(dirname "$0")/frgroup"
+if [ -x "$groups" ]; then printf '%s' "$lines" | "$groups"; fi
+
+head=$(git rev-parse HEAD)
+[ -z "$(git status --porcelain)" ] || exit 0 # the gate tested uncommitted changes, not a commit: no record
+records="$(git rev-parse --git-common-dir)/land/gate"
+mkdir -p "$records"
+for sha in $pushed; do
+  if [ "$sha" = "$head" ]; then date -u +%Y-%m-%dT%H:%M:%SZ >"$records/$sha"; fi
+done

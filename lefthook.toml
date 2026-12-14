@@ -7,23 +7,27 @@ parallel = false
 
 [[pre-commit.jobs]]
 name = "ruff-check"
+exclude = ["devtools/**"]
 glob = "*.py"
 run = "uv run --locked ruff check --fix {staged_files}"
 stage_fixed = true
 
 [[pre-commit.jobs]]
 name = "ruff-format"
+exclude = ["devtools/**"]
 glob = "*.py"
 run = "uv run --locked ruff format {staged_files}"
 stage_fixed = true
 
 [[pre-commit.jobs]]
 name = "ast-grep-staged"
+exclude = ["devtools/**"]
 glob = ["*.py", "*.yml", "*.yaml", "*.sh", "scripts/pre-push", "scripts/gate"]
 run = "uv run --locked ast-grep scan {staged_files}"
 
 [[pre-commit.jobs]]
 name = "toml-comments"
+exclude = ["devtools/**"]
 glob = "*.toml"
 run = "uv run --locked python scripts/check.py {staged_files}"
 

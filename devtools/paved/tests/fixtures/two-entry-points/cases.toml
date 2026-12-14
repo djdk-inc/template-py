@@ -1,0 +1,10 @@
+[[case]]
+name = "a clean build passes"
+input = "src"
+expect = "pass"
+
+[[case]]
+name = "a build with a type error is denied"
+input = "src-with-error"
+expect = "deny"
+reason = "type error"

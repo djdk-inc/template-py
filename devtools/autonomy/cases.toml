@@ -1,0 +1,25 @@
+# autonomy's case set (directive 27): input is a Claude Code hook event (`event` stop or ask, and its payload);
+# expect is the hook's decision (deny: block or deny, pass: no output), reason what the decision names.
+# Run by autonomy/tests/test_autonomy_cases.py through autonomy.hooks.run, as `autonomy hook <event>` runs it.
+
+[[case]]
+name = "a question that already carries a recommended option is denied: take it"
+input = { event = "ask", payload = { tool_input = { questions = [{ question = "Which store should the cache use?", options = [{ label = "SQLite (Recommended)" }, { label = "JSON files" }] }] } } }
+expect = "deny"
+reason = "You already recommend 'SQLite (Recommended)'"
+
+[[case]]
+name = "a question marked as needing David passes"
+input = { event = "ask", payload = { tool_input = { questions = [{ question = "NEEDS DAVID: pay $12 for the domain?", options = [{ label = "Buy it" }, { label = "Skip" }] }] } } }
+expect = "pass"
+
+[[case]]
+name = "a turn that ends asking to approve requested work is blocked"
+input = { event = "stop", payload = { last_assistant_message = "The rename is done.\nShould I also update the README examples?" } }
+expect = "deny"
+reason = "directive 26"
+
+[[case]]
+name = "a turn that ends with a report passes"
+input = { event = "stop", payload = { last_assistant_message = "Landed at a3f0350; main is green." } }
+expect = "pass"

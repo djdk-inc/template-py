@@ -1,0 +1,5 @@
+# Policy ladder registry (directive 28): one [[policy]] per policy, at one rung. Checked by `policy` in
+# .githooks/check. Fields: id, rung (0 prose, 1 semgrep, 2 ruff or ast-grep), location, canary, evidence,
+# and optional `when` (trace patterns `autonomy digest` mines). See policy/__init__.py.
+#
+# Empty: this repo's rung files hold no rule yet (no semgrep YAML, no sgconfig.yml, no ruff select).

@@ -7,6 +7,7 @@ from scripts.check import (
     backup_failures,
     config_failures,
     data_failures,
+    devtools_failures,
     diff_failures,
     layout_failures,
     placeholder_failures,
@@ -81,6 +82,13 @@ def test_a_derived_project_replaces_every_placeholder(tmp_path: Path) -> None:
     assert placeholder_failures(tmp_path, ["README.md"], "real-app") == [
         Failure(Rule.PLACEHOLDER, "README.md", found="<Project name>")
     ]
+
+
+def test_only_template_py_holds_devtools() -> None:
+    paths = ["devtools/land/__init__.py", "README.md"]
+    assert devtools_failures(paths, "template-py") == []
+    assert devtools_failures(paths, "medbot") == [Failure(Rule.DEVTOOLS_COPIED, "devtools/")]
+    assert devtools_failures(["README.md"], "medbot") == []
 
 
 def repo(tmp_path: Path) -> Path:
