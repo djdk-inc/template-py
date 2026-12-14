@@ -247,6 +247,7 @@ class Runner:
 
 
 def pinned_git(source: str) -> bool:
+    source = source.split("#", 1)[0]
     ref = source.rpartition("@")[2] if "@" in source.split("://", 1)[1] else ""
     return bool(SHA.match(ref) or TAG.match(ref))
 
