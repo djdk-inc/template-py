@@ -27,10 +27,10 @@ def test_spec_rejects_an_identity_that_claims_another_project(tmp_path: Path) ->
     assert 'Environment "stylist"' not in spec(tmp_path)
 
 
-def test_spec_fleet_lists_template_py(tmp_path: Path) -> None:
+def test_spec_fleet_lists_only_checked_out_repos(tmp_path: Path) -> None:
     checkout(tmp_path, "shopping", "")
     fleet = spec(tmp_path).split('Environment "Fleet"')[1]
-    assert "djdk-inc/template-py" in fleet.splitlines()[1]
+    assert fleet.splitlines()[1].strip() == "Repositories: djdk-inc/shopping"
 
 
 def test_spec_survives_one_bad_preflight_toml(tmp_path: Path) -> None:

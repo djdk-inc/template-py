@@ -26,9 +26,8 @@ Checks: git-origin (this checkout has a GitHub origin), git-trunk (origin/HEAD n
 git-history (the clone is not shallow), git-read (ls-remote), git-push (the push
 endpoint answers 200 for this session's credentials; nothing is pushed and no hook runs), github-api (the repo's
 push permission through gh, never `gh auth status`, which calls a working proxied token invalid), tool, deps, secret,
-setup (a tool the setup script refused because its download failed its sha256 check, read from
-$PREFLIGHT_STATE/setup-failures, default /var/lib/preflight; and the dev tools, red when the commit the setup
-script installed, $PREFLIGHT_STATE/devtools-commit, differs from template-py's devtools/preflight.toml [devtools] commit).
+setup (a package the setup script could not install from the Artifact Registry, or whose download failed its sha256
+check, read from $PREFLIGHT_STATE/setup-failures, default /var/lib/preflight).
 """
 
 from __future__ import annotations
@@ -53,6 +52,7 @@ DIRECTIVE = "directive 35"
 TIMEOUT = 30
 CONNECT = "https://claude.ai/connect-github"
 SETUP = "install it in the environment's setup script"
+REGISTRY_HOST = "artifactregistry.googleapis.com"
 Runner = Callable[[list[str], Path], tuple[int, str]]
 Which = Callable[[str], str | None]
 
@@ -275,11 +275,11 @@ def setup_state() -> Path:
 
 
 def never_set_up(root: Path) -> Result:
-    folder = root.resolve().parent
     detail = (
         "this cloud session's environment ran no setup script (a project thread starts in Anthropic's default "
-        "environment, above the checkouts, so neither the setup script nor any repo's SessionStart hook runs), so git, "
-        f"gh and the dev tools may be missing or old; run: cd {folder} && bash {folder}/template-py/devtools/preflight/setup.sh"
+        "environment, so neither the setup script nor any repo's SessionStart hook runs), so git, gh and the dev "
+        f"tools may be missing or old; download the latest setup script from {REGISTRY_HOST} (the Default "
+        "environment's network secret supplies the credential) and run it as root from the folder holding the checkouts"
     )
     return Result("setup", "script", False, detail)
 
@@ -290,46 +290,10 @@ def setup_failures(path: Path, root: Path | None = None, cloud: bool = False) ->
     except OSError:
         return [never_set_up(root)] if cloud and root is not None else []
     detail = (
-        "its download failed its sha256 check in the setup script, so it was not installed; compare the pin in "
-        "template-py's devtools/preflight/setup.sh with the release, fix the pin or the source, then rerun the setup script"
+        f"it did not install from {REGISTRY_HOST}: the download failed or its sha256 differs from the pin in the "
+        "setup script, so it was not installed; compare the registry's file with the pin, then rerun the setup script"
     )
-    unpinned = (
-        "the dev tools did not install from the pinned commit (template-py's devtools/preflight.toml [devtools] commit) "
-        "with its uv.lock hashes; check that the commit is on origin and its uv.lock is current, then rerun the setup script"
-    )
-    return [Result("setup", tool, False, unpinned if tool == "devtools" else detail) for tool in dict.fromkeys(named)]
-
-
-def devtools_pin(root: Path) -> str | None:
-    for candidate in (
-        root / CONFIG,
-        root / "devtools" / CONFIG,
-        root.resolve().parent / "template-py" / "devtools" / CONFIG,
-    ):
-        try:
-            data = tomllib.loads(candidate.read_text(encoding="utf-8"))
-        except (OSError, tomllib.TOMLDecodeError):
-            continue
-        commit = cast(dict[str, Any], data.get("devtools", {})).get("commit")
-        if isinstance(commit, str):
-            return commit
-    return None
-
-
-def devtools_drift(root: Path, failures: Path) -> list[Result]:
-    pin = devtools_pin(root)
-    record = failures.parent / "devtools-commit"
-    if pin is None or not failures.exists() or "devtools" in failures.read_text(encoding="utf-8").split():
-        return []
-    try:
-        installed = record.read_text(encoding="utf-8").strip()
-    except OSError:
-        installed = ""
-    if installed == pin:
-        return []
-    have = f"are at {installed[:12]}" if installed else "were not installed by the setup script"
-    detail = f"the dev tools {have}, but the pin is {pin[:12]}; rerun the setup script so they install from the pin"
-    return [Result("setup", "devtools", False, detail)]
+    return [Result("setup", tool, False, detail) for tool in dict.fromkeys(named)]
 
 
 def owner_of(config: Mapping[str, Any], repos: list[str]) -> str | None:
@@ -354,7 +318,7 @@ def preflight(
 ) -> list[Result]:
     remote = os.environ.get("CLAUDE_CODE_REMOTE") == "true" if cloud is None else cloud
     state = failures or setup_state()
-    results: list[Result] = [substrate(system), *setup_failures(state, root, remote), *devtools_drift(root, state)]
+    results: list[Result] = [substrate(system), *setup_failures(state, root, remote)]
     repos: list[str] = []
     mine = origin(root, runner)
     if mine is None:
@@ -414,12 +378,12 @@ def project_block(root: Path, repo: str) -> tuple[str, str]:
     if not re.match(rf"{re.escape(owner)}[-@]", account):
         return owner, f'Environment "{owner}": identity {account} is not a {owner} account; name one starting {owner}-'
     secrets = [cast(dict[str, Any], x) for x in cast(list[Any], config.get("secret", []))]
-    listed = [str(r) for r in cast(list[Any], config.get("repos", []))] + ["djdk-inc/template-py"]
+    listed = [str(r) for r in cast(list[Any], config.get("repos", []))]
     repos = [repo] + [r for r in dict.fromkeys(listed) if r != repo]
     lines = [
         f'Environment "{owner}" (Claude Code sessions and scheduled runs for {repo})',
         f"  Repositories: {', '.join(repos)}",
-        "  Setup script: the whole of template-py's devtools/preflight/setup.sh",
+        f"  Setup script: the latest setup.sh in the djdk-inc Artifact Registry ({REGISTRY_HOST})",
     ]
     hosts = sorted({str(x["probe"]).split("/")[2] for x in secrets if isinstance(x.get("probe"), str)})
     lines += (
@@ -441,7 +405,7 @@ def project_block(root: Path, repo: str) -> tuple[str, str]:
 
 def spec(parent: Path) -> str:
     blocks: list[str] = []
-    fleet: set[str] = {"djdk-inc/template-py"}
+    fleet: set[str] = set()
     for root in sorted(p for p in parent.iterdir() if (p / ".git").exists()):
         repo = origin(root, run)
         if repo is None:
@@ -453,7 +417,7 @@ def spec(parent: Path) -> str:
             [
                 'Environment "Fleet" (cross-repo scheduled runs: rollouts, health checks)',
                 f"  Repositories: {', '.join(sorted(fleet))}",
-                "  Setup script: the whole of template-py's devtools/preflight/setup.sh",
+                f"  Setup script: the latest setup.sh in the djdk-inc Artifact Registry ({REGISTRY_HOST})",
                 "  Network secrets: none",
             ]
         )
