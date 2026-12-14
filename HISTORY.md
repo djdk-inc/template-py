@@ -357,3 +357,7 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 - `allow` is plain `Bash`, `Edit` and `Write`. The deny and ask lists stay; `tests/conformance/permissions.toml` keeps only deny and ask cases.
 - Every Claude Code hook went too: `scripts/hooks/`, the SessionStart preflight and setup hooks, the land Stop nudge, the hook tests, and the `autonomy`, `fanout` and `preflight` entries in `devtools/paved.toml`. Run `preflight` by hand; `scripts/setup.py` installs the pre-push gate when run.
 - The gate's custom process checks went with them: `mirror check`, `mirror pins`, `frlint`, `frgroup`, the semgrep identity and owner rules, the devtools gate step and the commit-msg identity hook. Lefthook and its tooling checks stay: ruff, pyright, ast-grep, gitleaks, the tests and evals.
+
+## All of Ruff's S rules are on (2026-12-14)
+
+- DK prefers Ruff rules to another tool: `select` has `S` in place of S102, S301, S307 and S602. S603 and S607 are ignored everywhere, because every subprocess call here is a fixed argument list to git, gh, uv or ruff with no shell. S101 is ignored in tests, evals, goals and PRODUCT evals, where assert is the check; the few other per-file ignores are in `pyproject.toml`. Same change as security-infrastructure b2a5720.

@@ -36,7 +36,17 @@ extend-exclude = ["devtools"]
 force-exclude = true
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S102", "S301", "S307", "S602", "T201", "TID251"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "T201", "TID251"]
+
+ignore = ["S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S310"]
+"evals/**" = ["S101"]
+"goals/**" = ["S101", "S604"]
+"PRODUCT/**" = ["S101", "S311"]
+"src/python/traces/record.py" = ["S101", "S110"]
+"src/python/traces/replay.py" = ["S105"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 argparse.msg = "CLIs use Typer"
