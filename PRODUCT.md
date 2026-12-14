@@ -129,7 +129,7 @@ Copy this block for each request and write its heading as `### FR-NNN: <title>`,
 - A path in another repo is written after its name: djdk-inc/<repo> `path/to/eval.py`.
 - A `you, once` dependency is numbered under Owner inputs above and named in Dependencies as `owner input <n>`; an FR never assumes the answer to an owner input still `waiting`: it names the default it builds to.
 - Scope and the design add no approval or review step to the owner's day-to-day flow.
-- FRs that share code and context add `**Group:** <name>` under Outcome; one branch builds one group (development directive 44).
+- An FR carries no `**Group:**` line: one FR, one branch, one session (development directive 44).
 - `frlint` (development directive 31) fails the gate when a field is missing, a `workshopped` or `building` FR has no fixture eval, a dependency carries no mark, or an eval names a file that does not exist. FRs written before this template keep the list form (`- **Name:** value`) and its contract.
 
 ### Agent pickup instructions

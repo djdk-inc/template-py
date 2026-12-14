@@ -321,3 +321,7 @@ HOW TO USE THIS FILE
 ## Development pin fast-forward (2026-12-14)
 
 - Every install of djdk-inc/development names commit 77054a75, development's head and the commit its own preflight pins, so a session's gate and its start-up check run the same tools; this `frlint` also reads PRODUCT/ folders (development directive 46).
+
+## One FR, one branch, one session (development directives 33, 41, 44, 2026-12-14)
+
+- The owner settled the unit of work (2026-12-14): one FR, one branch, one session, everywhere. AGENTS.md, the `fanout` skill and PRODUCT.md's format no longer speak of FR groups: the manifest has one entry per FR, a new FR carries no `Group:` line (so `frgroup` holds a branch to that one FR), and a dependent FR waits through `Depends:` instead of sharing a session.
