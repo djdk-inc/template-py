@@ -4,7 +4,9 @@ Directive 25. One landing per clone at a time (a lock in the git common dir). Ea
 
 1. fetch, and start a scratch worktree at origin/main;
 2. cherry-pick each branch in order; a branch that conflicts is ejected and the rest go on;
-3. run the repo's pre-push hook (`git hook run pre-push`, main's ref on stdin) on the combined tree;
+3. run the repo's pre-push hook (`git hook run pre-push`, main's ref on stdin) on the combined tree, unless the
+   pre-push gate already passed on that exact commit: every branch fast-forwarded (no cherry-pick, no land-stacked
+   or allocation commit) and the hook's record `<git common dir>/land/gate/<sha>` exists for the batch head;
    red with several branches bisects the batch prefixes, ejects the first red branch, and retries the rest;
 4. push the rebased PR branches (atomic, lease-protected), then main; main only fast-forwards, so if origin
    moved that push is refused and the attempt repeats on the new main.
@@ -69,6 +71,7 @@ class Tip:
     branch: str
     sha: str
     commits: int
+    fast_forward: bool = False
 
 
 def git(args: list[str], cwd: Path, check: bool = True) -> str:
@@ -207,7 +210,8 @@ class Lander:
                     ejected.append((branch, reason))
                     continue
                 count = int(git(["rev-list", "--count", f"{head}..HEAD"], self.tree))
-                tips.append(Tip(branch, git(["rev-parse", "HEAD"], self.tree), count))
+                tip = git(["rev-parse", "HEAD"], self.tree)
+                tips.append(Tip(branch, tip, count, fast_forward=tip == src))
                 continue
             commits = git(
                 ["rev-list", "--reverse", "--no-merges", "--cherry-pick", "--right-only", f"HEAD...{src}"], self.tree
@@ -320,6 +324,17 @@ class Lander:
         say(f"gate {'green' if green else 'RED'} in {time.monotonic() - started:.1f}s")
         return green
 
+    def pushed_green(self, head: str, tips: list[Tip]) -> bool:
+        # The head is the exact sha on origin/<branch> (every tip fast-forwarded, nothing added on top), so a record
+        # written by the pre-push hook at push is this commit's own gate result: running the hook again proves nothing.
+        if head != tips[-1].sha or not all(tip.fast_forward for tip in tips):
+            return False
+        record = self.home / "gate" / head
+        if not record.is_file():
+            return False
+        say(f"gate already green on {head[:10]} at push ({record.read_text().strip()}); not run again")
+        return True
+
     def first_red(self, tips: list[Tip], base: str) -> int:
         # The batch tip is red and base (main) is taken as green: find the shortest red prefix.
         lo, hi = 0, len(tips) - 1
@@ -404,7 +419,11 @@ class Lander:
             if not tips:
                 break
             head = self.allocate(tips[-1].sha)
-            if not self.gate(head, base):
+            if not self.pushed_green(head, tips):
+                green = self.gate(head, base)
+            else:
+                green = True
+            if not green:
                 bad = 0 if len(tips) == 1 else self.first_red(tips, base)
                 ejected.append((tips[bad].branch, f"gate red on {self.main} + batch through this branch"))
                 active.remove(tips[bad].branch)

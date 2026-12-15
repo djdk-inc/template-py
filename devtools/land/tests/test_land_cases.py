@@ -73,6 +73,8 @@ def test_case(
     else:
         if given.get("pushed", True):
             sh(["git", "push", "-q", "-u", "origin", "feat"], dev)
+        if not given.get("record", True):
+            shutil.rmtree(dev / ".git" / "land" / "gate")
         monkeypatch.setenv("LAND_CASE_GATE", str(given.get("gate", "green")))
         ok = land(["feat"]) == 0
         captured = capfd.readouterr()

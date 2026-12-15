@@ -209,6 +209,46 @@ def test_main_moving_mid_landing_refuses_the_push_then_lands_on_the_new_main(
     assert "push refused" in capsys.readouterr().out
 
 
+def test_fast_forward_branch_with_a_push_gate_record_lands_without_running_the_hook_again(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pushed = world.branch("feat", {"feat.txt": "f\n"}, verify=True)
+    ran = world.root / "stdin.txt"
+    monkeypatch.setenv("LAND_TEST_STDIN", str(ran))
+
+    assert land(["feat"]) == 0
+
+    assert not ran.exists()
+    assert world.remote("main") == pushed
+    assert f"gate already green on {pushed[:10]}" in capsys.readouterr().out
+
+
+def test_fast_forward_branch_without_a_gate_record_runs_the_hook(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    pushed = world.branch("feat", {"feat.txt": "f\n"})
+    ran = world.root / "stdin.txt"
+    monkeypatch.setenv("LAND_TEST_STDIN", str(ran))
+
+    assert land(["feat"]) == 0
+
+    assert ran.read_text().split()[1] == pushed
+    assert world.remote("main") == pushed
+
+
+def test_branch_cherry_picked_onto_a_moved_main_runs_the_hook_despite_its_original_record(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = world.branch("feat", {"feat.txt": "f\n"}, verify=True)
+    world.push_to_main_elsewhere("moved.txt")
+    ran = world.root / "stdin.txt"
+    monkeypatch.setenv("LAND_TEST_STDIN", str(ran))
+
+    assert land(["feat"]) == 0
+
+    landed = world.remote("main")
+    assert landed != original
+    assert ran.read_text().split()[1] == landed
+
+
 def test_hook_sees_mains_ref_and_the_base_it_lands_on(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     base = world.remote("main")
     world.branch("feat", {"feat.txt": "f\n"})
@@ -388,6 +428,10 @@ def test_auto_lands_a_proven_workstream_then_cleans_up_only_what_is_its_own(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     digest = seed_goal(world)
+    world.branch("warm", {"warm.txt": "w\n"})
+    monkeypatch.setenv("LAND_TEST_ARTIFACTS", "1")  # a gate run in land's scratch tree leaves output and caches
+    assert land(["warm"]) == 0
+    monkeypatch.delenv("LAND_TEST_ARTIFACTS")
     tree, tip = workstream(world, "feat", {"feat.txt": "f\n"})
     other, _ = workstream(world, "other", {"other.txt": "o\n"})
     (other / "test-results").mkdir()
@@ -395,7 +439,6 @@ def test_auto_lands_a_proven_workstream_then_cleans_up_only_what_is_its_own(
     (tree / "test-results").mkdir()
     (tree / "test-results" / "out").write_text("ours")
     assert record(tree, digest, monkeypatch) == 0
-    monkeypatch.setenv("LAND_TEST_ARTIFACTS", "1")  # the gate in land's scratch tree leaves output and caches
 
     assert land(["--auto"]) == 0
 

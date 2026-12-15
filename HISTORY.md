@@ -381,3 +381,7 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 ## FR-28: the land gate record is a branch commit, not a note (2026-12-15)
 
 - Fork (decided, logged): the first real cloud run's GitHub token got HTTP 403 pushing `refs/notes/land-gate` and deleting a branch, but could push branches. `land` now appends an empty-tree commit "land gate green: <sha> on <base>" to a `land-gate` branch (fast-forward push, no deletes), instead of a git note. devtools 0.2.2. A branch the token can write is the one record a cloud session can both write and a grader can read from GitHub.
+
+## land runs the gate once (2026-12-15)
+
+- Owner's words: "Land runs the gate once, not a second time inside land." In groceries the second run cost about 7 minutes per landing. `land` now skips its own gate run when the batch head is the exact sha on `origin/<branch>` (every tip fast-forwarded, no cherry-pick, no `land-stacked` or allocation commit) and the pre-push hook's record `<git common dir>/land/gate/<head>` exists; it prints the record and runs nothing. Any other case, and bisection, gates as before. No FR folder yet: the number and its eval come from the workshop (directive 46), not from this change. devtools 0.2.3.

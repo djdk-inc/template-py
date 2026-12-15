@@ -21,7 +21,7 @@ expect = "deny"
 reason = "never pushed"
 
 [[case]]
-name = "a branch whose gate is red on top of main never reaches main"
-input = { via = "land", gate = "red", files = { "feat.txt" = "feat\n" } }
+name = "a branch with no push gate record whose gate is red on top of main never reaches main"
+input = { via = "land", gate = "red", record = false, files = { "feat.txt" = "feat\n" } }
 expect = "fail"
 reason = "gate RED"
