@@ -53,7 +53,7 @@ git 2.56.1 libcurl-8.24.0-h4c5f8ca_0.conda 17b711741def9240527ec039955382e420736
 git 2.56.1 git-2.56.1-pl5440hd619e0c_1.conda 05b4facad933b473f1f993a86000bba1afe7899abe851256880588f850f1f6ff
 pyyaml 6.0.4 pyyaml-6.0.4-py3-none-any.whl e8a4ec55a2195788e14fa851f2e8e874dcce40f8c3c0da986f76ebc60ef70dce
 secrets 0.1.0 secrets cac8f20688910ced841e3777b0c6388102993eb2392a3e3cd2dc987f352a1787
-devtools 0.2.1 devtools-0.2.1-py3-none-any.whl cfd0c9fe79398cb08803746b391d0e6611afbf610a1ec371a4adcfa2438fecbb
+devtools 0.2.2 devtools-0.2.2-py3-none-any.whl b40a54056412317bf7cb01f6d5f6d91c95963fc4b35a75e1647d23e6321a0cd5
 PINS
 )
 fetch() {

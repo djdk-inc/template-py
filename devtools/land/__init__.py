@@ -359,23 +359,31 @@ class Lander:
         return True
 
     def publish_gate_note(self, head: str, base: str) -> None:
-        refspec = f"refs/notes/{GATE_NOTES}"
-        subprocess.run(
-            ["git", "fetch", "--quiet", self.remote, f"+{refspec}:{refspec}"],
+        tracking = f"refs/remotes/{self.remote}/{GATE_BRANCH}"
+        fetched = subprocess.run(
+            ["git", "fetch", "--quiet", self.remote, f"+refs/heads/{GATE_BRANCH}:{tracking}"],
             cwd=self.tree,
             capture_output=True,
             check=False,
         )
-        message = f"land gate green: {head} on {base}"
-        steps = [
-            ["git", "notes", f"--ref={GATE_NOTES}", "add", "-f", "-m", message, head],
-            ["git", "push", "--no-verify", "--quiet", self.remote, refspec],
-        ]
-        for args in steps:
-            result = subprocess.run(args, cwd=self.tree, capture_output=True, text=True, check=False)
-            if result.returncode != 0:
-                say(f"gate note not published (the landing stands): {result.stderr.strip()}")
-                return
+        parent = ["-p", tracking] if fetched.returncode == 0 else []
+        made = subprocess.run(
+            ["git", "commit-tree", EMPTY_TREE, *parent, "-m", f"land gate green: {head} on {base}"],
+            cwd=self.tree,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        pushed = made.returncode == 0 and subprocess.run(
+            ["git", "push", "--no-verify", "--quiet", self.remote, f"{made.stdout.strip()}:refs/heads/{GATE_BRANCH}"],
+            cwd=self.tree,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if not pushed or pushed.returncode != 0:
+            detail = made.stderr if made.returncode != 0 else getattr(pushed, "stderr", "")
+            say(f"gate record not published (the landing stands): {detail.strip()}")
 
     # run --------------------------------------------------------------------
     def run(self, branches: list[str], dry_run: bool) -> int:
@@ -430,7 +438,8 @@ class Lander:
 
 # Directive 29: every landing starts the FRs it made ready. Its report goes to stderr (land --auto's last stdout
 # line stays LANDED <sha>), and a fanout failure is reported, never undoes the landing.
-GATE_NOTES = "land-gate"
+GATE_BRANCH = "land-gate"
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 FANOUT = [sys.executable, "-m", "fanout"]
 FANOUT_TIMEOUT = 600
 

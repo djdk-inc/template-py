@@ -377,3 +377,7 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 
 - A real cloud run graded FR28 1 of 4: `secrets` was not on PATH, the dev tools were missing, and the FR branch was made by hand. `setup.sh` now pins and installs `secrets` (registry `secrets:0.1.0`) into `$PREFLIGHT_BIN` and links every devtools command there too, so a fresh `bash -lc` finds them. The FR branch may be passed as the first argument (`setup.sh work/fr-<n>-<slug>`) when the start card cannot set `FR_BRANCH`; `FR_BRANCH` still wins. devtools is 0.2.1.
 - After `land` moves main it adds a git note on the landed commit in `refs/notes/land-gate` ("land gate green: <sha> on <base>") and pushes it, so a cloud container can check that main moved through `land` by reading GitHub instead of the Mac's `.git/land/gate`. A note that cannot be pushed is reported and never undoes the landing.
+
+## FR-28: the land gate record is a branch commit, not a note (2026-12-15)
+
+- Fork (decided, logged): the first real cloud run's GitHub token got HTTP 403 pushing `refs/notes/land-gate` and deleting a branch, but could push branches. `land` now appends an empty-tree commit "land gate green: <sha> on <base>" to a `land-gate` branch (fast-forward push, no deletes), instead of a git note. devtools 0.2.2. A branch the token can write is the one record a cloud session can both write and a grader can read from GitHub.
