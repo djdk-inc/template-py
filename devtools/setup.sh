@@ -6,8 +6,9 @@
 # whose sha256 differs is not installed and its package name goes to $PREFLIGHT_STATE/setup-failures (default
 # /var/lib/preflight), which preflight reports red. When $FR_BRANCH (work/fr-<n>-<slug>, set by the start card) is set, each
 # checkout is put on that branch: checked out if it exists on origin, else made from the default branch and pushed; the
-# default branch is never touched, and a branch that cannot be made is recorded as fr-branch. It never fails the container: a step that cannot run is skipped.
+# default branch is never touched, and a branch that cannot be made is recorded as fr-branch. The branch may also be the first argument (setup.sh work/fr-<n>-<slug>), for a session whose environment the start card cannot set. It also installs `secrets` (pinned like the rest) onto $bin, so `secrets get NAME` works in any fresh shell. It never fails the container: a step that cannot run is skipped.
 set -u
+FR_BRANCH=${FR_BRANCH:-${1:-}}
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 state=${PREFLIGHT_STATE:-/var/lib/preflight}
 registry=${PREFLIGHT_REGISTRY:-https://artifactregistry.googleapis.com/download/v1/projects/djdk-inc/locations/us-west1/repositories/djdk-inc/files}
@@ -51,7 +52,8 @@ git 2.56.1 libnghttp2-1.71.0-hc5e5977_1.conda cbb356cce0fad6599de5aca00f1830c0a6
 git 2.56.1 libcurl-8.24.0-h4c5f8ca_0.conda 17b711741def9240527ec039955382e4207363a6b6a94d1169ac770ed8dffd0a
 git 2.56.1 git-2.56.1-pl5440hd619e0c_1.conda 05b4facad933b473f1f993a86000bba1afe7899abe851256880588f850f1f6ff
 pyyaml 6.0.4 pyyaml-6.0.4-py3-none-any.whl e8a4ec55a2195788e14fa851f2e8e874dcce40f8c3c0da986f76ebc60ef70dce
-devtools 0.2.0 devtools-0.2.0-py3-none-any.whl 649fc7543a45b4ef66b77a9ba853b0355ed5020641c7062b7685890910f58f64
+secrets 0.1.0 secrets cac8f20688910ced841e3777b0c6388102993eb2392a3e3cd2dc987f352a1787
+devtools 0.2.1 devtools-0.2.1-py3-none-any.whl cfd0c9fe79398cb08803746b391d0e6611afbf610a1ec371a4adcfa2438fecbb
 PINS
 )
 fetch() {
@@ -76,6 +78,12 @@ if ! recent git; then
   if recent "$tools/bin/git"; then ln -sf "$tools/bin/git" "$bin/git" 2>/dev/null; fi
   if ! command -v gh >/dev/null 2>&1 && [ -x "$tools/bin/gh" ]; then ln -sf "$tools/bin/gh" "$bin/gh" 2>/dev/null; fi
 fi
+secrets_tool() {
+  fetch secrets || return 1
+  mkdir -p "$bin" 2>/dev/null
+  install -m 0755 "$dl/secrets/secrets" "$bin/secrets" 2>/dev/null || { mkdir -p "$HOME/.local/bin" && install -m 0755 "$dl/secrets/secrets" "$HOME/.local/bin/secrets"; }
+}
+(secrets_tool) >/dev/null 2>&1 || failed secrets
 fr_branch() {
   local re='^work/fr-[0-9]+-[a-z0-9-]+$' base
   [[ $FR_BRANCH =~ $re ]] || return 1
@@ -109,7 +117,7 @@ devtools() {
   uv pip install -q --python "$devhome/venv/bin/python" --no-index --no-deps --require-hashes -r "$dl/requirements.txt" || return 1
   mkdir -p "$HOME/.local/bin"
   sed -n '/^\[console_scripts\]/,/^\[/s/^\([A-Za-z0-9_-]*\) *=.*/\1/p' "$devhome"/venv/lib/python*/site-packages/devtools-*.dist-info/entry_points.txt |
-    while read -r name; do ln -sf "$devhome/venv/bin/$name" "$HOME/.local/bin/$name"; done
+    while read -r name; do ln -sf "$devhome/venv/bin/$name" "$HOME/.local/bin/$name"; ln -sf "$devhome/venv/bin/$name" "$bin/$name" 2>/dev/null || true; done
   echo "$pins" | sed -n 's/^devtools \([^ ]*\) .*/\1/p' > "$state/devtools-version"
 }
 rm -f "$state/devtools-version" 2>/dev/null

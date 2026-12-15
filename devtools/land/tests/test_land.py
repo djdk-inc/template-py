@@ -631,3 +631,13 @@ def test_a_branch_that_builds_two_fr_groups_is_ejected_and_the_rest_land(
     out = capsys.readouterr().out
     assert "ejected fr1-and-fr2: frgroup: fr1-and-fr2 builds 2 FR groups" in out
     assert "one.py" in world.main_files() and "code.py" not in world.main_files()
+
+
+def test_a_landing_publishes_its_gate_note_to_the_remote(world: World) -> None:
+    world.branch("feat", {"defs.txt": "alpha\nbeta\n"})
+
+    assert land(["feat"]) == 0
+
+    head = world.remote("main")
+    note = sh(["git", "--git-dir", str(world.bare), "notes", "--ref=land-gate", "show", head], world.root)
+    assert note.startswith(f"land gate green: {head} on ")

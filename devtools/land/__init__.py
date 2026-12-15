@@ -358,6 +358,25 @@ class Lander:
             raise Abort(f"push reported success but {self.remote}/{self.main} is {remote_head[:1]}, not {head}")
         return True
 
+    def publish_gate_note(self, head: str, base: str) -> None:
+        refspec = f"refs/notes/{GATE_NOTES}"
+        subprocess.run(
+            ["git", "fetch", "--quiet", self.remote, f"+{refspec}:{refspec}"],
+            cwd=self.tree,
+            capture_output=True,
+            check=False,
+        )
+        message = f"land gate green: {head} on {base}"
+        steps = [
+            ["git", "notes", f"--ref={GATE_NOTES}", "add", "-f", "-m", message, head],
+            ["git", "push", "--no-verify", "--quiet", self.remote, refspec],
+        ]
+        for args in steps:
+            result = subprocess.run(args, cwd=self.tree, capture_output=True, text=True, check=False)
+            if result.returncode != 0:
+                say(f"gate note not published (the landing stands): {result.stderr.strip()}")
+                return
+
     # run --------------------------------------------------------------------
     def run(self, branches: list[str], dry_run: bool) -> int:
         if self.main in branches:
@@ -390,6 +409,7 @@ class Lander:
                 return self.report(tips, ejected, landed=False)
             if self.push(head, tips):
                 say(f"{self.main} {base[:10]} -> {head[:10]}, verified by read-back")
+                self.publish_gate_note(head, base)
                 self.landed = (base, head, tips)
                 return self.report(tips, ejected, landed=True)
             pushes += 1
@@ -410,6 +430,7 @@ class Lander:
 
 # Directive 29: every landing starts the FRs it made ready. Its report goes to stderr (land --auto's last stdout
 # line stays LANDED <sha>), and a fanout failure is reported, never undoes the landing.
+GATE_NOTES = "land-gate"
 FANOUT = [sys.executable, "-m", "fanout"]
 FANOUT_TIMEOUT = 600
 

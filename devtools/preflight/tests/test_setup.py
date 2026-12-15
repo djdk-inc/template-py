@@ -172,6 +172,10 @@ def registry_run(tmp_path: Path, corrupt: bool = False) -> subprocess.CompletedP
         if corrupt and name == "devtools":
             digest = "0" * 64
         pins.append(f"{name} 0.2.0 {file} {digest}")
+    (fixtures / "secrets").mkdir()
+    (fixtures / "secrets" / "secrets").write_text("#!/bin/sh\necho secrets-fixture\n")
+    digest = hashlib.sha256((fixtures / "secrets" / "secrets").read_bytes()).hexdigest()
+    pins.append(f"secrets 0.1.0 secrets {digest}")
     text = SCRIPT.read_text()
     block = PIN.findall(text)
     first = text.index("\n".join(" ".join(b) for b in block[:1]))
@@ -209,7 +213,9 @@ def test_dev_tools_install_from_the_registry_pins_with_no_template_py_checkout(t
     )
     assert ran.stdout.strip() == "devtools"
     fetched = (tmp_path / "fetched").read_text().split()
-    assert len(fetched) == 2 and all(url.startswith(f"{REGISTRY}/") for url in fetched)
+    assert len(fetched) == 3 and all(url.startswith(f"{REGISTRY}/") for url in fetched)
+    installed = subprocess.run([str(tmp_path / "linked" / "secrets")], capture_output=True, text=True, check=True)
+    assert installed.stdout.strip() == "secrets-fixture"
     assert not (tmp_path / "checkouts" / "template-py").exists()
 
 
