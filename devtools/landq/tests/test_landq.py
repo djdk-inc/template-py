@@ -151,7 +151,7 @@ def test_a_branch_changing_any_code_path_runs_its_live_eval_and_records_it_in_th
     assert fake.titles == ["subject"]
     assert fake.bodies[0].startswith("body line\n\nLive eval: PASS `eval code`\n\n" + SIGNATURE)
     push = next(call for call in fake.calls if "push" in call[0])
-    assert push[0] == ["git", "push", "--force-with-lease", "origin", "HEAD:refs/heads/code"]
+    assert push[0] == ["git", "push", "origin", "HEAD:refs/heads/code"]
     assert push[2] == {"GIT_SSH_COMMAND": SSH}
     assert ["land", "code"] in [call[0] for call in fake.calls]
 

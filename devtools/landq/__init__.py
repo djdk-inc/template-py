@@ -9,7 +9,7 @@ REPO is the main checkout; its name picks the state dir ~/.local/state/landq/<na
 per branch step) and the agent inc.djdk.landq.<name>. QUEUE has one branch per line, `<branch> <live-eval command>` or
 `<branch> -` for none; blank lines and # comments are skipped. Each branch needs a worktree. In order, per branch:
 fetch, skip if already on origin/main, rebase, sync, live eval (skipped when every changed path matches skip_live;
-waits for the device and retries a drop up to 3 tries), push with SSH keepalive (--force-with-lease), open the PR, run
+waits for the device and retries a drop up to 3 tries), push with SSH keepalive (never forced), open the PR, run
 `land`. A branch that fails is marked FAILED in STATUS with its log path and the queue moves on. A device that is not
 ready is reported once (STATUS, log, one notification, one stderr line), then polled quietly. The queue unloads the
 agent when done.

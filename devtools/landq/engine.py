@@ -203,11 +203,14 @@ class Landq:
             self.log(f"{branch}: already on origin/main, skipped")
             self.results.append(f"SKIPPED {branch}: already on origin/main")
             return "skipped"
-        self.status(f"{branch}: rebase")
-        code, _ = self.git(tree, "rebase", "-q", "origin/main", log=self.path("rebase", branch))
-        if code:
-            self.git(tree, "rebase", "--abort")
-            return self.fail(branch, "rebase on origin/main conflicts", self.path("rebase", branch))
+        # A branch already on origin is never rewritten (no force push); land stacks it on main instead.
+        code, out = self.git(tree, "ls-remote", "--heads", "origin", f"refs/heads/{branch}")
+        if code == 0 and not out.strip():
+            self.status(f"{branch}: rebase")
+            code, _ = self.git(tree, "rebase", "-q", "origin/main", log=self.path("rebase", branch))
+            if code:
+                self.git(tree, "rebase", "--abort")
+                return self.fail(branch, "rebase on origin/main conflicts", self.path("rebase", branch))
         self.status(f"{branch}: {self.config.sync}")
         if self.runner.run(shell(self.config.sync), cwd=tree, log=self.path("sync", branch)).code:
             return self.fail(branch, f"`{self.config.sync}` failed", self.path("sync", branch))
@@ -222,7 +225,7 @@ class Landq:
             return "failed"
         self.status(f"{branch}: push (the gate runs)")
         pushed = self.runner.run(
-            ["git", "push", "--force-with-lease", "origin", f"HEAD:refs/heads/{branch}"],
+            ["git", "push", "origin", f"HEAD:refs/heads/{branch}"],
             cwd=tree,
             env={"GIT_SSH_COMMAND": SSH},
             log=self.path("push", branch),
