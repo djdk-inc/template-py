@@ -155,7 +155,7 @@ def test_a_red_gate_keeps_its_logs_past_the_next_landing(world: World, capsys: p
     kept = Path(sh(["git", "rev-parse", "--git-common-dir"], world.dev)).resolve() / "land" / "red" / sha[:12]
     assert (kept / "tests.log").read_text() == "RED present\n"
     assert f"red gate logs kept in {kept}" in capsys.readouterr().out
-    world.branch("good", {"uses.txt": "alpha\n"})
+    world.branch("good", {"defs.txt": "alpha\nbeta\n"})
     assert land(["good"]) == 0
     assert (kept / "tests.log").is_file()
 
