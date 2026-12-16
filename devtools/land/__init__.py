@@ -322,7 +322,19 @@ class Lander:
         )
         green = result.returncode == 0
         say(f"gate {'green' if green else 'RED'} in {time.monotonic() - started:.1f}s")
+        if not green:
+            self.keep_red_logs(sha)
         return green
+
+    def keep_red_logs(self, sha: str) -> None:
+        logs = self.tree / "work" / "gate"
+        if not logs.is_dir():
+            return
+        kept = self.home / "red" / sha[:12]
+        shutil.rmtree(kept, ignore_errors=True)
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(logs, kept)
+        say(f"red gate logs kept in {kept}")
 
     def pushed_green(self, head: str, tips: list[Tip]) -> bool:
         # The head is the exact sha on origin/<branch> (every tip fast-forwarded, nothing added on top), so a record

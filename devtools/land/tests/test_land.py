@@ -27,7 +27,7 @@ set -eu
 stdin=$(cat)
 if [ -n "${LAND_TEST_STDIN:-}" ]; then printf '%s\\n' "$stdin" >> "$LAND_TEST_STDIN"; fi
 if [ -n "${LAND_TEST_RACE:-}" ] && [ -f "$LAND_TEST_RACE" ]; then sh "$LAND_TEST_RACE"; rm -f "$LAND_TEST_RACE"; fi
-if [ -e RED ]; then echo "RED present" >&2; exit 1; fi
+if [ -e RED ]; then mkdir -p work/gate; echo "RED present" > work/gate/tests.log; echo "RED present" >&2; exit 1; fi
 cat uses*.txt | while read -r name; do
   grep -qx "$name" defs.txt || { echo "undefined: $name" >&2; exit 1; }
 done
@@ -145,6 +145,19 @@ def test_red_branch_never_reaches_main(world: World, capsys: pytest.CaptureFixtu
 
     assert world.remote("main") == before
     assert "ejected bad: gate red" in capsys.readouterr().out
+
+
+def test_a_red_gate_keeps_its_logs_past_the_next_landing(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    sha = world.branch("bad", {"RED": "x"})
+
+    assert land(["bad"]) == 1
+
+    kept = Path(sh(["git", "rev-parse", "--git-common-dir"], world.dev)).resolve() / "land" / "red" / sha[:12]
+    assert (kept / "tests.log").read_text() == "RED present\n"
+    assert f"red gate logs kept in {kept}" in capsys.readouterr().out
+    world.branch("good", {"uses.txt": "alpha\n"})
+    assert land(["good"]) == 0
+    assert (kept / "tests.log").is_file()
 
 
 def test_textual_conflict_ejects_that_branch_and_lands_the_rest(
