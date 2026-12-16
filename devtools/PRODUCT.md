@@ -80,6 +80,24 @@ flowchart LR
   A -->|macjob wait| S
 ```
 
+### W3: A finished branch lands without a live Claude process
+
+Starts when David or a session queues finished branches. Ends when each branch is landed, skipped as already landed,
+or marked FAILED with its log, and a device that is not ready was reported once.
+
+```mermaid
+flowchart LR
+  Q([queue file: branch · live eval]) -->|landq install| L[launchd agent · FR-31]
+  L -->|landq run| B[rebase · sync · skip_live check]
+  B -->|code changed| D{device ready?}
+  D -->|no: one WAITING line + notification| D
+  D -->|yes| E[live eval, up to 3 tries]
+  B -->|docs only| P
+  E -->|PASS| P[push · PR · land]
+  E -->|FAILED + log| N([next branch])
+  P --> N
+```
+
 ## Owner inputs
 
 What only David can give, gathered when each FR is workshopped. Each FR's **Owner inputs:** names the numbers it
@@ -741,3 +759,24 @@ in the gate] --> S[(.claude/settings.json)]
 - **Eval:** `macjob/tests/test_macjob.py` (cases `macjob/cases.toml`)
 - **Live eval:** none yet
 - **Source:** David, 2026-12-13 (above)
+
+### FR-31: A queued branch lands without a live Claude process
+
+- **Outcome:** a branch in the landing queue is rebased, live-evaled, pushed, opened as a PR and landed by a launchd agent, not a background job of a Claude process, so the queue survives a Claude exit, a restart and a sleeping session; a device that is not ready is reported once within 60 seconds, and a branch that fails is marked FAILED with its log while the queue moves on.
+- **Workflow:** W3: landq
+- **Substrate:** mac (launchd, the signed-in `gh` and ssh, and the live-eval device are on David's Mac)
+- **Owner inputs:** none
+- **Why:** in groceries a queue ran as a background job of a Claude process; it died with the process and two finished FRs sat unlanded about 9 hours. The Pixel also dropped off USB and the queue waited silently for hours.
+- **Acceptance:**
+  - A queue file gives one entry per branch and ignores comments and blank lines (`test_a_queue_file_gives_one_entry_per_branch_and_ignores_comments_and_blanks`).
+  - A branch whose every changed path matches `skip_live` lands with no live eval and `Live eval: skipped (docs/text/skills/evals only)` in its PR; any other path runs the eval, pushes with `--force-with-lease` and SSH keepalive, and records `Live eval: PASS` (`test_a_branch_changing_only_docs_lands_without_a_live_eval`, `test_a_branch_changing_any_code_path_runs_its_live_eval_and_records_it_in_the_pr`).
+  - A branch already on origin/main is skipped and nothing runs for it (`test_a_branch_already_on_origin_main_is_skipped_and_nothing_runs`).
+  - A device that is not ready is written once to STATUS, the log, stderr and one notification, then polled quietly, and the branch resumes when it is ready (`test_a_device_that_is_not_ready_is_reported_once_then_polled_quietly_and_the_branch_resumes`).
+  - A device that drops during a live eval gets the eval retried, and after 3 tries the branch is FAILED with the log path (`test_a_device_that_drops_during_the_eval_gets_the_eval_retried_and_the_branch_lands`, `test_a_device_that_drops_in_all_three_tries_fails_the_branch_with_its_log_path`).
+  - A branch whose land fails is marked FAILED and the queue lands the next branch (`test_a_branch_whose_land_fails_is_marked_failed_and_the_queue_lands_the_next_branch`).
+  - The launchd agent is `inc.djdk.landq.<repo>` with RunAtLoad, KeepAlive on crash only, and `~/.local/bin` and `/opt/homebrew/bin` on PATH (`test_the_plist_runs_at_load_and_restarts_only_after_a_crash_with_the_tools_on_path`).
+- **Status:** building
+- **PR:** none yet
+- **Eval:** `landq/tests/test_landq.py`
+- **Live eval:** none yet
+- **Source:** David, 2026-12-15: "Run the landing queue under launchd (or similar), not as a background job of this Claude process, so it survives restarts. Have it log loudly when adb loses the device." and 2026-12-16: make device waits fail fast and report once

@@ -1,6 +1,6 @@
 [project]
 name = "devtools"
-version = "0.2.3"
+version = "0.2.4"
 description = "Directives for how to write code, the /goal completion checker, and land."
 requires-python = ">=3.11"
 dependencies = [
@@ -19,6 +19,7 @@ frlint = "frlint:main"
 lease = "lease:main"
 macjob = "macjob:main"
 frgroup = "frgroup:main"
+landq = "landq:main"
 
 [build-system]
 requires = ["uv_build>=0.9,<0.14"]
@@ -26,7 +27,7 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
-module-name = ["land", "autonomy", "safe_async", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "lease", "macjob", "toolversion"]
+module-name = ["land", "autonomy", "safe_async", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "lease", "macjob", "toolversion", "landq"]
 
 [dependency-groups]
 dev = [
@@ -40,7 +41,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["checker/tests", "land/tests", "autonomy/tests", "safe_async/tests", "enforcement/tests", "paved/tests", "policy/tests", "fanout/tests", "preflight/tests", "mirror/tests", "frlint/tests", "frgroup/tests", "permits/tests", "lease/tests", "macjob/tests", "toolversion/tests"]
+testpaths = ["checker/tests", "land/tests", "autonomy/tests", "safe_async/tests", "enforcement/tests", "paved/tests", "policy/tests", "fanout/tests", "preflight/tests", "mirror/tests", "frlint/tests", "frgroup/tests", "permits/tests", "lease/tests", "macjob/tests", "toolversion/tests", "landq/tests"]
 pythonpath = ["."]
 addopts = "-q"
 
@@ -152,7 +153,7 @@ target-version = "py311"
 extend-exclude = ["policy/tests/cases"]
 
 [tool.pyright]
-include = ["gate.py", "checker", "land", "autonomy", "safe_async", "enforcement", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "permits", "lease", "macjob", "toolversion"]
+include = ["gate.py", "checker", "land", "autonomy", "safe_async", "enforcement", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "permits", "lease", "macjob", "toolversion", "landq"]
 exclude = ["safe_async/tests/typefail.py", "policy/tests/cases"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
