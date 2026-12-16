@@ -144,10 +144,21 @@ def product_path(root: Path) -> Path:
     return root / str(settings(root).get("product", "PRODUCT.md"))
 
 
+def git_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=False, env=git_env())
+
+
+def source_commit(root: Path) -> str | None:
+    done = git(root, "rev-parse", "HEAD")
+    return done.stdout.strip() or None if done.returncode == 0 else None
+
+
 def build_id(root: Path) -> str:
-    done = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=False
-    )
+    done = git(root, "rev-parse", "--short=12", "HEAD")
     return done.stdout.strip() or "unknown"
 
 
@@ -404,6 +415,8 @@ def run(
         "error": outcome.error,
         "redacted": cast(dict[str, Json], dict(redactor.counts)),
     }
+    if (commit := source_commit(base)) is not None:
+        document["commit"] = commit
     for key in ("inputs", "reads", "calls", "result", "stdout", "error"):
         document[key] = redactor.value(document[key])
     document["redacted"] = cast(dict[str, Json], dict(redactor.counts))

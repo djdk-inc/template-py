@@ -24,7 +24,7 @@ while read -r _ local_sha remote_ref _; do
 done <<<"$input"
 [ -n "$pushed" ] || [ "$refs" = 0 ] || exit 0
 
-if [ -n "$input" ]; then printf '%s\n' "$input" | "$GATE" "$@"; else "$GATE" "$@" </dev/null; fi
+if [ -n "$input" ]; then printf '%s\n' "$input" | (unset $(git rev-parse --local-env-vars); "$GATE" "$@"); else (unset $(git rev-parse --local-env-vars); "$GATE" "$@" </dev/null); fi
 
 head=$(git rev-parse HEAD)
 [ -z "$(git status --porcelain)" ] || exit 0

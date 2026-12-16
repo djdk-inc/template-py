@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
-from traces.record import FORMAT, Diverged, Outcome, Recorder, execute
+from traces.record import FORMAT, Diverged, Outcome, Recorder, execute, git, project_root, source_commit
 from traces.redact import MAX_DEPTH, PLACEHOLDER, REPLAY_BASE, Json, Redactor, flatten, key_id, trace_key
 
 PASS = "PASS"
@@ -105,6 +105,20 @@ def load(path: Path) -> dict[str, Json] | None:
 def resolve(spec: str) -> Callable[..., object]:
     module, _, name = spec.partition(":")
     return cast(Callable[..., object], getattr(importlib.import_module(module), name))
+
+
+@dataclass
+class Ancestry:
+    root: Path
+    head: str | None
+    known: dict[str, bool] = field(default_factory=lambda: {})
+
+    def contains(self, commit: str) -> bool:
+        if self.head is None:
+            return True
+        if commit not in self.known:
+            self.known[commit] = git(self.root, "merge-base", "--is-ancestor", commit, self.head).returncode == 0
+        return self.known[commit]
 
 
 def polarity_of(trace: dict[str, Json]) -> str:
@@ -214,7 +228,7 @@ def malformed(trace: dict[str, Json]) -> str | None:
         return "error is not text"
     if not isinstance(trace.get("stdout", ""), str):
         return "stdout is not text"
-    for key in ("started", "run", "build"):
+    for key in ("started", "run", "build", "commit"):
         if key in trace and not isinstance(trace[key], str):
             return f"{key} is not text"
     if "redacted" in trace and not isinstance(trace["redacted"], dict):
@@ -232,7 +246,9 @@ def short(value: Json) -> str:
     return text if len(text) <= 160 else text[:159] + "…"
 
 
-def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) -> Result:
+def replay_one(
+    path: Path, current: dict[str, int], commands: dict[str, str], ancestry: Ancestry | None = None
+) -> Result:
     trace = load(path)
     name = path.stem
     if trace is None:
@@ -250,6 +266,10 @@ def replay_one(path: Path, current: dict[str, int], commands: dict[str, str]) ->
         return result
     if (broken := malformed(trace)) is not None:
         result.reason = f"the trace body is malformed: {broken}"
+        return result
+    commit = trace.get("commit")
+    if ancestry is not None and isinstance(commit, str) and commit and not ancestry.contains(commit):
+        result.reason = f"recorded at {commit[:10]}, which this build does not contain (an unmerged branch)"
         return result
     if current and (why := stale(frs, current)) is not None:
         result.status, result.reason = RE_RECORD, why
@@ -329,9 +349,17 @@ def trace_list(trace: dict[str, Json], kind: str) -> list[Json]:
     return entries if isinstance(entries, list) else []
 
 
-def replay(folder: Path, current: dict[str, int], commands: dict[str, str], sample: int | None = None) -> Summary:
+def replay(
+    folder: Path,
+    current: dict[str, int],
+    commands: dict[str, str],
+    sample: int | None = None,
+    root: Path | None = None,
+) -> Summary:
     paths = sorted(p for p in folder.rglob("*.json") if p.is_file()) if folder.is_dir() else []
     corpus = len(paths)
     if sample is not None and corpus > sample:
         paths = sorted(random.SystemRandom().sample(paths, sample))
-    return Summary([replay_one(path, current, commands) for path in paths], corpus)
+    base = root or project_root()
+    ancestry = Ancestry(base, source_commit(base))
+    return Summary([replay_one(path, current, commands, ancestry) for path in paths], corpus)

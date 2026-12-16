@@ -36,7 +36,7 @@ def replay_command(
     if folder is not None and not folder.is_dir():
         sys.stderr.write(f"no traces folder at {folder}\n")
         raise typer.Exit(2)
-    summary = replay(target, fr_versions(product_path(root)), commands_of(root), None if every else sample)
+    summary = replay(target, fr_versions(product_path(root)), commands_of(root), None if every else sample, root)
     lines = [json.dumps(summary.as_json(), indent=1)] if as_json else summary.lines()
     sys.stdout.write("\n".join(lines) + "\n")
     raise typer.Exit(summary.exit_code())

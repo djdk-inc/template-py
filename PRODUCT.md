@@ -230,6 +230,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
   - An unchanged build passes every trace without running a side effect; a changed call fails naming the first divergence.
   - Raising an FR's `**Version:**` turns only its traces into re-record; an unknown format or missing command is not replayable; a fixed failure is changed, not failed.
   - Mining past runs lists each once, replayable or with its reason, redacted the same way.
+  - A trace recorded at a commit this build does not contain (an unmerged branch) is listed not-replayable, never scored; one at an ancestor commit, or with no recorded commit, is scored.
   - By default replay runs a random sample of 2 traces and says how many the folder holds; `--sample N` picks another count and `--all` replays every trace.
 - **Status:** open (partly done: built and gate-green; the eighth blind round found ten gaps, all fixed and tested in e6c88be, not re-judged)
 - **PR:** https://github.com/djdk-inc/template-py/commit/66d3a01e30, https://github.com/djdk-inc/template-py/commit/e6c88bede6

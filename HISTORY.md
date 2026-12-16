@@ -385,3 +385,8 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 ## land runs the gate once (2026-12-15)
 
 - Owner's words: "Land runs the gate once, not a second time inside land." In groceries the second run cost about 7 minutes per landing. `land` now skips its own gate run when the batch head is the exact sha on `origin/<branch>` (every tip fast-forwarded, no cherry-pick, no `land-stacked` or allocation commit) and the pre-push hook's record `<git common dir>/land/gate/<head>` exists; it prints the record and runs nothing. Any other case, and bisection, gates as before. No FR folder yet: the number and its eval come from the workshop (directive 46), not from this change. devtools 0.2.3.
+
+## traces: an unmerged branch's traces are listed, not scored (2026-12-15)
+
+- Groceries' live evals on a feature branch recorded cases into the shared corpus; the next branch's pre-push gate replayed them against code without that branch's changes and went red at least 7 times. Each trace now records the full `commit` it was recorded at; replay lists a trace whose commit is not an ancestor of the build's HEAD as not replayable (`recorded at <sha10>, which this build does not contain (an unmerged branch)`), memoized per commit. Version bumps alone did not catch a behaviour change made without one.
+- Git hooks export `GIT_DIR`, `GIT_INDEX_FILE` and `GIT_WORK_TREE`; a `git -C <tmpdir>` run from inside the gate then hit the real repo and set `core.bare = true` in its `.git/config`. The traces library runs `git` with every `GIT_*` variable stripped, and `scripts/pre-push` clears git's local env vars before it runs the gate.
