@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / ".venv" / "bin"
+USER_BIN = Path.home() / ".local" / "bin"
 DOWNLOADS = ROOT / "work" / "setup"
 MANIFEST = ROOT / "tools" / "binaries.toml"
 
@@ -21,6 +22,7 @@ class Binary:
     asset_url: str
     asset: str
     checksums_url: str
+    dest: Path = BIN
 
 
 def platform_key() -> str:
@@ -40,12 +42,13 @@ def binaries() -> list[Binary]:
         base = str(spec["base"]).format(version=version)
         asset = assets[key].format(version=version)
         checksums = str(spec["checksums"]).format(version=version)
-        found.append(Binary(name, version, f"{base}/{asset}", asset, f"{base}/{checksums}"))
+        dest = USER_BIN if spec.get("dir") == "user" else BIN
+        found.append(Binary(name, version, f"{base}/{asset}", asset, f"{base}/{checksums}", dest))
     return found
 
 
 def installed_version(binary: Binary) -> bool:
-    path = BIN / binary.name
+    path = binary.dest / binary.name
     if not path.exists():
         return False
     result = subprocess.run([str(path), "--version"], capture_output=True, text=True, check=False)
@@ -80,7 +83,8 @@ def install(binary: Binary) -> None:
         source = tar.extractfile(member)
         if source is None:
             raise SystemExit(f"setup: cannot read {binary.name} from {binary.asset}")
-        target = BIN / binary.name
+        binary.dest.mkdir(parents=True, exist_ok=True)
+        target = binary.dest / binary.name
         with target.open("wb") as out:
             shutil.copyfileobj(source, out)
         target.chmod(0o755)
@@ -106,7 +110,7 @@ def run(hooks: bool) -> list[str]:
             lines.append(f"{binary.name} {binary.version}: present")
         else:
             install(binary)
-            lines.append(f"{binary.name} {binary.version}: installed into .venv/bin")
+            lines.append(f"{binary.name} {binary.version}: installed into {binary.dest}")
     if hooks:
         lines.append(install_hooks())
     return lines

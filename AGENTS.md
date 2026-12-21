@@ -51,6 +51,7 @@ What each check enforces is in its failure message.
 ```sh
 uv run --locked python scripts/worktree.py <name>      # branch work/<name> + worktree ../<repo>-worktrees/<name>
 uv sync && uv run --locked python scripts/setup.py     # in the new worktree; SessionStart also runs it
+just build | just test | just release [--bump patch|minor]   # the front door (directive 49): each recipe is one call into uv; `just --list`
 uv run --locked python scripts/gate.py --full          # everything; without --full, only what the diff touches
 git push -u origin HEAD                                # the pre-push gate runs; a green push is ready to land
 land work/a work/b                                     # gate the stacked branches, fast-forward main (optional toolchain)
