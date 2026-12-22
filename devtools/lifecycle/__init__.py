@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from frsetup import inspect_run
+from toolversion import banner
 
 HERE = Path(__file__).resolve().parent
 STAGES = tuple(sorted(path.stem for path in HERE.glob("fr[0-9]*.py")))
@@ -17,6 +18,9 @@ STAGES = tuple(sorted(path.stem for path in HERE.glob("fr[0-9]*.py")))
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if args == ["--version"]:
+        sys.stdout.write(banner("lifecycle") + "\n")
+        return 0
     if len(args) != 1 or args[0] not in STAGES:
         sys.stderr.write(f"usage: lifecycle {'|'.join(STAGES)}\n")
         return 2
