@@ -41,6 +41,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
     folder = tmp_path / "PRODUCT" / "FR-7"
     folder.mkdir(parents=True)
     (folder / "FR_7_CONTRACT.toml").write_text(CONTRACT)
@@ -73,6 +74,15 @@ def test_replay_names_each_command_that_would_prompt_or_be_refused_and_each_poli
         "git push origin main",
         "git tag v1",
     ]
+
+
+def test_a_cloud_session_is_not_asked_to_deny_what_the_policy_lists(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
+    settings = repo / ".claude" / "settings.json"
+    settings.write_text(json.dumps({"permissions": {"allow": ["Bash"]}}))
+    assert run(repo, "replay") == []
 
 
 def test_replay_without_project_settings_fails(repo: Path) -> None:

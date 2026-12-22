@@ -49,7 +49,7 @@ What each check enforces is in its failure message.
 - Tests: each run gets its own `work/test-tmp/<run>` as `TMPDIR` (`tests/conftest.py`); servers bind port 0 or `free_port()` (`tests/conformance/test_ports.py`).
 - Budgets live in `budgets.toml`, each read by a check (`tests/conformance/test_budgets.py`).
 - No Claude Code hooks: `.claude/settings.json` holds permissions, sandbox and env only (the owner removed every hook on 2026-12-13).
-- Permissions (`.claude/settings.json`, `scripts/permits.py`, `tests/conformance/test_permissions.py`): `allow` is plain `Bash`, `Edit` and `Write`; secrets, uploads, force pushes, public repos and history rewrites are denied; new dependencies and settings edits ask. Every deny and ask case in `tests/conformance/permissions.toml` replays to its expected verdict; add a case with every new deny or ask rule.
+- Permissions (`.claude/settings.json`, `scripts/permits.py`, `tests/conformance/test_permissions.py`): `allow` is plain `Bash`, `Edit` and `Write`; the repo file denies nothing, so a disposable cloud session is never stopped. On the Mac, secrets, uploads, force pushes, public repos and history rewrites are denied by `docs/mac-settings.json`, merged into `~/.claude/settings.json` by the owner. Every deny and ask case in `tests/conformance/permissions.toml` replays to its expected verdict; add a case with every new deny or ask rule.
 
 ## Workflow
 

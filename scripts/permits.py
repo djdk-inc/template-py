@@ -7,10 +7,11 @@ import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTINGS = ROOT / ".claude" / "settings.json"
+MAC = ROOT / "docs" / "mac-settings.json"
 CASES = ROOT / "tests" / "conformance" / "permissions.toml"
 USAGE = "usage: scripts/permits.py replay|lint [--settings FILE] [--cases FILE] [--mode manual|auto]"
 
@@ -77,11 +78,15 @@ class Rules:
     deny: tuple[str, ...]
 
 
-def load_rules(settings: Path) -> Rules:
-    data = cast(dict[str, Any], json.loads(settings.read_text(encoding="utf-8")))
-    permissions = cast(dict[str, list[str]], data.get("permissions", {}))
+def load_rules(*settings: Path) -> Rules:
+    found = [
+        cast(dict[str, list[str]], json.loads(path.read_text(encoding="utf-8")).get("permissions", {}))
+        for path in settings
+    ]
     return Rules(
-        tuple(permissions.get("allow", [])), tuple(permissions.get("ask", [])), tuple(permissions.get("deny", []))
+        tuple(rule for one in found for rule in one.get("allow", [])),
+        tuple(rule for one in found for rule in one.get("ask", [])),
+        tuple(rule for one in found for rule in one.get("deny", [])),
     )
 
 
@@ -298,7 +303,8 @@ def main(argv: list[str]) -> int:
     if not argv or argv[0] not in {"replay", "lint"}:
         raise SystemExit(USAGE)
     options = dict(zip(argv[1::2], argv[2::2], strict=False))
-    rules = load_rules(Path(options.get("--settings", SETTINGS)))
+    given = options.get("--settings")
+    rules = load_rules(*([Path(given)] if given else [SETTINGS, MAC]))
     if argv[0] == "lint":
         found = lint(rules)
         sys.stdout.write("".join(f"broad allow rule: {rule}\n" for rule in found) or "lint: no broad allow rule\n")

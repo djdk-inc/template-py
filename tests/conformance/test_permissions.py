@@ -3,14 +3,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.permits import CASES, SETTINGS, Rules, lint, load_cases, load_rules, replay, verdict
+from scripts import permits
+from scripts.permits import CASES, MAC, SETTINGS, Rules, lint, load_cases, load_rules, replay, verdict
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 EMPTY = Rules((), (), ())
 
 
 def test_every_inventoried_step_replays_to_its_expected_verdict_in_both_modes() -> None:
-    outcomes = replay(load_rules(SETTINGS), load_cases(CASES))
+    outcomes = replay(load_rules(SETTINGS, MAC), load_cases(CASES))
     wrong = [
         (o.case.input, o.manual, o.auto) for o in outcomes if (o.manual, o.auto) != (o.case.expect, o.case.expect_auto)
     ]
@@ -45,6 +46,7 @@ def test_deny_beats_allow_inside_compounds_substitutions_and_assignments() -> No
 
 def test_removing_a_deny_rule_turns_a_case_red(tmp_path: Path) -> None:
     settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+    settings["permissions"]["deny"] = json.loads(MAC.read_text(encoding="utf-8"))["permissions"]["deny"]
     settings["permissions"]["deny"].remove("Bash(gh auth token*)")
     weakened = tmp_path / "settings.json"
     weakened.write_text(json.dumps(settings))
@@ -63,7 +65,7 @@ def test_removing_a_deny_rule_turns_a_case_red(tmp_path: Path) -> None:
 
 
 def test_every_deny_and_ask_rule_turns_a_case_red_when_removed() -> None:
-    rules = load_rules(SETTINGS)
+    rules = load_rules(SETTINGS, MAC)
     cases = load_cases(CASES)
     baseline = replay(rules, cases)
     idle: list[str] = []
@@ -74,3 +76,10 @@ def test_every_deny_and_ask_rule_turns_a_case_red_when_removed() -> None:
             if replay(weakened, cases) == baseline:
                 idle.append(rule)
     assert idle == []
+
+
+def test_the_repo_settings_a_cloud_session_reads_stop_nothing() -> None:
+    stopped = (permits.DENY, permits.ASK, permits.PROMPT)
+    outcomes = replay(load_rules(SETTINGS), load_cases(CASES))
+    assert load_rules(SETTINGS).deny == ()
+    assert [o.case.input for o in outcomes if o.auto in stopped] == []

@@ -31,7 +31,7 @@ This repo is a GitHub template repository. It carries the reusable structure of 
 2. Clone it, then run `uv sync && uv run --locked python scripts/setup.py`. That installs every tool into `.venv/bin` and the git hooks, the pre-push gate among them.
    One-time host steps, before the first agent session, so no session stops to ask:
    - If git pushes with a `gh` OAuth token, run `gh auth refresh -h github.com -s workflow`. Without that scope GitHub refuses any push that changes `.github/workflows/`, which is why this template's first workflow commit had to be pushed separately.
-   - Merge your own sandbox defaults into `~/.claude/settings.json` once (network hosts, `gh *` excluded). The repo's `.claude/settings.json` covers the rest.
+   - Merge your own sandbox defaults into `~/.claude/settings.json` once (network hosts, `gh *` excluded). Merge the `permissions.deny` list from `docs/mac-settings.json` there too: the repo's `.claude/settings.json` denies nothing.
 3. Replace every `<placeholder>`: the project name and one-liner above, the name and description in `pyproject.toml`, the copyright holder in `LICENSE`, and the starter sections of `PRODUCT.md`, `HISTORY.md`, and `AGENTS.md`.
 4. Write the first real code in `src/python/` (add `src/ts/` or another language folder only when the project actually gains that language), and the first end-to-end test in `tests/e2e/`.
 5. Commit on a branch and `git push`: the pre-push hook runs the gate (`scripts/gate.py`, see `AGENTS.md`). Never skip it; a pushed, green branch is ready to land.
