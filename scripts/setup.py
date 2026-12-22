@@ -110,7 +110,7 @@ UV_CONFIG_TEXT = f"""keyring-provider = "subprocess"
 [[index]]
 name = "python"
 url = "https://oauth2accesstoken@{AR_HOST}/djdk-inc/python/simple/"
-default = true
+explicit = true
 authenticate = "always"
 """
 
@@ -120,6 +120,7 @@ def artifact_registry_auth(config: Path = UV_CONFIG) -> str:
 
     Installs `keyring` with the Artifact Registry plugin as a uv tool and points uv's user config at it. The config
     holds no secret: the token comes from gcloud at each request.
+    The index is explicit, never default: a default index would replace PyPI for projects that declare no index.
     """
     if sys.platform != "darwin":
         return "uv artifact registry auth: skipped (not macOS)"
@@ -133,6 +134,10 @@ def artifact_registry_auth(config: Path = UV_CONFIG) -> str:
         config.write_text(UV_CONFIG_TEXT, encoding="utf-8")
     elif AR_HOST not in config.read_text(encoding="utf-8"):
         raise SystemExit(f"setup: {config} exists without the {AR_HOST} index; add it from UV_CONFIG_TEXT")
+    elif "default = true" in config.read_text(encoding="utf-8"):
+        config.write_text(
+            config.read_text(encoding="utf-8").replace("default = true", "explicit = true"), encoding="utf-8"
+        )
     return "uv artifact registry auth: configured"
 
 
