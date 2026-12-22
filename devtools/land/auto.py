@@ -354,8 +354,13 @@ def clean_worktree(path: Path) -> str | None:
     return None
 
 
-def cleanup(lander: Lander, branch: str, tip: str, head: str) -> list[str]:
-    """After a verified landing: remove only what belongs to this workstream. Never a dirty worktree."""
+def inside(path: Path, here: Path) -> bool:
+    return here == path or path in here.parents
+
+
+def cleanup(lander: Lander, branch: str, tip: str, head: str, here: Path | None = None) -> list[str]:
+    """After a verified landing: remove only what belongs to this workstream. Never a dirty worktree, never the one
+    `here` stands in. A remote delete the server refuses (a git proxy's 403) is a warning, not a failure."""
     actions: list[str] = []
     cwd = lander.tree  # the workstream's own worktree may be about to go, and the process may be standing in it
     ref = f"refs/heads/{branch}"
@@ -366,6 +371,10 @@ def cleanup(lander: Lander, branch: str, tip: str, head: str) -> list[str]:
             continue
         if index == 0:
             actions.append(f"kept {path}: it is the main checkout, so {branch} stays checked out there")
+            keep_branch = True
+            continue
+        if here is not None and inside(path.resolve(), here.resolve()):
+            actions.append(f"kept worktree {path} and branch {branch}: it is the current directory")
             keep_branch = True
             continue
         reason = clean_worktree(path)
@@ -408,7 +417,7 @@ def cleanup(lander: Lander, branch: str, tip: str, head: str) -> list[str]:
         if deleted.returncode == 0:
             actions.append(f"deleted {lander.remote}/{branch}")
         else:
-            actions.append(f"kept {lander.remote}/{branch}: {deleted.stderr.strip()}")
+            actions.append(f"warning: kept {lander.remote}/{branch}, delete refused: {deleted.stderr.strip()}")
     elif remote:
         actions.append(f"kept {lander.remote}/{branch}: it moved to {remote[0][:10]} after landing")
     for sha in {tip, head}:

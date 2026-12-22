@@ -19,6 +19,9 @@ A repo may add an executable `land-stacked` hook beside its pre-push hook: it ru
 each branch is stacked (argument: the branch), may commit there (in-flight allocates FR numbers this way, so two
 landings never claim the same number), and a failing hook ejects that branch. Its commits are gated and land with it.
 
+After a landing, each landed branch is deleted locally and on the remote (a refused remote delete is a warning), and its
+worktree is removed if clean and not the current directory. `--keep` skips this.
+
 `land --auto` lands one workstream with no human step when its gate record, /goal check and evidence all hold,
 then cleans up after it (land/auto.py). `land --record` writes the evidence record.
 """
@@ -125,6 +128,7 @@ class Lander:
         self.verify: Callable[[str], str | None] | None = None
         self.ejected: list[tuple[str, str]] = []
         self.landed: tuple[str, str, list[Tip]] | None = None  # (base, head, tips) once main moved
+        self.sources: dict[str, str] = {}  # branch -> the pushed sha it was taken from
 
     def _default_branch(self) -> str:
         head = git(["symbolic-ref", "--quiet", f"refs/remotes/{self.remote}/HEAD"], self.root, check=False)
@@ -184,6 +188,7 @@ class Lander:
         sha = remote_sha or local_sha
         if sha is None:
             raise Abort("no such branch locally or on the remote")
+        self.sources[branch] = sha
         return sha
 
     def _is_ancestor(self, older: str, newer: str) -> bool:
@@ -518,6 +523,23 @@ def fan_out(lander: Lander) -> None:
         sys.stderr.write(f"land: fanout failed with exit {result.returncode} (the landing stands)\n")
 
 
+def tidy(lander: Lander) -> None:
+    """After a landing: delete each landed branch locally and on the remote, and its worktree if clean and not here."""
+    from land import auto
+
+    assert lander.landed is not None
+    head = lander.landed[1]
+    for tip in lander.landed[2]:
+        source = lander.sources.get(tip.branch)
+        if source is None:
+            continue
+        try:
+            for action in auto.cleanup(lander, tip.branch, source, head, Path.cwd()):
+                say(f"cleanup: {action}")
+        except Abort as error:
+            say(f"warning: cleanup of {tip.branch} failed (the landing stands): {error}")
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     proof: list[str] = []
@@ -530,6 +552,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--remote", default="origin")
     parser.add_argument("--main", help="target branch (default: the remote's HEAD, else main)")
     parser.add_argument("--dry-run", action="store_true", help="stack and gate, push nothing")
+    parser.add_argument(
+        "--keep", action="store_true", help="after landing, keep the branch, its remote branch and worktree"
+    )
     parser.add_argument(
         "--auto",
         action="store_true",
@@ -562,6 +587,8 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             lander.release()
         if lander.landed is not None:
+            if not args.auto and not args.keep:
+                tidy(lander)
             fan_out(lander)
         return code
     except Abort as error:

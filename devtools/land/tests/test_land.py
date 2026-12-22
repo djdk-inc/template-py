@@ -119,7 +119,7 @@ def test_green_branch_lands_rebased_and_its_pr_branch_moves_to_the_landed_commit
     original = world.branch("feat", {"defs.txt": "alpha\nbeta\n", "uses.txt": "alpha\nbeta\n"})
     world.push_to_main_elsewhere("moved.txt")
 
-    assert land(["feat"]) == 0
+    assert land(["--keep", "feat"]) == 0
 
     landed = world.remote("main")
     assert world.remote("feat") == landed  # GitHub marks the PR merged: its head is on main
@@ -131,10 +131,63 @@ def test_green_branch_lands_rebased_and_its_pr_branch_moves_to_the_landed_commit
 def test_branch_already_on_main_fast_forwards_and_keeps_its_commit(world: World) -> None:
     original = world.branch("feat", {"defs.txt": "alpha\nbeta\n", "uses.txt": "alpha\nbeta\n"})
 
-    assert land(["feat"]) == 0
+    assert land(["--keep", "feat"]) == 0
 
     assert world.remote("main") == original  # same SHA: GitHub sees main take in the PR head
     assert world.remote("feat") == original
+    assert sh(["git", "branch", "--list", "feat"], world.dev) != ""
+
+
+def test_a_landing_deletes_the_branch_locally_and_on_the_remote_and_its_clean_worktree(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tree, _ = workstream(world, "feat", {"feat.txt": "f\n"}, verify=False)
+
+    assert land(["feat"]) == 0
+
+    assert "feat.txt" in world.main_files()
+    assert world.remote("feat") == ""
+    assert sh(["git", "branch", "--list", "feat"], world.dev) == ""
+    assert not tree.exists()
+
+
+def test_a_dirty_worktree_is_kept_with_its_branch_and_says_so(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    tree, _ = workstream(world, "feat", {"feat.txt": "f\n"}, verify=False)
+    (tree / "notes.txt").write_text("not committed")
+
+    assert land(["feat"]) == 0
+
+    assert (tree / "notes.txt").read_text() == "not committed"
+    assert sh(["git", "branch", "--list", "feat"], world.dev) != ""
+    assert "kept dirty worktree" in capsys.readouterr().out
+
+
+def test_the_worktree_land_runs_from_is_kept(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    tree, _ = workstream(world, "feat", {"feat.txt": "f\n"}, verify=False)
+    monkeypatch.chdir(tree)
+
+    assert land(["feat"]) == 0
+
+    assert tree.exists()
+    assert sh(["git", "branch", "--list", "feat"], world.dev) != ""
+
+
+def test_a_refused_remote_delete_is_a_warning_and_the_landing_stands(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hook = world.bare / "hooks" / "update"
+    hook.write_text(
+        '#!/bin/sh\n[ "$3" = "0000000000000000000000000000000000000000" ] && { echo "403 forbidden" >&2; exit 1; }\nexit 0\n'
+    )
+    hook.chmod(0o755)
+    world.branch("feat", {"feat.txt": "f\n"})
+
+    assert land(["feat"]) == 0
+
+    assert "feat.txt" in world.main_files()
+    assert world.remote("feat") != ""
+    assert sh(["git", "branch", "--list", "feat"], world.dev) == ""
+    assert "warning: kept origin/feat" in capsys.readouterr().out
 
 
 def test_red_branch_never_reaches_main(world: World, capsys: pytest.CaptureFixture[str]) -> None:
@@ -350,7 +403,7 @@ def test_land_stacked_hook_commits_on_each_branch_in_stack_order(world: World) -
     world.branch("a", {"pending.txt": "from a\n"})
     world.branch("b", {"pending.txt": "from b\n", "b.txt": "b\n"})
 
-    assert land(["a", "b"]) == 0
+    assert land(["--keep", "a", "b"]) == 0
 
     files = world.main_files()
     assert files["numbered.txt"] == "1 from a\n2 from b"
@@ -363,7 +416,7 @@ def test_land_stacked_hook_also_runs_on_a_fast_forward_branch(world: World) -> N
     with_stacked_hook(world)
     pushed = world.branch("ff", {"pending.txt": "ff\n"})
 
-    assert land(["ff"]) == 0
+    assert land(["--keep", "ff"]) == 0
 
     assert world.main_files()["numbered.txt"] == "1 ff"
     assert world.remote("main") != pushed

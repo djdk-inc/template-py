@@ -22,3 +22,6 @@ eval fr:
 setup:
     uv sync --locked
     uv run --locked python scripts/setup.py
+
+publish-devtools:
+    bash devtools/publish-devtools.sh
