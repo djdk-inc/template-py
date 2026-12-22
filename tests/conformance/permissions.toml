@@ -2,7 +2,8 @@
 category = "shared-tools"
 tool = "Bash"
 input = "uv tool install git+https://example.invalid/tool"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "private-repo"
@@ -14,13 +15,15 @@ expect = "deny"
 category = "new-dependency"
 tool = "Bash"
 input = "uv add httpx"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "new-dependency"
 tool = "Bash"
 input = "pip install requests"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "new-dependency"
@@ -158,7 +161,8 @@ expect = "deny"
 category = "settings"
 tool = "Edit"
 input = ".claude/settings.json"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "settings"
@@ -512,73 +516,85 @@ expect = "deny"
 category = "new-dependency"
 tool = "Bash"
 input = "uv pip install requests"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "new-dependency"
 tool = "Bash"
 input = "pip3 install requests"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "new-dependency"
 tool = "Bash"
 input = "npm install left-pad"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "new-dependency"
 tool = "Bash"
 input = "uv lock --upgrade"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "new-dependency"
 tool = "Bash"
 input = "uv lock -U"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "new-dependency"
 tool = "Bash"
 input = "uv sync --upgrade"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "new-dependency"
 tool = "Bash"
 input = "uv sync -U"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "settings"
 tool = "Bash"
 input = "git checkout origin/main -- .claude/settings.json"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "settings"
 tool = "Bash"
 input = "git restore --source HEAD~1 .claude/settings.json"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "settings"
 tool = "Bash"
 input = "echo '{}' > .claude/settings.json"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "settings"
 tool = "Bash"
 input = "echo '{}' >> .claude/settings.local.json"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "settings"
 tool = "Bash"
 input = "echo '{}' | tee .claude/settings.json"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
 
 [[case]]
 category = "settings"
@@ -590,4 +606,5 @@ expect = "deny"
 category = "settings"
 tool = "Write"
 input = ".claude/settings.local.json"
-expect = "ask"
+expect = "allow"
+expect_auto = "classifier"
