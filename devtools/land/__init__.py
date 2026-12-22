@@ -315,12 +315,20 @@ class Lander:
         config = ["-c", f"core.hooksPath={self.hooks_path}"] if self.hooks_path else []
         say(f"gate on {sha[:10]} (base {base[:10]})")
         started = time.monotonic()
+        args = [self.remote, self.url, *(["--force"] if "lefthook" in hook.read_text(errors="replace") else [])]
         result = subprocess.run(
-            ["git", *config, "hook", "run", f"--to-stdin={stdin}", "pre-push", "--", self.remote, self.url],
+            ["git", *config, "hook", "run", f"--to-stdin={stdin}", "pre-push", "--", *args],
             cwd=self.tree,
             check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
         )
+        print(result.stdout, end="")
         green = result.returncode == 0
+        if green and NOTHING_RAN.search(result.stdout):
+            say("gate ran nothing (lefthook skipped every job): a gate that does no work is not a pass")
+            green = False
         say(f"gate {'green' if green else 'RED'} in {time.monotonic() - started:.1f}s")
         if not green:
             self.keep_red_logs(sha)
@@ -470,6 +478,7 @@ class Lander:
 # Directive 29: every landing starts the FRs it made ready. Its report goes to stderr (land --auto's last stdout
 # line stays LANDED <sha>), and a fanout failure is reported, never undoes the landing.
 GATE_BRANCH = "land-gate"
+NOTHING_RAN = re.compile(r"no matching push files", re.I)
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 FANOUT = [sys.executable, "-m", "fanout"]
 FANOUT_TIMEOUT = 600

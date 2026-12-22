@@ -697,3 +697,48 @@ def test_a_landing_publishes_its_gate_record_as_a_branch_commit(world: World) ->
     head = world.remote("main")
     subjects = sh(["git", "--git-dir", str(world.bare), "log", "--format=%s", "land-gate"], world.root).splitlines()
     assert any(line.startswith(f"land gate green: {head} on ") for line in subjects)
+
+
+LEFTHOOK_SKIPS = """#!/bin/sh
+# stand-in that names lefthook: every job skipped, exit 0
+cat >/dev/null
+echo "  o gate - no matching push files"
+exit 0
+"""
+
+LEFTHOOK_RECORDS_ARGS = """#!/bin/sh
+# stand-in that names lefthook: records the arguments it was run with
+cat >/dev/null
+echo "$@" >> "$LAND_TEST_ARGS"
+"""
+
+
+def install_hook(world: World, body: str) -> None:
+    sh(["git", "switch", "-q", "main"], world.dev)
+    world.write({".githooks/pre-push": body})
+    (world.dev / ".githooks/pre-push").chmod(0o755)
+    sh(["git", "add", "-A"], world.dev)
+    sh(["git", "commit", "-qm", "swap the pre-push hook"], world.dev)
+    sh(["git", "push", "-q", "--no-verify", "origin", "HEAD:main"], world.dev)
+
+
+def test_a_gate_that_ran_nothing_is_not_a_pass(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    install_hook(world, LEFTHOOK_SKIPS)
+    world.branch("feat", {"feat.txt": "f\n"})
+    before = world.remote("main")
+
+    land(["feat"])
+
+    assert world.remote("main") == before
+    assert "ran nothing" in capsys.readouterr().out
+
+
+def test_a_lefthook_hook_is_forced_to_run_in_the_scratch_tree(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    install_hook(world, LEFTHOOK_RECORDS_ARGS)
+    world.branch("feat", {"feat.txt": "f\n"})
+    args = world.root / "args.txt"
+    monkeypatch.setenv("LAND_TEST_ARGS", str(args))
+
+    land(["feat"])
+
+    assert "--force" in args.read_text()
