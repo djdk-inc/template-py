@@ -42,6 +42,12 @@ name = "gate"
 use_stdin = true
 run = "unset $(git rev-parse --local-env-vars); scripts/pre-push"
 
+[post-commit]
+
+[[post-commit.jobs]]
+name = "push-fr-branch"
+run = "unset $(git rev-parse --local-env-vars); case $(git symbolic-ref --short -q HEAD) in work/fr-*) git push -u origin HEAD || echo 'push-fr-branch: push refused; the next commit retries' >&2;; esac"
+
 [post-merge]
 
 [[post-merge.jobs]]

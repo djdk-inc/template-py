@@ -33,16 +33,15 @@ def epoch(stamp: str) -> int:
 
 def push_times(repo: str, branch: str) -> list[int]:
     ran = subprocess.run(
-        ["gh", "api", f"repos/{repo}/events?per_page=100"], capture_output=True, text=True, check=False, timeout=120
+        ["gh", "api", f"repos/{repo}/activity?ref=refs/heads/{branch}&per_page=100"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
     )
     if ran.returncode != 0:
         return []
-    events = json.loads(ran.stdout)
-    return sorted(
-        epoch(event["created_at"])
-        for event in events
-        if event["type"] == "PushEvent" and event["payload"]["ref"] == f"refs/heads/{branch}"
-    )
+    return sorted(epoch(row["timestamp"]) for row in json.loads(ran.stdout) if row["activity_type"] == "push")
 
 
 @app.command()
