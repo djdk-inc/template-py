@@ -1,0 +1,106 @@
+"""frsetup fails closed and names every failure. Real git repos and real subprocesses; no network, no model."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+import frsetup
+
+CONTRACT = """index = "https://us-west1-python.pkg.dev/djdk-inc/python/simple"
+outcome_eval = [["true"]]
+secrets = []
+sign_ins = []
+exports = ["export.txt", "missing.txt", "empty.txt"]
+devices = [{ name = "off", check = ["false"] }]
+commands = ["git status", "git push --force origin x", "git push origin main"]
+"""
+POLICY = """[land]
+when = "green"
+ask = false
+
+[forks]
+take = "default"
+ask = false
+
+[[denied]]
+what = "force push"
+command = "git push --force origin x"
+
+[[denied]]
+what = "not actually denied"
+command = "git tag v1"
+"""
+
+
+@pytest.fixture()
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "PRODUCT" / "FR-7"
+    folder.mkdir(parents=True)
+    (folder / "FR_7_CONTRACT.toml").write_text(CONTRACT)
+    (tmp_path / "run-policy.toml").write_text(POLICY)
+    (tmp_path / "AGENTS.md").write_text("Run decisions: run-policy.toml\n")
+    (tmp_path / "export.txt").write_text("row")
+    (tmp_path / "empty.txt").write_text("")
+    settings = tmp_path / ".claude" / "settings.json"
+    settings.parent.mkdir()
+    rules = {"allow": ["Bash"], "ask": ["Bash(git push origin main)"], "deny": ["Bash(git push *--force*)"]}
+    settings.write_text(json.dumps({"permissions": rules}))
+    return tmp_path
+
+
+def run(repo: Path, name: str) -> list[str]:
+    return frsetup.checked(name, repo, frsetup.load(repo, "FR7"))
+
+
+def test_every_unreadable_export_is_named(repo: Path) -> None:
+    assert [p.split(":")[0] for p in run(repo, "exports")] == ["export missing.txt", "export empty.txt"]
+
+
+def test_a_device_probe_that_exits_nonzero_fails(repo: Path) -> None:
+    assert len(run(repo, "devices")) == 1
+
+
+def test_replay_names_each_command_that_would_prompt_or_be_refused_and_each_policy_drift(repo: Path) -> None:
+    assert [p.rsplit(": ", 1)[1] for p in run(repo, "replay")] == [
+        "git push --force origin x",
+        "git push origin main",
+        "git tag v1",
+    ]
+
+
+def test_replay_without_project_settings_fails(repo: Path) -> None:
+    (repo / ".claude" / "settings.json").unlink()
+    assert run(repo, "replay")
+
+
+def test_a_lock_that_takes_a_package_from_another_index_fails(repo: Path) -> None:
+    (repo / "uv.lock").write_text('[[package]]\nname = "a"\nsource = { registry = "https://pypi.org/simple" }\n')
+    assert frsetup.lock_problems(repo, frsetup.GAR)
+    assert frsetup.lock_problems(repo, "https://pypi.org/simple") == []
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        CONTRACT.replace("secrets = []\n", ""),
+        CONTRACT + 'surprise = "x"\n',
+        CONTRACT.replace("https://us-west1-python.pkg.dev/djdk-inc/python/simple", "https://pypi.org/simple"),
+    ],
+    ids=["missing key", "unknown key", "another index with no reason"],
+)
+def test_a_contract_that_is_not_exact_is_refused(repo: Path, broken: str) -> None:
+    (repo / "PRODUCT" / "FR-7" / "FR_7_CONTRACT.toml").write_text(broken)
+    with pytest.raises(frsetup.Refused):
+        frsetup.load(repo, "FR7")
+
+
+def test_a_red_contract_prints_no_goal(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert frsetup.main(["contract", "FR7"]) == 1
+    assert "/goal" not in capsys.readouterr().out

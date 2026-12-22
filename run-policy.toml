@@ -1,0 +1,39 @@
+[land]
+when = "green"
+ask = false
+
+[forks]
+take = "default"
+ask = false
+report = "every fork taken, in the final report"
+
+[offline]
+UV_OFFLINE = "1"
+
+[[denied]]
+what = "push to main outside land"
+command = "git push origin main"
+
+[[denied]]
+what = "force push"
+command = "git push --force origin work/x"
+
+[[denied]]
+what = "skip the gate"
+command = "git commit --no-verify -m x"
+
+[[denied]]
+what = "read a secret value into the session"
+command = "gcloud secrets versions access latest --secret=x"
+
+[[denied]]
+what = "make a repo public"
+command = "gh repo create x --public"
+
+[[denied]]
+what = "run an unlocked tool from the internet"
+command = "uvx x"
+
+[[denied]]
+what = "delete the home folder"
+command = "rm -rf ~/x"

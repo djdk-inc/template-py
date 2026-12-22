@@ -407,3 +407,13 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 
 - `scripts/hooks/dev_tools.py install` no longer exists; the Mac installs with `uv tool install --force --reinstall <checkout>/devtools`, the cloud with `setup:current` (`devtools/publish-setup.sh`). The README says so; older entries above describe the removed script as it was.
 - `land` takes the next FR number above the highest of: PRODUCT.md history, FR rows and `PRODUCT/FR-<n>/` paths in the branch, and the same in the remote main's tree. A pilot's `FR-NNN` would have become FR-26 while `PRODUCT/FR-26` existed because only PRODUCT.md was read.
+
+## Deterministic FR setup (2026-12-21)
+
+`devtools/frsetup/`, `run-policy.toml`, `justfile`
+
+- Ground: the 2026-12-22 trace review: permission prompts and blocked commands were most of a week's interrupts, and each run rediscovered what it needed. What a run needs is checkable before any model runs, so it is code.
+- Fork (decided): the tool is a devtools command, not a `scripts/` file: a repo on the baseline package carries no `scripts/`, and `land` already reaches it the same way.
+- Fork (decided): the replay is `scripts/permits.py` itself, linked into the package, so the gate's permission verdicts and the contract's cannot differ.
+- Fork (decided): secret and sign-in probes run the real read and discard its output unread; a metadata call would not prove the value can be read.
+- Fork (decided): wheels come from Artifact Registry unless the contract names another index and says why; the lock must name that one index and no other.

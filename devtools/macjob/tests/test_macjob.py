@@ -174,14 +174,9 @@ def test_a_job_runs_once_on_the_mac_and_its_answer_reaches_the_requester(tmp_pat
 def test_a_device_the_entry_does_not_allow_is_refused(tmp_path: Path) -> None:
     w = World(tmp_path)
     ident = w.plant(job("wrong-device", device="chrome"))
-    sh(
-        [
-            "sed",
-            "-i",
-            's/devices = \\["compute", "pixel"\\]/devices = ["compute", "pixel", "chrome"]/',
-            str(tmp_path / "worker.toml"),
-        ],
-        tmp_path,
+    config = tmp_path / "worker.toml"
+    config.write_text(
+        config.read_text().replace('devices = ["compute", "pixel"]', 'devices = ["compute", "pixel", "chrome"]')
     )
     w.macjob("worker", "--once")
     code, found = w.answer(ident)

@@ -28,6 +28,11 @@ The agent brief for this repo. Rules that code can check live in code; this file
 
 - Before an FR's cleanup deletes anything, run `uv run --frozen python scripts/fr_run.py cleanup`; it prints the `FR-RUN` lines (PRODUCT tree, intermediates) that the FR30 eval reads from the session transcript. `scripts/setup.py` prints the `FR-RUN start` line on a `work/fr-` branch.
 
+## A run's decisions and setup
+
+- `run-policy.toml` pre-answers a run's decisions: land on green without asking, take the default at a fork, and what is denied. Follow it; do not ask what it already answers.
+- Before an FR's run, `just contract FR<n>` (no model call) prints the run's `/goal` line only when everything the run needs is there; `just eval FR<n>` is what that goal waits for. An FR folder holds `FR_<n>_CONTRACT.toml` and `FR_<n>_SETUP_EVAL.py` beside its outcome eval (`devtools/README.md` → frsetup, the shared toolchain's).
+
 ## Checked rules
 
 What each check enforces is in its failure message.

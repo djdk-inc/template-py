@@ -307,7 +307,9 @@ def test_a_checkout_on_baseline_is_set_up_and_checked_and_one_that_fails_is_name
     fake.mkdir()
     (fake / "uv").write_text("#!/bin/sh\ncase \"$*\" in *'tool install'*baseline*) exit 0;; esac\nexit 0\n")
     (fake / "uv").chmod(0o755)
-    (fake / "baseline").write_text('#!/bin/sh\n[ "$1" = setup ] && exit 0\n[ "$(basename "$PWD")" = bad ] && exit 1\nexit 0\n')
+    (fake / "baseline").write_text(
+        '#!/bin/sh\n[ "$1" = setup ] && exit 0\n[ "$(basename "$PWD")" = bad ] && exit 1\nexit 0\n'
+    )
     (fake / "baseline").chmod(0o755)
     (fake / "preflight").write_text("#!/bin/sh\necho 'preflight: PASS, 1 checks green'\n")
     (fake / "preflight").chmod(0o755)

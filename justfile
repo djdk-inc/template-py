@@ -13,6 +13,12 @@ gate:
 release *args:
     uv run --locked python scripts/release.py {{args}}
 
+contract fr:
+    frsetup contract {{fr}}
+
+eval fr:
+    frsetup eval {{fr}}
+
 setup:
     uv sync --locked
     uv run --locked python scripts/setup.py

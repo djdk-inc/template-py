@@ -486,7 +486,7 @@ class Lander:
 # Directive 29: every landing starts the FRs it made ready. Its report goes to stderr (land --auto's last stdout
 # line stays LANDED <sha>), and a fanout failure is reported, never undoes the landing.
 GATE_BRANCH = "land-gate"
-NOTHING_RAN = re.compile(r"no matching push files", re.I)
+NOTHING_RAN = re.compile(r"no matching push files", re.IGNORECASE)
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 FANOUT = [sys.executable, "-m", "fanout"]
 FANOUT_TIMEOUT = 600
