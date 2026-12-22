@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+import functools
+import http.server
 import json
+import os
+import shutil
 import subprocess
+import threading
+import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -114,3 +121,48 @@ def test_a_contract_that_is_not_exact_is_refused(repo: Path, broken: str) -> Non
 def test_a_red_contract_prints_no_goal(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert frsetup.main(["contract", "FR7"]) == 1
     assert "/goal" not in capsys.readouterr().out
+
+
+@pytest.fixture()
+def index(tmp_path: Path) -> Iterator[str]:
+    """A one-package simple index on loopback, so a wheel really is downloaded and cached."""
+    site = tmp_path / "site"
+    wheel = site / "files" / "leaf-1.0-py3-none-any.whl"
+    wheel.parent.mkdir(parents=True)
+    meta = {
+        "leaf/__init__.py": "",
+        "leaf-1.0.dist-info/METADATA": "Metadata-Version: 2.1\nName: leaf\nVersion: 1.0\n",
+        "leaf-1.0.dist-info/WHEEL": "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        "leaf-1.0.dist-info/RECORD": "",
+    }
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for name, text in meta.items():
+            archive.writestr(name, text)
+    page = site / "simple" / "leaf" / "index.html"
+    page.parent.mkdir(parents=True)
+    page.write_text(f'<a href="/files/{wheel.name}">{wheel.name}</a>')
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(site))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}/simple"
+    server.shutdown()
+
+
+def test_the_prefetch_refills_a_cache_that_lost_a_wheel_the_venv_still_holds(
+    tmp_path: Path, index: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "pyproject.toml").write_text(
+        '[project]\nname = "p"\nversion = "1"\nrequires-python = ">=3.12"\ndependencies = ["leaf"]\n'
+        f'[[tool.uv.index]]\nurl = "{index}"\ndefault = true\n'
+    )
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.delenv("UV_OFFLINE", raising=False)
+    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
+    monkeypatch.setattr(frsetup, "inspect_sync", lambda: ["true"])
+    subprocess.run(["uv", "sync"], cwd=root, check=True, capture_output=True)
+    shutil.rmtree(tmp_path / "cache")
+    assert frsetup.prefetch(root) == []
+    offline = {**os.environ, "UV_OFFLINE": "1", "UV_PROJECT_ENVIRONMENT": str(tmp_path / "fresh")}
+    assert subprocess.run([*frsetup.SYNC], cwd=root, env=offline, capture_output=True).returncode == 0

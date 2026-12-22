@@ -128,13 +128,14 @@ def load(root: Path, fr: str) -> Contract:
     )
 
 
-def quiet(argv: Sequence[str], cwd: Path) -> str:
+def quiet(argv: Sequence[str], cwd: Path, env: Mapping[str, str] | None = None) -> str:
     """Exit status only: stdout is discarded unread, because a probe's output may be a credential."""
     try:
         done = subprocess.run(
             argv,
             check=False,
             cwd=cwd,
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
@@ -206,8 +207,17 @@ def inspect_run(*args: str) -> list[str]:
     return ["uv", "run", "--locked", *KEYRING, "--script", str(RUNNER), *args]
 
 
+def fresh_env(root: Path, scratch: str) -> dict[str, str]:
+    """A new, empty environment on the repo's own Python: syncing it takes every wheel from the index or the cache."""
+    python = (root / ".venv" / "bin" / "python").resolve()
+    return {**os.environ, "UV_PROJECT_ENVIRONMENT": str(Path(scratch) / "venv"), "UV_PYTHON": str(python)}
+
+
 def prefetch(root: Path) -> list[str]:
-    return [p for command in (SYNC, inspect_sync()) if (p := quiet(command, root))]
+    """Syncs an empty environment: syncing .venv downloads nothing it already holds, even once the cache lost it."""
+    with tempfile.TemporaryDirectory(prefix="frsetup-") as scratch:
+        runs = ((SYNC, fresh_env(root, scratch)), (inspect_sync(), None))
+        return [p for command, env in runs if (p := quiet(command, root, env))]
 
 
 def check_wheels(root: Path, contract: Contract) -> list[str]:
@@ -218,7 +228,7 @@ def check_wheels(root: Path, contract: Contract) -> list[str]:
         return [*problems, "no .venv: the prefetch did not run"]
     with tempfile.TemporaryDirectory(prefix="frsetup-") as scratch:
         offline = {**os.environ, "UV_OFFLINE": "1"}
-        fresh = {**offline, "UV_PROJECT_ENVIRONMENT": str(Path(scratch) / "venv"), "UV_PYTHON": str(python.resolve())}
+        fresh = {**fresh_env(root, scratch), "UV_OFFLINE": "1"}
         for what, command, env in (("uv sync", list(SYNC), fresh), ("inspect-ai sync", inspect_sync(), offline)):
             done = subprocess.run(command, check=False, cwd=root, env=env, capture_output=True, text=True)
             if done.returncode:

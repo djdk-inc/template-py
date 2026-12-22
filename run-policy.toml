@@ -36,4 +36,4 @@ command = "uvx ruff==0.17.6"
 
 [[denied]]
 what = "delete the home folder"
-command = "rm -rf ~/x"
+command = "rm -rf ~"

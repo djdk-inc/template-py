@@ -11,6 +11,13 @@ HOW TO USE THIS FILE
 - Facts only: no release notes, no test reports — those live elsewhere.
 -->
 
+## 2026-12-21 — frsetup prefetches into an empty environment (devtools 0.2.8)
+
+The prefetch synced `.venv`, which downloads nothing it already holds, so a wheel the cache had lost since (FR20's
+mypy, after a cache cleanup) turned the offline proof red. It now syncs a throwaway environment. The same pass
+corrected the run policy's "delete the home folder" example to `rm -rf ~`: the deny rules refuse the home folder
+itself, not every path under it.
+
 ## Setup tools answer `--version` (2026-12-14)
 `devtools/toolversion/`, `devtools/{preflight,land,fanout,lease,macjob}/__init__.py`. preflight probes every tool it needs with `<tool> --version` (`version_tuple`), and the setup script and the coordinator probe the same way, but none of the five setup tools had the flag: argparse refused it with exit 2, and lease and macjob (required subcommand) never reached a parser result at all. Each parser now registers `--version`, which prints `<tool> <devtools version>` and exits 0; the version is the installed distribution's, else this tree's `pyproject.toml`, from one helper so the five cannot drift. `toolversion/tests/test_version.py` runs each tool's real CLI and reads the version from `pyproject.toml`, and fails when a new console script is neither covered nor named as out of scope.
 
