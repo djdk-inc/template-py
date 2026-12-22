@@ -742,3 +742,29 @@ def test_a_lefthook_hook_is_forced_to_run_in_the_scratch_tree(world: World, monk
     land(["feat"])
 
     assert "--force" in args.read_text()
+
+
+def test_fr_allocation_skips_numbers_that_exist_as_product_directories(world: World) -> None:
+    # Trace kind land-allocated-colliding-fr-number: PRODUCT.md listed FR-1..FR-2 but PRODUCT/FR-5/ existed.
+    world.branch("seed", {"PRODUCT.md": PRODUCT, "PRODUCT/FR-5/PROJECT.md": "five\n"})
+    assert land(["seed"]) == 0
+    world.branch("feature", {"PRODUCT.md": PRODUCT + "| FR-NNN | next |\n"})
+
+    assert land(["feature"]) == 0
+
+    assert "| FR-6 | next |" in world.main_files()["PRODUCT.md"]
+
+
+def test_fr_allocation_skips_numbers_main_gained_while_the_branch_waited(world: World) -> None:
+    world.branch("old", {"PRODUCT.md": PRODUCT + "| FR-NNN | next |\n"})
+    other = world.root / "other-fr"
+    sh(["git", "clone", "-q", str(world.bare), str(other)], world.root)
+    (other / "PRODUCT/FR-9").mkdir(parents=True)
+    (other / "PRODUCT/FR-9/PROJECT.md").write_text("nine\n")
+    sh(["git", "add", "-A"], other)
+    sh(["git", "commit", "-qm", "nine"], other)
+    sh(["git", "push", "-q", "--no-verify", "origin", "HEAD:main"], other)
+
+    assert land(["old"]) == 0
+
+    assert "| FR-10 | next |" in world.main_files()["PRODUCT.md"]

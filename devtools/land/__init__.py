@@ -277,7 +277,15 @@ class Lander:
         # A number once used stays retired (directive 16): the highest FR row ever in PRODUCT.md's history counts.
         history = git(["log", "-p", "--format=", head, "--", PRODUCT], self.tree, check=False)
         rows = re.finditer(r"^[+-][ \t#>*|+-]*FR-(\d+)\b", history, re.MULTILINE)
-        return max((int(m.group(1)) for m in rows), default=0)
+        used = [int(m.group(1)) for m in rows]
+        # A PRODUCT/FR-<n>/ directory (or any FR-<n> path) in the branch or in main's tree also retires its number,
+        # even when PRODUCT.md never listed it.
+        for ref in (head, f"refs/remotes/{self.remote}/{self.main}"):
+            names = git(["ls-tree", "-r", "-t", "--name-only", ref, "--", "PRODUCT"], self.tree, check=False)
+            used += [int(n) for n in re.findall(r"(?:^|/)FR-(\d+)(?=/|$)", names, re.MULTILINE)]
+            product = git(["show", f"{ref}:{PRODUCT}"], self.tree, check=False)
+            used += [int(m.group(2)) for m in FR_ROW.finditer(product) if m.group(2).isdigit()]
+        return max(used, default=0)
 
     def allocate(self, head: str) -> str:
         # Register numbers are allocated here, never claimed on a branch (directive 16): FR-NNN rows get the next free

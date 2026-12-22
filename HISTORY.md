@@ -400,3 +400,10 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 - Owner's words: "I typically want tests, releases, etc. to be run through the stack specific build tool, and then just invoked with just. just should not be doing any complicated anything ... same across stacks for invocation, but for each stack, the code might be a little different." Development directive 49. Why: eavesdropper's `scripts/swift.py` was a hand-written build graph; an agent asked "how do I build or test this?" had no one answer across repos.
 - Decided: `just build`, `just test`, `just release` are the same names in every stack; here each is one `uv run --locked python scripts/...` call. `just` is pinned in `tools/binaries.toml` (sha256 from the release's `SHA256SUMS`) and installs to `~/.local/bin`, not `.venv/bin`, so it is on PATH in a fresh shell without activating a venv (`dir = "user"`). The conformance test holds the three recipes to one call, no pipes, conditionals or loops.
 
+
+## Installing devtools on the Mac, and FR numbers
+
+`devtools/README.md`, `devtools/land/__init__.py`
+
+- `scripts/hooks/dev_tools.py install` no longer exists; the Mac installs with `uv tool install --force --reinstall <checkout>/devtools`, the cloud with `setup:current` (`devtools/publish-setup.sh`). The README says so; older entries above describe the removed script as it was.
+- `land` takes the next FR number above the highest of: PRODUCT.md history, FR rows and `PRODUCT/FR-<n>/` paths in the branch, and the same in the remote main's tree. A pilot's `FR-NNN` would have become FR-26 while `PRODUCT/FR-26` existed because only PRODUCT.md was read.
