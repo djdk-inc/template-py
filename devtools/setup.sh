@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The cloud environment's setup script. A fresh session downloads the latest setup:<version> from the djdk-inc Artifact
-# Registry (generic repo, us-west1) with plain curl, the Default environment's network secret supplying the credential,
+# The cloud environment's setup script. A fresh session downloads setup:current from the djdk-inc Artifact
+# Registry (generic repo, us-west1; devtools/publish-setup.sh replaces it) with plain curl, the Default environment's network secret supplying the credential,
 # and runs it as root in the folder holding the session's repo checkouts. It needs no other secret and no template-py
 # checkout. uv, git, gh and the dev tools install only from that registry, each file pinned by sha256 below; a download
 # whose sha256 differs is not installed and its package name goes to $PREFLIGHT_STATE/setup-failures (default
