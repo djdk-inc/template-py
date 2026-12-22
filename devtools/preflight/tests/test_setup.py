@@ -235,11 +235,11 @@ def test_a_devtools_wheel_that_differs_from_its_pin_installs_nothing_and_is_name
     assert [r.target for r in named] == ["devtools"]
 
 
-def test_the_pins_cover_uv_git_gh_and_devtools_and_the_only_host_is_the_registry() -> None:
+def test_the_pins_cover_uv_git_gh_and_devtools_and_the_only_hosts_are_the_registries() -> None:
     text = SCRIPT.read_text()
     assert {pkg for pkg, _, _, _ in PIN.findall(text)} >= {"uv", "git", "gh", "devtools"}
     hosts = set(re.findall(r"https?://([^/\s\"']+)", text))
-    assert hosts == {"artifactregistry.googleapis.com"}
+    assert hosts == {"artifactregistry.googleapis.com", "us-west1-python.pkg.dev"}
 
 
 def git_out(*args: str, cwd: Path) -> str:
@@ -295,3 +295,40 @@ def test_a_branch_name_that_is_not_an_fr_branch_creates_nothing_and_is_recorded(
     assert done.returncode == 0, done.stderr
     assert git_out("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=origin) == "main"
     assert "fr-branch" in (tmp_path / "state" / "setup-failures").read_text().split()
+
+
+def test_a_checkout_on_baseline_is_set_up_and_checked_and_one_that_fails_is_named_red(tmp_path: Path) -> None:
+    checkouts = tmp_path / "checkouts"
+    for name in ("good", "bad"):
+        (checkouts / name).mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(checkouts / name)], check=True)
+        (checkouts / name / "baseline.toml").write_text("[project]\n")
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "uv").write_text("#!/bin/sh\ncase \"$*\" in *'tool install'*baseline*) exit 0;; esac\nexit 0\n")
+    (fake / "uv").chmod(0o755)
+    (fake / "baseline").write_text('#!/bin/sh\n[ "$1" = setup ] && exit 0\n[ "$(basename "$PWD")" = bad ] && exit 1\nexit 0\n')
+    (fake / "baseline").chmod(0o755)
+    (fake / "preflight").write_text("#!/bin/sh\necho 'preflight: PASS, 1 checks green'\n")
+    (fake / "preflight").chmod(0o755)
+    env = hermetic(tmp_path, fake)
+    done = subprocess.run(["bash", str(SCRIPT)], cwd=checkouts, env=env, capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    assert "baseline: 1 repo(s) ready, 1 red" in done.stdout
+    assert "baseline-bad" in (tmp_path / "state" / "setup-failures").read_text().split()
+
+
+def test_a_baseline_that_cannot_be_installed_is_named_red(tmp_path: Path) -> None:
+    checkouts = tmp_path / "checkouts"
+    (checkouts / "r").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(checkouts / "r")], check=True)
+    (checkouts / "r" / "baseline.toml").write_text("[project]\n")
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "uv").write_text("#!/bin/sh\nexit 1\n")
+    (fake / "uv").chmod(0o755)
+    (fake / "preflight").write_text("#!/bin/sh\necho 'preflight: PASS, 1 checks green'\n")
+    (fake / "preflight").chmod(0o755)
+    env = hermetic(tmp_path, fake)
+    subprocess.run(["bash", str(SCRIPT)], cwd=checkouts, env=env, capture_output=True, text=True, check=False)
+    assert "baseline" in (tmp_path / "state" / "setup-failures").read_text().split()

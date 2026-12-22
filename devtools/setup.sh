@@ -53,7 +53,7 @@ git 2.56.1 libcurl-8.24.0-h4c5f8ca_0.conda 17b711741def9240527ec039955382e420736
 git 2.56.1 git-2.56.1-pl5440hd619e0c_1.conda 05b4facad933b473f1f993a86000bba1afe7899abe851256880588f850f1f6ff
 pyyaml 6.0.4 pyyaml-6.0.4-py3-none-any.whl e8a4ec55a2195788e14fa851f2e8e874dcce40f8c3c0da986f76ebc60ef70dce
 secrets 0.1.0 secrets cac8f20688910ced841e3777b0c6388102993eb2392a3e3cd2dc987f352a1787
-devtools 0.2.2 devtools-0.2.2-py3-none-any.whl b40a54056412317bf7cb01f6d5f6d91c95963fc4b35a75e1647d23e6321a0cd5
+devtools 0.2.5 devtools-0.2.5-py3-none-any.whl 2b1dedb5cc0850d420d773ee6c9ed7ac7b74cfe6758809e3de862effc68a15b3
 PINS
 )
 fetch() {
@@ -122,6 +122,20 @@ devtools() {
 }
 rm -f "$state/devtools-version" 2>/dev/null
 (devtools) >/dev/null 2>&1 || { failed devtools; rm -rf "$devhome"; }
+pyindex=${PREFLIGHT_PYTHON_INDEX:-https://us-west1-python.pkg.dev/djdk-inc/python/simple/}
+baseline_ready=0 baseline_red=0
+if ! compgen -G "*/baseline.toml" >/dev/null; then
+  :
+elif (uv tool install --quiet --upgrade --default-index "$pyindex" baseline) >/dev/null 2>&1; then
+  for d in */; do
+    d=${d%/}
+    [ -f "$d/baseline.toml" ] || continue
+    if (cd "$d" && baseline setup && baseline check) >/dev/null 2>&1; then baseline_ready=$((baseline_ready + 1)); else baseline_red=$((baseline_red + 1)); failed "baseline-$d"; fi
+  done
+else
+  failed baseline
+fi
+command -v python3 >/dev/null 2>&1 || failed python3
 for d in */; do
   if [ -d "$d/.git" ] && command -v preflight >/dev/null 2>&1; then (cd "$d" && preflight --hook) 2>&1 | sed "s|^|${d%/}: |" || true; fi
 done > "${TMPDIR:-/tmp}/preflight.txt" 2>&1
@@ -130,5 +144,6 @@ if [ -n "${FR_BRANCH:-}" ]; then for d in */; do [ -d "$d/.git" ] && echo "setup
 ghv=$(gh --version 2>/dev/null | head -1)
 echo "setup: ${ghv:-gh missing}"
 green=$(grep -c "preflight: PASS" "${TMPDIR:-/tmp}/preflight.txt") red=$(grep -c "preflight: FAIL" "${TMPDIR:-/tmp}/preflight.txt")
+echo "baseline: $baseline_ready repo(s) ready, $baseline_red red"
 echo "preflight: $green repo(s) green, $red red, details in ${TMPDIR:-/tmp}/preflight.txt"
 grep ": preflight FAIL" "${TMPDIR:-/tmp}/preflight.txt" || true
