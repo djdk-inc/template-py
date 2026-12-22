@@ -5,25 +5,6 @@
       "Edit",
       "Write"
     ],
-    "ask": [
-      "Bash(uv add *)",
-      "Bash(uv pip install *)",
-      "Bash(uv tool install *)",
-      "Bash(pip install *)",
-      "Bash(pip3 install *)",
-      "Bash(npm install *)",
-      "Bash(uv lock --upgrade*)",
-      "Bash(uv lock -U*)",
-      "Bash(uv sync --upgrade*)",
-      "Bash(uv sync -U*)",
-      "Bash(git checkout *.claude/*)",
-      "Bash(git restore *.claude/*)",
-      "Bash(* > *.claude/*)",
-      "Bash(* >> *.claude/*)",
-      "Bash(*tee *.claude/*)",
-      "Edit(.claude/settings*.json)",
-      "Write(.claude/settings*.json)"
-    ],
     "deny": [
       "Bash(git *--no-verify*)",
       "Bash(git commit -n*)",
@@ -109,7 +90,9 @@
         "api.github.com",
         "*.githubusercontent.com",
         "pypi.org",
-        "files.pythonhosted.org"
+        "files.pythonhosted.org",
+        "us-west1-python.pkg.dev",
+        "artifactregistry.googleapis.com"
       ]
     },
     "filesystem": {

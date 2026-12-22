@@ -67,10 +67,10 @@ expect = "fail"
 reason = "run git fetch origin && git remote set-head origin --auto"
 
 [[case]]
-name = "git older than land needs (cherry-pick --empty=drop, git 2.45) fails"
-input = { origin = "https://github.com/djdk-inc/development", config = { tools = { git = "2.45" } }, answers = { "gh api" = [0, "true"], "git --version" = [0, "git version 2.43.0"] } }
+name = "git older than the preflight floor (2.43, the cloud image) fails"
+input = { origin = "https://github.com/djdk-inc/development", config = { tools = { git = "2.43" } }, answers = { "gh api" = [0, "true"], "git --version" = [0, "git version 2.42.0"] } }
 expect = "fail"
-reason = "git 2.43.0 is older than 2.45"
+reason = "git 2.42.0 is older than 2.43"
 
 [[case]]
 name = "an optional secret with no route warns and does not stop the session"

@@ -155,7 +155,7 @@ New FRs go in [PRODUCT/](PRODUCT/README.md), in the format above. The FRs below 
 - **Workflow:** W3: a session starts on the template and its work lands
 - **Why:** on 2026-12-13, 11 of 13 repos needed a rollout PR to get preflight, and sessions read past red lines and failed late on shallow clones and git 2.43.
 - **Acceptance:**
-  - `preflight.toml` sets floors for uv, git (2.45, which `land` needs) and gh.
+  - `preflight.toml` sets floors for uv, git (git 2.43, the cloud image; setup.sh upgrades it when land needs more) and gh.
   - A red preflight prints its red lines and blocks nothing: no hook denies an edit, command, commit, push or landing.
 - **Status:** done
 - **PR:** https://github.com/djdk-inc/template-py/pull/15, https://github.com/djdk-inc/template-py/pull/17

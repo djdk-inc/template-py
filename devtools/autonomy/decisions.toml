@@ -8,13 +8,13 @@
 id = "ship-the-work"
 when = ['(?i)^\W*(should i|shall i|want me to|do you want me to|ok to|can i)?\s*(push|land|merge|rebase|release|cut a release|freeze|tag|open (a|the) pr)\b']
 answer = "Yes. Pushing, landing (`land --auto`), merging your own green branch, rebasing it, freezing or tagging a version and cutting a y/z release are part of the work you were asked to do (directives 14, 25)."
-evidence = ["9d0bf54341845e08", "62b371d5a7b218b2", "ba5dd4ee0601dfe8", "72588e15e4168195", "7afcd30dd22a8426", "c313d622dd73fa80", "a1032533f9d0b4ff", "c8d1a6c3272e3897", "2d0572dc99451091"]
+evidence = ["9d0bf54341845e08", "62b371d5a7b218b2", "ba5dd4ee0601dfe8", "72588e15e4168195", "7afcd30dd22a8426", "c313d622dd73fa80", "a1032533f9d0b4ff", "c8d1a6c3272e3897", "2d0572dc99451091", "fc0c7179dedf27c8"]
 
 [[decision]]
 id = "clean-up-own-artifacts"
-when = ['(?i)\b(delete|remove|clean ?up|archive|collapse)\b.*\b(test|temporary|stale|orphan(ed)?|leftover|empty|old|done|finished)\b']
+when = ['(?i)\b(delete|remove|trash|clean ?up|archive|collapse)\b.*\b(test|temporary|stale|orphan(ed)?|leftover|empty|old|done|finished)\b']
 answer = "Yes. Delete the test data, temporary files and stale state your own work created and archive finished sessions; leave alone only what another live workstream owns."
-evidence = ["9eeac73e7e0586f2", "a762170e9914606e", "c7eaf5ba525e4407", "dc05f9cf82048250", "f30c51d702d992d9", "0a834551ffc42455"]
+evidence = ["9eeac73e7e0586f2", "a762170e9914606e", "c7eaf5ba525e4407", "dc05f9cf82048250", "f30c51d702d992d9", "0a834551ffc42455", "670407a60636c012"]
 
 [[decision]]
 id = "no-launchd"
