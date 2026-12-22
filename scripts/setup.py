@@ -103,8 +103,41 @@ def install_hooks(root: Path = ROOT) -> str:
     return "hooks: lefthook installed"
 
 
+UV_CONFIG = Path.home() / ".config" / "uv" / "uv.toml"
+AR_HOST = "us-west1-python.pkg.dev"
+UV_CONFIG_TEXT = f"""keyring-provider = "subprocess"
+
+[[index]]
+name = "python"
+url = "https://oauth2accesstoken@{AR_HOST}/djdk-inc/python/simple/"
+default = true
+authenticate = "always"
+"""
+
+
+def artifact_registry_auth(config: Path = UV_CONFIG) -> str:
+    """Mac only: let uv fetch wheels from the private Artifact Registry `python` repo using gcloud credentials.
+
+    Installs `keyring` with the Artifact Registry plugin as a uv tool and points uv's user config at it. The config
+    holds no secret: the token comes from gcloud at each request.
+    """
+    if sys.platform != "darwin":
+        return "uv artifact registry auth: skipped (not macOS)"
+    tools = subprocess.run(["uv", "tool", "list"], capture_output=True, text=True, check=True).stdout
+    if "keyring" not in tools:
+        subprocess.run(
+            ["uv", "tool", "install", "keyring", "--with", "keyrings.google-artifactregistry-auth"], check=True
+        )
+    if not config.exists():
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(UV_CONFIG_TEXT, encoding="utf-8")
+    elif AR_HOST not in config.read_text(encoding="utf-8"):
+        raise SystemExit(f"setup: {config} exists without the {AR_HOST} index; add it from UV_CONFIG_TEXT")
+    return "uv artifact registry auth: configured"
+
+
 def run(hooks: bool) -> list[str]:
-    lines: list[str] = []
+    lines: list[str] = [artifact_registry_auth()]
     for binary in binaries():
         if installed_version(binary):
             lines.append(f"{binary.name} {binary.version}: present")
