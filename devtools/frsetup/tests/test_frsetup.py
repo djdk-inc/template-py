@@ -18,6 +18,7 @@ import pytest
 import frsetup
 
 CONTRACT = """index = "https://us-west1-python.pkg.dev/djdk-inc/python/simple"
+signed_off = "DK, 2026-12-22"
 outcome_eval = [["true"]]
 secrets = []
 sign_ins = []
@@ -140,9 +141,11 @@ def test_a_lock_that_takes_a_package_from_another_index_fails(repo: Path) -> Non
     [
         CONTRACT.replace("secrets = []\n", ""),
         CONTRACT + 'surprise = "x"\n',
+        CONTRACT.replace('signed_off = "DK, 2026-12-22"\n', ""),
+        CONTRACT.replace('signed_off = "DK, 2026-12-22"', 'signed_off = " "'),
         CONTRACT.replace("https://us-west1-python.pkg.dev/djdk-inc/python/simple", "https://pypi.org/simple"),
     ],
-    ids=["missing key", "unknown key", "another index with no reason"],
+    ids=["missing key", "unknown key", "no sign-off", "empty sign-off", "another index with no reason"],
 )
 def test_a_contract_that_is_not_exact_is_refused(repo: Path, broken: str) -> None:
     (repo / "PRODUCT" / "FR-7" / "FR_7_CONTRACT.toml").write_text(broken)

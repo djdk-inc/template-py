@@ -4,7 +4,8 @@
     frsetup eval FR<n>            the FR's setup eval, then its outcome eval
     frsetup probe FR<n> <check>   one check alone, for the setup eval
 
-The FR folder is PRODUCT/FR-<n>/ or evals/fr<n>/. It holds FR_<n>_CONTRACT.toml and FR_<n>_SETUP_EVAL.py. The repo
+The FR folder is PRODUCT/FR-<n>/ or evals/fr<n>/. It holds FR_<n>_CONTRACT.toml, whose signed_off names who signed
+the FR off in its workshop and when, and FR_<n>_SETUP_EVAL.py. The repo
 root holds run-policy.toml, which AGENTS.md names. Every check fails closed: a missing file or key, an unknown key or
 a probe that cannot run is a failure, and every failure is reported.
 """
@@ -42,7 +43,7 @@ DECISIONS = (
 SECRET = re.compile(r"^[A-Za-z0-9_-]+$")
 ADDRESS = re.compile(r"\S+@\S+")
 FR = re.compile(r"^FR-?([1-9][0-9]*)$")
-KEYS = {"index", "outcome_eval", "secrets", "sign_ins", "exports", "devices", "commands"}
+KEYS = {"index", "outcome_eval", "secrets", "sign_ins", "exports", "devices", "commands", "signed_off"}
 OPTIONAL = {"why_not_gar"}
 CHECKS = ("policy", "wheels", "secrets", "sign_ins", "exports", "devices", "replay")
 
@@ -111,6 +112,8 @@ def load(root: Path, fr: str) -> Contract:
         raise Refused(f"{file} lacks {', '.join(missing)}")
     if unknown := sorted(set(data) - KEYS - OPTIONAL):
         raise Refused(f"{file} has unknown keys {', '.join(unknown)}")
+    if not str(data["signed_off"]).strip():
+        raise Refused(f"{file} signed_off is empty: the FR is workshopped with DK before setup starts")
     index = str(data["index"]).rstrip("/")
     why = str(data.get("why_not_gar", "")).strip()
     if (index != GAR) != bool(why):

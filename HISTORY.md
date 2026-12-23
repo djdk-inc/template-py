@@ -428,7 +428,7 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 ## No package cooldown (2026-12-22)
 - Owner's words (voice, 2026-12-22): "tear out the cooldown entirely and just replace it with ... the latest stable, scanned, approved, healthy ... package. So instead of trying to always hit the top of the latest packages, we just get whatever is ... last approved and healthy."
 - Why: the 7-day hold was never his rule. It entered FR-4 under a Dec 13 source that did not say it, moved here with e99ccbd, and its `--override` made every hold a question for him (the speech and Playwright approvals).
-- Decided: `mirror promote` checks served, yanked, advisory, malware and lock hash only, and has no `--days` and no `--override`; the resolver (uv, bun) picks the newest stable version and a refused one is excluded and relocked. The Dependabot checker (`mirror/dependabot.py`) is gone with the cooldown it enforced. `.github/dependabot.yml` keeps no cooldown and sets `open-pull-requests-limit: 0`, so Dependabot opens no version-chasing PRs and only security updates come through.
+- Decided: `mirror promote` checks served, yanked, advisory, malware and lock hash only, and has no `--days` and no `--override`; the resolver (uv, bun) picks the newest stable version and a refused one is excluded and relocked. The Dependabot checker (`mirror/dependabot.py`) is gone with the cooldown it enforced. `.github/dependabot.yml` keeps no cooldown and still opens version-bump PRs (owner, voice: "it should, regularly update"); each bump's lock passes `mirror promote` before it lands.
 
 ## No autonomy hook (2026-12-22)
 - Owner's words (voice, 2026-12-22): "Also get rid of the hook and anything to do with that."
@@ -442,5 +442,7 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 ## The eight decision answers, set at setup (2026-12-22)
 - Owner (voice, 2026-12-22) settled eight kinds of decision that sessions had stopped to ask him, and asked that each be written in prose and carried by the toolchain: "Okay. Build it."
 - `run-policy.toml` `[decisions]` replaces `[forks]` (he asked for "decisions", never "forks"); its `[[decision]]` rows hold the eight answers. `frsetup` refuses a policy missing any of the eight and prints each into the run's contract. AGENTS.md states the same eight. No Claude hook carries them.
-- Kept as written for later builds: deleting the landed branch on GitHub (FR43 fix 1), soft scope in `land` (auto mode refused the change on 2026-12-22, pending the owner's yes), `land` calling `frlint` for the index.
+- `FR_<n>_CONTRACT.toml` now needs `signed_off` (who signed the FR off in its workshop, and when): `just contract` refuses an FR that was not workshopped (decision 8).
+- Already in the toolchain: `land --auto` deletes the landed branch on GitHub as well as locally (decision 3); the cloud token's refusal of that delete is reported, not fatal. `frlint --check` in the gate holds the PRODUCT index to the FR pages (decision 7).
+- Not built: soft scope in `land` (auto mode refused the change on 2026-12-22; the owner left the refusal standing).
 
