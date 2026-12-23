@@ -141,6 +141,15 @@ def artifact_registry_auth(config: Path = UV_CONFIG) -> str:
     return "uv artifact registry auth: configured"
 
 
+DEVTOOLS = "git+https://github.com/djdk-inc/template-py@main#subdirectory=devtools"
+
+
+def install_devtools() -> str:
+    """Reinstall the owner's tools from template-py main, so no session runs an older copy."""
+    subprocess.run(["uv", "tool", "install", "--quiet", "--force", "--refresh", DEVTOOLS], check=True)
+    return "devtools: current template-py main installed"
+
+
 def run(hooks: bool) -> list[str]:
     lines: list[str] = [artifact_registry_auth()]
     for binary in binaries():
@@ -151,6 +160,7 @@ def run(hooks: bool) -> list[str]:
             lines.append(f"{binary.name} {binary.version}: installed into {binary.dest}")
     if hooks:
         lines.append(install_hooks())
+        lines.append(install_devtools())
     return lines
 
 

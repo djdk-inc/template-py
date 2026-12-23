@@ -462,3 +462,11 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 - Why: GitHub has no organization default for these, so a new repo starts without them. Setup converges a djdk-inc repo to the settings the existing ones share, plus `delete_branch_on_merge` and `allow_auto_merge`.
 - It never fails setup: with no admin login it says the settings were not applied, and it names any setting GitHub did not accept. GitHub ignores `allow_auto_merge` on the org's private repos.
 - Not applied, because the existing repos differ: wiki, and whether Actions is on.
+
+## Setup installs the current devtools (2026-12-22, FR33)
+
+`scripts/setup.py`
+
+- Why: a Mac session ran an installed devtools older than main, which refused what main allows.
+- Every full setup reinstalls devtools from template-py main, after the hooks. A failed install fails setup. The gate's `--binaries` setup does not install it.
+- Not covered: the cloud setup script (`devtools/setup.sh`) still installs its sha256-pinned wheel afterwards, and repos on the baseline package do not run this step.

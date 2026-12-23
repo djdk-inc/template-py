@@ -28,7 +28,7 @@ This repo is a GitHub template repository. It carries the reusable structure of 
 - zizmor audits `.github/workflows/`. `ci.yml` is kept as a framework but disabled (`if: false` on its job, manual trigger only), so neither it nor zizmor runs.
 
 1. On GitHub, click **Use this template → Create a new repository** (or `gh repo create <owner>/<name> --template djdk-inc/template-py`).
-2. Clone it, then run `uv sync && uv run --locked python scripts/setup.py`. That installs every tool into `.venv/bin` and the git hooks, the pre-push gate among them. In a djdk-inc repo it also applies the standard GitHub settings (`scripts/repo_settings.py`).
+2. Clone it, then run `uv sync && uv run --locked python scripts/setup.py`. That installs every tool into `.venv/bin` and the git hooks, the pre-push gate among them, and reinstalls `devtools` from `template-py` main. In a djdk-inc repo it also applies the standard GitHub settings (`scripts/repo_settings.py`).
    One-time host steps, before the first agent session, so no session stops to ask:
    - If git pushes with a `gh` OAuth token, run `gh auth refresh -h github.com -s workflow`. Without that scope GitHub refuses any push that changes `.github/workflows/`, which is why this template's first workflow commit had to be pushed separately.
    - Merge your own sandbox defaults into `~/.claude/settings.json` once (network hosts, `gh *` excluded). Merge the `permissions.deny` list from `docs/mac-settings.json` there too: the repo's `.claude/settings.json` denies nothing.
