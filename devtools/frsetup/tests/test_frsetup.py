@@ -200,7 +200,7 @@ def test_the_prefetch_refills_a_cache_that_lost_a_wheel_the_venv_still_holds(
     shutil.rmtree(tmp_path / "cache")
     assert frsetup.prefetch(root) == []
     offline = {**os.environ, "UV_OFFLINE": "1", "UV_PROJECT_ENVIRONMENT": str(tmp_path / "fresh")}
-    assert subprocess.run([*frsetup.SYNC], cwd=root, env=offline, capture_output=True).returncode == 0
+    assert subprocess.run([*frsetup.SYNC], check=False, cwd=root, env=offline, capture_output=True).returncode == 0
 
 
 def test_the_contract_carries_every_decision_answer_and_refuses_a_missing_one(repo: Path) -> None:
