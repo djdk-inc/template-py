@@ -166,6 +166,9 @@ def main() -> None:
         return
     if not hook:
         sys.stdout.write("\n".join(lines) + "\n")
+    if not hook and "--binaries" not in sys.argv:
+        sys.stdout.flush()
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "repo_settings.py")], check=False)
     on_branch = subprocess.run(
         ["git", "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True, check=False
     )

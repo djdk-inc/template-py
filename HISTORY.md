@@ -454,3 +454,11 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 - Owner (voice, 2026-12-22): package approval is a check result, never a question. Before this, a new package needed a write to template-py's shipped `approved.jsonl`, a land there and a new devtools release, from a session in another repo, so it was handed to the owner (the speech and Playwright approvals).
 - `mirror promote LOCK...` with no `--approved` now writes the versions it approves to the repo's own `mirror-approved.jsonl`, committed with the lock; `mirror check` reads the shipped set plus that file. `--approved PATH` keeps the old behaviour for the shipped set.
 - `frgroup` itself now only names a branch that builds more than one FR group, or none: its exit stays 0, so a repo whose pre-push runs it (groceries, medbot) no longer refuses a push for scope. It still fails closed when it cannot find main.
+
+## Setup applies the standard GitHub repo settings (2026-12-22, FR33)
+
+`scripts/repo_settings.py`, `scripts/setup.py`
+
+- Why: GitHub has no organization default for these, so a new repo starts without them. Setup converges a djdk-inc repo to the settings the existing ones share, plus `delete_branch_on_merge` and `allow_auto_merge`.
+- It never fails setup: with no admin login it says the settings were not applied, and it names any setting GitHub did not accept. GitHub ignores `allow_auto_merge` on the org's private repos.
+- Not applied, because the existing repos differ: wiki, and whether Actions is on.
