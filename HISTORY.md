@@ -449,3 +449,7 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 
 ## Scope is soft in land (2026-12-22)
 - Owner (2026-12-22, in the FR33 thread): "Soft scope change to land is fine." `land` names a branch that builds more than one FR group and lands it anyway; nothing refuses a merge for scope. The pre-push `frgroup` check is unchanged where a repo runs it.
+
+## Approvals live in the repo (2026-12-22)
+- Owner (voice, 2026-12-22): package approval is a check result, never a question. Before this, a new package needed a write to template-py's shipped `approved.jsonl`, a land there and a new devtools release, from a session in another repo, so it was handed to the owner (the speech and Playwright approvals).
+- `mirror promote LOCK...` with no `--approved` now writes the versions it approves to the repo's own `mirror-approved.jsonl`, committed with the lock; `mirror check` reads the shipped set plus that file. `--approved PATH` keeps the old behaviour for the shipped set.

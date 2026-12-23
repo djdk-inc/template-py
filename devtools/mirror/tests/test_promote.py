@@ -196,3 +196,15 @@ def test_a_failed_dry_run_lists_what_would_be_approved_beside_what_is_refused(
     assert "mirror: refused urllib3 2.6.0 (pypi): advisory GHSA-abcd" in lines
     assert not any("would approve urllib3" in line for line in lines)
     assert load(path) == {}
+
+
+def test_promote_writes_new_approvals_into_the_repo_and_check_reads_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = root_of(tmp_path)
+    monkeypatch.setattr(mirror.promote, "registry", clean)
+    assert main(["check", str(root)]) == 1
+    assert main(["promote", str(root / "uv.lock"), str(root / "bun.lock"), "--root", str(root)]) == 0
+    local = load(root / "mirror-approved.jsonl")
+    assert URLLIB3 in local
+    assert main(["check", str(root)]) == 0

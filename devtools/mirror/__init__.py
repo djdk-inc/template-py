@@ -8,7 +8,8 @@
     mirror seed LOCK...          build approved.jsonl from these locks, refusing any version with a known advisory
     mirror scan                  look up every approved version's advisories again; red on any advisory
     mirror promote LOCK...       approve what these locks add once advisory, malware, yank and hash checks pass,
-                                 all or nothing, with no age hold and no override (mirror/promote.py)
+                                 all or nothing, with no age hold and no override (mirror/promote.py); the new
+                                 approvals go to the repo's own mirror-approved.jsonl, committed with its lock
     mirror pins [ROOT]           no unlocked install, unpinned image or tag-only Action in any tracked file
                                  (mirror/pins.py)
 
@@ -37,6 +38,7 @@ from pathlib import Path
 from typing import Any, cast
 
 APPROVED = Path(__file__).resolve().parent / "approved.jsonl"
+REPO_APPROVED = "mirror-approved.jsonl"
 SKIPPED_DIRS = {".git", "node_modules", ".venv", "work", "__pycache__"}
 LOCK_NAMES = ("uv.lock", "bun.lock", "package-lock.json")
 
@@ -373,7 +375,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     check_parser = commands.add_parser("check")
     check_parser.add_argument("root", nargs="?", default=".")
-    check_parser.add_argument("--approved", type=Path, default=APPROVED)
+    check_parser.add_argument("--approved", type=Path, default=None)
     seed_parser = commands.add_parser("seed")
     seed_parser.add_argument("locks", nargs="+", type=Path)
     seed_parser.add_argument("--approved", type=Path, default=APPROVED)
@@ -382,7 +384,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     promote_parser = commands.add_parser("promote")
     promote_parser.add_argument("locks", nargs="+", type=Path)
     promote_parser.add_argument("--dry-run", action="store_true")
-    promote_parser.add_argument("--approved", type=Path, default=APPROVED)
+    promote_parser.add_argument("--approved", type=Path, default=None)
+    promote_parser.add_argument("--root", type=Path, default=Path("."))
     pins_parser = commands.add_parser("pins")
     pins_parser.add_argument("root", nargs="?", default=".")
     args = parser.parse_args(argv)
@@ -391,10 +394,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         root = Path(cast(str, args.root)).resolve()
         return report([str(h) for h in pin_scan(root)], "green, nothing unlocked or unpinned")
-    approved = load(cast(Path, args.approved))
     if args.command == "check":
         root = Path(cast(str, args.root)).resolve()
+        given = cast(Path | None, args.approved)
+        approved = load(given) if given else with_repo(root)
         return report(check(root, approved), f"green, {len(locks(root))} lock(s) all approved")
+    if args.command == "promote" and args.approved is None:
+        return run_promote_into_repo(args)
+    approved = load(cast(Path, args.approved or APPROVED))
     if args.command == "scan":
         return report(scan(approved, advisories), f"green, {len(approved)} approved version(s), no new advisory")
     if args.command == "promote":
@@ -402,6 +409,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     problems = seed(cast(list[Path], args.locks), approved, advisories)
     save(approved, cast(Path, args.approved))
     return report(problems, f"green, {len(approved)} approved version(s)")
+
+
+def with_repo(root: Path) -> dict[Key, Approval]:
+    approved = load(APPROVED)
+    local = root / REPO_APPROVED
+    if local.is_file():
+        for k, item in load(local).items():
+            approved.setdefault(k, Approval(*k)).hashes |= item.hashes
+    return approved
+
+
+def run_promote_into_repo(args: argparse.Namespace) -> int:
+    from mirror.promote import promote, registry
+
+    root = cast(Path, args.root).resolve()
+    shipped = load(APPROVED)
+    merged = {k: Approval(*k, set(v.hashes)) for k, v in with_repo(root).items()}
+    problems, added, passing = promote(cast(list[Path], args.locks), merged, registry)
+    shown = added if not problems else (passing if args.dry_run else [])
+    for k in shown:
+        sys.stdout.write(f"mirror: {'would approve' if args.dry_run else 'approved'} {k[1]} {k[2]} ({k[0]})\n")
+    if added and not args.dry_run:
+        local = {k: v for k, v in merged.items() if k not in shipped or not v.hashes <= shipped[k].hashes}
+        save(local, root / REPO_APPROVED)
+    return report(problems, f"green, {len(added)} version(s) {'would be ' if args.dry_run else ''}approved")
 
 
 def run_promote(args: argparse.Namespace, approved: dict[Key, Approval]) -> int:
