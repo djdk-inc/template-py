@@ -470,3 +470,11 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 - Why: a Mac session ran an installed devtools older than main, which refused what main allows.
 - Every full setup reinstalls devtools from template-py main, after the hooks. A failed install fails setup. The gate's `--binaries` setup does not install it.
 - Not covered: the cloud setup script (`devtools/setup.sh`) still installs its sha256-pinned wheel afterwards, and repos on the baseline package do not run this step.
+
+## Cloud devtools floats on main (2026-12-22, FR33)
+
+`devtools/setup.sh`, `devtools/publish-devtools.sh`
+
+- Why: the cloud script installed a sha256-pinned 0.2.7 over whatever setup had installed. David: devtools always floats on latest.
+- It installs from template-py main. The last published wheel is the fallback when GitHub is unreachable, and that run is named red.
+- Only devtools lost its pin; it runs whatever main holds. Its dependency `pyyaml` stays pinned, installed first, and devtools installs with `--no-deps`.

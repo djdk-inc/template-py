@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -28,6 +29,8 @@ def hermetic(tmp_path: Path, fake: Path) -> dict[str, str]:
         "PREFLIGHT_DEVTOOLS": str(tmp_path / "devtools"),
         "PREFLIGHT_BIN": str(tmp_path / "linked"),
         "PREFLIGHT_STATE": str(tmp_path / "state"),
+        "PREFLIGHT_DEVTOOLS_SOURCE": f"file://{tmp_path}/no-such-source",
+        "PREFLIGHT_PYTHON_INDEX": f"file://{tmp_path}/no-such-index",
     }
 
 
@@ -164,14 +167,15 @@ def wheel(folder: Path, name: str, marker: str) -> tuple[str, str]:
     return file, hashlib.sha256((folder / file).read_bytes()).hexdigest()
 
 
-def registry_run(tmp_path: Path, corrupt: bool = False) -> subprocess.CompletedProcess[str]:
+def registry_run(tmp_path: Path, main_reachable: bool = True) -> subprocess.CompletedProcess[str]:
     fixtures = tmp_path / "fixtures"
     pins: list[str] = []
-    for name in ("pyyaml", "devtools"):
-        file, digest = wheel(fixtures / name, name, name)
-        if corrupt and name == "devtools":
-            digest = "0" * 64
-        pins.append(f"{name} 0.2.0 {file} {digest}")
+    pyyaml, digest = wheel(fixtures / "pyyaml", "pyyaml", "pyyaml")
+    pins.append(f"pyyaml 0.2.0 {pyyaml} {digest}")
+    file, _ = wheel(fixtures / "devtools", "devtools", "published")
+    (fixtures / "devtools" / "latest.txt").write_text(file)
+    main_file, _ = wheel(fixtures / "main", "devtools", "main")
+    source = fixtures / "main" / main_file if main_reachable else fixtures / "unreachable" / main_file
     (fixtures / "secrets").mkdir()
     (fixtures / "secrets" / "secrets").write_text("#!/bin/sh\necho secrets-fixture\n")
     digest = hashlib.sha256((fixtures / "secrets" / "secrets").read_bytes()).hexdigest()
@@ -189,6 +193,7 @@ def registry_run(tmp_path: Path, corrupt: bool = False) -> subprocess.CompletedP
     env = {
         **hermetic(tmp_path, fake),
         "PREFLIGHT_REGISTRY": REGISTRY,
+        "PREFLIGHT_DEVTOOLS_SOURCE": source.as_uri(),
         "REGISTRY": REGISTRY,
         "FIXTURES": str(fixtures),
         "FETCH_LOG": str(tmp_path / "fetched"),
@@ -201,45 +206,46 @@ def registry_run(tmp_path: Path, corrupt: bool = False) -> subprocess.CompletedP
     )
 
 
-def test_dev_tools_install_from_the_registry_pins_with_no_template_py_checkout(tmp_path: Path) -> None:
+def ran_devtools(tmp_path: Path) -> str:
+    command = str(tmp_path / ".local" / "bin" / "devtoolshello")
+    return subprocess.run([command], capture_output=True, text=True, check=True, env={}).stdout.strip()
+
+
+def test_devtools_install_from_main_with_no_pin_and_no_template_py_checkout(tmp_path: Path) -> None:
     (tmp_path / "fetched").write_text("")
     done = registry_run(tmp_path)
     assert done.returncode == 0, done.stderr
     state = tmp_path / "state"
     assert (state / "setup-failures").read_text().split() == []
     assert (state / "devtools-version").read_text().strip() == "0.2.0"
-    ran = subprocess.run(
-        [str(tmp_path / ".local" / "bin" / "devtoolshello")], capture_output=True, text=True, check=True, env={}
-    )
-    assert ran.stdout.strip() == "devtools"
+    assert ran_devtools(tmp_path) == "main"
     fetched = (tmp_path / "fetched").read_text().split()
-    assert len(fetched) == 3 and all(url.startswith(f"{REGISTRY}/") for url in fetched)
+    assert [url.split("/files/")[1].split(":")[0] for url in fetched] == ["secrets", "pyyaml"]
     installed = subprocess.run([str(tmp_path / "linked" / "secrets")], capture_output=True, text=True, check=True)
     assert installed.stdout.strip() == "secrets-fixture"
     assert not (tmp_path / "checkouts" / "template-py").exists()
 
 
-def test_a_devtools_wheel_that_differs_from_its_pin_installs_nothing_and_is_named_red(tmp_path: Path) -> None:
+def test_an_unreachable_main_installs_the_published_wheel_and_is_named_red(tmp_path: Path) -> None:
     (tmp_path / "fetched").write_text("")
-    done = registry_run(tmp_path, corrupt=True)
+    done = registry_run(tmp_path, main_reachable=False)
     assert done.returncode == 0, done.stderr
-    failures = tmp_path / "state" / "setup-failures"
-    assert failures.read_text().split() == ["devtools"]
-    assert not (tmp_path / "state" / "devtools-version").exists()
-    assert not (tmp_path / ".local" / "bin" / "devtoolshello").exists()
-    named = [
-        r
-        for r in preflight(tmp_path, {}, lambda a, c: (1, ""), lambda n: None, "linux", failures)
-        if r.check == "setup"
-    ]
-    assert [r.target for r in named] == ["devtools"]
+    assert ran_devtools(tmp_path) == "published"
+    assert (tmp_path / "state" / "setup-failures").read_text().split() == ["devtools-not-from-main"]
 
 
-def test_the_pins_cover_uv_git_gh_and_devtools_and_the_only_hosts_are_the_registries() -> None:
+def test_the_pins_cover_uv_git_gh_but_not_devtools_and_the_only_hosts_are_known() -> None:
     text = SCRIPT.read_text()
-    assert {pkg for pkg, _, _, _ in PIN.findall(text)} >= {"uv", "git", "gh", "devtools"}
+    pinned = {pkg for pkg, _, _, _ in PIN.findall(text)}
+    assert pinned >= {"uv", "git", "gh", "secrets"} and "devtools" not in pinned
     hosts = set(re.findall(r"https?://([^/\s\"']+)", text))
-    assert hosts == {"artifactregistry.googleapis.com", "us-west1-python.pkg.dev"}
+    assert hosts == {"artifactregistry.googleapis.com", "us-west1-python.pkg.dev", "github.com"}
+
+
+def test_every_devtools_dependency_has_a_pin() -> None:
+    needed = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]["dependencies"]
+    pinned = {pkg for pkg, _, _, _ in PIN.findall(SCRIPT.read_text())}
+    assert {re.split(r"[<>=!~ \[]", line)[0] for line in needed} <= pinned
 
 
 def git_out(*args: str, cwd: Path) -> str:

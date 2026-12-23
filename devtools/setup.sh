@@ -2,7 +2,7 @@
 # The cloud environment's setup script. A fresh session downloads setup:current from the djdk-inc Artifact
 # Registry (generic repo, us-west1; devtools/publish-setup.sh replaces it) with plain curl, the Default environment's network secret supplying the credential,
 # and runs it as root in the folder holding the session's repo checkouts. It needs no other secret and no template-py
-# checkout. uv, git, gh and the dev tools install only from that registry, each file pinned by sha256 below; a download
+# checkout. uv, git, gh and the dev tools install only from that registry, each pinned by sha256 below except devtools, which floats on template-py main; a download
 # whose sha256 differs is not installed and its package name goes to $PREFLIGHT_STATE/setup-failures (default
 # /var/lib/preflight), which preflight reports red. When $FR_BRANCH (work/fr-<n>-<slug>, set by the start card) is set, each
 # checkout is put on that branch: checked out if it exists on origin, else made from the default branch and pushed; the
@@ -51,9 +51,8 @@ git 2.56.1 krb5-1.22.3-hcdfc7bb_1.conda 371de7877c5bd7298e7aa4c541b8d401166e142d
 git 2.56.1 libnghttp2-1.71.0-hc5e5977_1.conda cbb356cce0fad6599de5aca00f1830c0a695e905c32ee6ae5c76af0df0eee152
 git 2.56.1 libcurl-8.24.0-h4c5f8ca_0.conda 17b711741def9240527ec039955382e4207363a6b6a94d1169ac770ed8dffd0a
 git 2.56.1 git-2.56.1-pl5440hd619e0c_1.conda 05b4facad933b473f1f993a86000bba1afe7899abe851256880588f850f1f6ff
-pyyaml 6.0.4 pyyaml-6.0.4-py3-none-any.whl e8a4ec55a2195788e14fa851f2e8e874dcce40f8c3c0da986f76ebc60ef70dce
 secrets 0.1.0 secrets cac8f20688910ced841e3777b0c6388102993eb2392a3e3cd2dc987f352a1787
-devtools 0.2.7 devtools-0.2.7-py3-none-any.whl 22249cdb5c6675de07e84e11097f4d0697730cd53848a909cd9d200583729c92
+pyyaml 6.0.4 pyyaml-6.0.4-py3-none-any.whl e8a4ec55a2195788e14fa851f2e8e874dcce40f8c3c0da986f76ebc60ef70dce
 PINS
 )
 fetch() {
@@ -107,22 +106,37 @@ for d in */; do
     (cd "$d" && bun install --frozen-lockfile --silent >/dev/null 2>&1) || true
   fi
 done
+devsource=${PREFLIGHT_DEVTOOLS_SOURCE:-git+https://github.com/djdk-inc/template-py@main#subdirectory=devtools}
+published_devtools() {
+  local base="$registry/devtools:current:" name
+  mkdir -p "$dl/devtools"
+  curl -fsSL -o "$dl/devtools/latest.txt" "${base}latest.txt:download?alt=media" || return 1
+  name=$(cat "$dl/devtools/latest.txt")
+  [[ $name =~ ^devtools-[0-9A-Za-z.+]+-py3-none-any\.whl$ ]] || return 1
+  curl -fsSL -o "$dl/devtools/$name" "$base$name:download?alt=media" || return 1
+  printf '%s' "$dl/devtools/$name"
+}
 devtools() {
-  fetch pyyaml && fetch devtools || return 1
+  local wheel python="$devhome/venv/bin/python"
+  fetch pyyaml || return 1
   { [ ! -e "$devhome" ] || mv "$devhome" "$dl/previous-devhome"; } && mkdir -p "$devhome" || return 1
   UV_PYTHON_DOWNLOADS=never uv venv -q "$devhome/venv" || return 1
   echo "$pins" | while read -r pkg ver file sum; do
-    case $pkg in pyyaml|devtools) echo "$pkg @ file://$dl/$pkg/$file --hash=sha256:$sum";; esac
+    [ "$pkg" != pyyaml ] || echo "$pkg @ file://$dl/$pkg/$file --hash=sha256:$sum"
   done > "$dl/requirements.txt"
-  uv pip install -q --python "$devhome/venv/bin/python" --no-index --no-deps --require-hashes -r "$dl/requirements.txt" || return 1
+  uv pip install -q --python "$python" --no-index --no-deps --require-hashes -r "$dl/requirements.txt" || return 1
+  if ! uv pip install -q --no-cache --no-deps --python "$python" --default-index "$pyindex" "devtools @ $devsource"; then
+    wheel=$(published_devtools) && uv pip install -q --no-deps --python "$python" --default-index "$pyindex" "$wheel" || return 1
+    failed devtools-not-from-main
+  fi
   mkdir -p "$HOME/.local/bin"
   sed -n '/^\[console_scripts\]/,/^\[/s/^\([A-Za-z0-9_-]*\) *=.*/\1/p' "$devhome"/venv/lib/python*/site-packages/devtools-*.dist-info/entry_points.txt |
     while read -r name; do ln -sf "$devhome/venv/bin/$name" "$HOME/.local/bin/$name"; ln -sf "$devhome/venv/bin/$name" "$bin/$name" 2>/dev/null || true; done
-  echo "$pins" | sed -n 's/^devtools \([^ ]*\) .*/\1/p' > "$state/devtools-version"
+  sed -n 's/^Version: //p' "$devhome"/venv/lib/python*/site-packages/devtools-*.dist-info/METADATA > "$state/devtools-version"
 }
+pyindex=${PREFLIGHT_PYTHON_INDEX:-https://us-west1-python.pkg.dev/djdk-inc/python/simple/}
 rm -f "$state/devtools-version" 2>/dev/null
 (devtools) >/dev/null 2>&1 || { failed devtools; rm -rf "$devhome"; }
-pyindex=${PREFLIGHT_PYTHON_INDEX:-https://us-west1-python.pkg.dev/djdk-inc/python/simple/}
 baseline_ready=0 baseline_red=0
 if ! compgen -G "*/baseline.toml" >/dev/null; then
   :
