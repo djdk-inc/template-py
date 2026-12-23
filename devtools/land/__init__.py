@@ -250,19 +250,20 @@ class Lander:
         return tips, ejected
 
     def one_group(self, branch: str, src: str) -> str | None:
-        # Directive 44: the pre-push gate skips land's scratch tree, so land checks each branch it stacks on its own,
-        # in a repo whose main opts in with a [tool.frgroup] table.
+        # Scope is soft (owner, 2026-12-22): in a repo whose main opts in with a [tool.frgroup] table, land names a
+        # branch that builds more than one FR group and lands it anyway.
         try:
             verdict = frgroup.check(
                 self.root, src, branch, f"refs/remotes/{self.remote}/{self.main}", require_config=True
             )
         except frgroup.Refused as error:
-            return f"frgroup: {error}"
+            say(f"frgroup {branch}: {error} (scope is soft, landing anyway)")
+            return None
         if verdict.ok:
             return None
         for line in verdict.lines:
-            say(f"frgroup {branch}: {line.strip()}")
-        return f"frgroup: {verdict.lines[0]}"
+            say(f"frgroup {branch}: {line.strip()} (scope is soft, landing anyway)")
+        return None
 
     def stacked(self, branch: str, head: str) -> str | None:
         hook = self.hook_file().with_name("land-stacked")

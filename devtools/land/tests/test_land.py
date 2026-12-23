@@ -724,7 +724,7 @@ def test_nothing_landed_runs_no_fanout(world: World, capsys: pytest.CaptureFixtu
 GROUPED = "# App\n\n### FR-1: One\n\n- **Status:** open\n\n### FR-2: Two\n\n- **Status:** open\n"
 
 
-def test_a_branch_that_builds_two_fr_groups_is_ejected_and_the_rest_land(
+def test_a_branch_that_builds_two_fr_groups_is_named_and_still_lands(
     world: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
     sh(["git", "switch", "-q", "--detach", "origin/main"], world.dev)
@@ -733,13 +733,12 @@ def test_a_branch_that_builds_two_fr_groups_is_ejected_and_the_rest_land(
     sh(["git", "commit", "-qm", "frgroup on"], world.dev)
     sh(["git", "push", "-q", "--no-verify", "origin", "HEAD:main"], world.dev)
     world.branch("fr1-and-fr2", {"code.py": "both"})
-    world.branch("fr1-only", {"one.py": "one"})
 
-    assert land(["fr1-and-fr2", "fr1-only"]) == 2
+    assert land(["fr1-and-fr2"]) == 0
 
     out = capsys.readouterr().out
-    assert "ejected fr1-and-fr2: frgroup: fr1-and-fr2 builds 2 FR groups" in out
-    assert "one.py" in world.main_files() and "code.py" not in world.main_files()
+    assert "frgroup fr1-and-fr2:" in out and "landing anyway" in out
+    assert "code.py" in world.main_files()
 
 
 def test_a_landing_publishes_its_gate_record_as_a_branch_commit(world: World) -> None:

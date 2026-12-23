@@ -446,3 +446,6 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 - Already in the toolchain: `land --auto` deletes the landed branch on GitHub as well as locally (decision 3); the cloud token's refusal of that delete is reported, not fatal. `frlint --check` in the gate holds the PRODUCT index to the FR pages (decision 7).
 - Not built: soft scope in `land` (auto mode refused the change on 2026-12-22; the owner left the refusal standing).
 
+
+## Scope is soft in land (2026-12-22)
+- Owner (2026-12-22, in the FR33 thread): "Soft scope change to land is fine." `land` names a branch that builds more than one FR group and lands it anyway; nothing refuses a merge for scope. The pre-push `frgroup` check is unchanged where a repo runs it.
