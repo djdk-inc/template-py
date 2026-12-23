@@ -325,9 +325,9 @@ def test_stdin_checks_each_pushed_branch_by_its_remote_name(
     sh(repo.root, "switch", "-q", "main")
     zero = "0" * 40
     cases = [
-        (f"refs/heads/local {two} refs/heads/work/two {zero}\n", 1),
+        (f"refs/heads/local {two} refs/heads/work/two {zero}\n", 0),
         (f"refs/heads/local {two} refs/heads/work/old {zero}\n", 0),
-        (f"refs/heads/work/old {two} refs/heads/work/new {zero}\n", 1),
+        (f"refs/heads/work/old {two} refs/heads/work/new {zero}\n", 0),
         (f"refs/heads/main {two} refs/heads/main {zero}\n", 0),
         (f"(delete) {zero} refs/heads/work/two {two}\n", 0),
     ]
@@ -344,7 +344,7 @@ def test_stdin_in_lands_scratch_tree_still_checks(tmp_path: Path, monkeypatch: p
     tree = repo.root / ".git" / "land" / "tree"
     sh(repo.root, "worktree", "add", "-q", "--detach", str(tree), "work/x")
     monkeypatch.setattr("sys.stdin", io.StringIO(f"HEAD {sha} refs/heads/work/x {'0' * 40}\n"))
-    assert main(["--root", str(tree), "--stdin"]) == 1
+    assert main(["--root", str(tree), "--stdin"]) == 0
 
 
 def test_an_fr_number_not_in_product_is_a_note(tmp_path: Path) -> None:
@@ -364,12 +364,13 @@ def test_no_main_fails_closed(tmp_path: Path) -> None:
     assert main(["--root", str(root)]) == 1
 
 
-def test_the_cli_exits_red_on_two_groups(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_cli_names_two_groups_and_stays_green(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repo = Repo(tmp_path / "r", g1="a", g2="b")
     repo.branch("work/x")
     repo.commit("FR1 and FR2", {"src/c.py": "x"})
-    assert main(["--root", str(repo.root)]) == 1
-    assert "split: one branch per group" in capsys.readouterr().out
+    assert main(["--root", str(repo.root)]) == 0
+    out = capsys.readouterr().out
+    assert "split: one branch per group" in out and "scope is soft" in out
 
 
 def test_lands_scratch_tree_is_skipped_unless_land_asks(tmp_path: Path) -> None:

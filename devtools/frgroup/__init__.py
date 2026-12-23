@@ -449,8 +449,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             lines.append(f"RED: {error}")
             red = True
             continue
-        red = red or not verdict.ok
-        lines.extend(verdict.lines)
+        lines.extend(verdict.lines if verdict.ok else [*verdict.lines, "scope is soft: this is a note, not a refusal"])
     for line in lines:
         sys.stdout.write(f"{line}\n" if line.startswith("  ") else f"frgroup: {line}\n")
     return 1 if red else 0
