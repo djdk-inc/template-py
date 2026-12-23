@@ -4,26 +4,14 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    cooldown:
-      default-days: 7
-    groups:
-      patch-and-minor:
-        update-types: ["patch", "minor"]
+    open-pull-requests-limit: 0
   - package-ecosystem: "uv"
     directory: "/devtools"
     schedule:
       interval: "weekly"
-    cooldown:
-      default-days: 7
-    groups:
-      patch-and-minor:
-        update-types: ["patch", "minor"]
+    open-pull-requests-limit: 0
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
-    cooldown:
-      default-days: 7
-    groups:
-      patch-and-minor:
-        update-types: ["patch", "minor"]
+    open-pull-requests-limit: 0

@@ -1,8 +1,8 @@
-"""fanout's hooks (directive 29): `fanout hook stop|guard|land`, wired like `autonomy hook`.
+"""fanout's hooks (directive 29): `fanout hook stop|guard|land`.
 
 stop   Claude Code Stop hook for the frontend session. Blocks the turn while main's ready set is non-empty,
        naming `fanout`; passes when it is empty. A fanned-out session (on a `work/fr-*` branch) executes and
-       returns (directive 22), so it is never asked to fan out. Like `autonomy hook stop`, a turn already
+       returns (directive 22), so it is never asked to fan out. A turn already
        continued by a Stop hook (`stop_hook_active`) passes, so a start that keeps failing cannot trap the
        session; the failure is in fanout's own report.
 guard  Claude Code PreToolUse hook on edit tools (Edit, Write, MultiEdit, NotebookEdit). In a `work/fr-NNN-*`

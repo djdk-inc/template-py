@@ -52,7 +52,7 @@ def none(keys: Sequence[Key]) -> dict[Key, list[str]]:
 
 def approved_for(tmp: Path) -> dict[Key, Approval]:
     approved: dict[Key, Approval] = {}
-    assert seed(locks(tmp), approved, {}, none) == []
+    assert seed(locks(tmp), approved, none) == []
     return approved
 
 
@@ -82,23 +82,23 @@ def test_a_git_source_is_refused(tmp_path: Path) -> None:
     assert any("tool comes from git" in p for p in problems)
 
 
-def test_seeding_refuses_a_version_with_an_advisory_unless_accepted(tmp_path: Path) -> None:
+def test_seeding_refuses_a_version_with_an_advisory_and_accepts_none(tmp_path: Path) -> None:
     root = repo(tmp_path, bun=None)
 
     def vulnerable(keys: Sequence[Key]) -> dict[Key, list[str]]:
         return {k: ["GHSA-1"] for k in keys}
 
     approved: dict[Key, Approval] = {}
-    assert seed(locks(root), approved, {}, vulnerable) == ["refused requests 2.34.2: GHSA-1"]
+    assert seed(locks(root), approved, vulnerable) == ["refused requests 2.34.2: GHSA-1"]
     assert approved == {}
-    assert seed(locks(root), approved, {"requests==2.34.2": "unreachable here"}, vulnerable) == []
-    assert approved[("pypi", "requests", "2.34.2")].accepted == {"advisories": ["GHSA-1"], "reason": "unreachable here"}
 
 
-def test_scan_reports_only_advisories_not_accepted(tmp_path: Path) -> None:
-    approved = {("pypi", "a", "1"): Approval("pypi", "a", "1", accepted={"advisories": ["X"], "reason": "r"})}
-    assert scan(approved, lambda keys: {k: ["X"] for k in keys}) == []
-    assert scan(approved, lambda keys: {k: ["X", "Y"] for k in keys}) == ["a 1 (pypi): Y"]
+def test_scan_reports_every_advisory(tmp_path: Path) -> None:
+    approved = {("pypi", "a", "1"): Approval("pypi", "a", "1")}
+    assert scan(approved, lambda keys: {k: [] for k in keys}) == []
+    assert scan(approved, lambda keys: {k: ["X"] for k in keys}) == [
+        "a 1 (pypi): X; upgrade to the fixed version, or pull it"
+    ]
 
 
 def test_the_approved_file_round_trips_and_the_cli_exits_red_on_a_problem(tmp_path: Path) -> None:
@@ -150,7 +150,7 @@ def test_a_uv_lock_entry_from_outside_an_approved_registry_is_refused_naming_it(
 
 def approved_for_clean(root: Path) -> dict[Key, Approval]:
     approved: dict[Key, Approval] = {}
-    seed(locks(root), approved, {}, none)
+    seed(locks(root), approved, none)
     return approved
 
 

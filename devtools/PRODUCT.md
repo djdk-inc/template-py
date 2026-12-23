@@ -12,7 +12,7 @@ close the supply-chain rows; the rest are the roadmap below.
 
 | # | Risk | Where | Likely | Impact | Fix |
 |---|------|-------|--------|--------|-----|
-| 1 | Any dependency version the public registries serve installs the moment a lock is refreshed: no approval, no age cooldown, no internal source. A hijacked release reaches every repo within one `uv lock --upgrade`. | every `uv.lock` (12) and `bun.lock` (2); no `[[tool.uv.index]]`, no `exclude-newer` | high | high | FR-3 to FR-6 |
+| 1 | Any dependency version the public registries serve installs the moment a lock is refreshed: no approval, no health check, no internal source. A hijacked release reaches every repo within one `uv lock --upgrade`. | every `uv.lock` (12) and `bun.lock` (2); no `[[tool.uv.index]]`, no `exclude-newer` | high | high | FR-3 to FR-6 |
 | 2 | Known-vulnerable versions are locked today: requests 2.31.0 (8 repos), mcp 1.29.0 (9), opentelemetry-api 1.37.0 (7), wcmatch 8.5.2 (9), zod 4.4.3 (stylist, high). Scans miss them: template-py's `scripts/audit.py` checks runtime deps only (`--no-dev`) and groceries, harvester, stylist and in-flight run no scan. | locks; `template-py/scripts/audit.py` | certain | medium | FR-3, FR-7 |
 | 3 | Unlocked installs fetch whatever is newest and run it: `uv run --with pytest --with inspect-ai` (in-flight spec hook), `uvx --from git+ssh://...development` (harvester `build.sh`), `uv tool install git+https://...development` at every medbot SessionStart, `curl https://claude.ai/install.sh \| bash` and an unlocked `pip install -r` (stylist `cloud.py` image), `ghcr.io/astral-sh/uv:latest` (restaurants `Dockerfile`), `Bash(bunx *)` pre-allowed (in-flight). | repo code, hooks, images, settings | high | high | FR-8, FR-9 |
 | 4 | An agent with a shell can reach any host: the cloud Default environment's network is unrestricted, and the Mac sandbox allows `*.googleapis.com`, `api.github.com` and huggingface, which accept uploads. Exfiltration needs one injected instruction. | Default environment; `~/.claude/settings.json` | medium | high | roadmap 1, after FR-6 |
@@ -237,42 +237,41 @@ run mirror promote]
   - The set is seeded from today's locks with requests, mcp, opentelemetry-api, wcmatch and zod moved to fixed versions, and every repo's lock is regenerated against it.
   - A lock with a package or version missing from the set, or a different sha256, fails the gate naming each one.
   - Dev and tool dependencies count the same as runtime ones.
-- **Status:** open (partly done: `mirror check` and `mirror seed` built, approved set seeded from all 14 locks with requests 2.34.2, semgrep 1.188.0 (opentelemetry-api 1.45.3) and zod 4.6.7; mcp 1.29.0 and wcmatch 8.5.2 kept as accepted advisories because semgrep pins them, reasons in `mirror/approved.jsonl`; rollout to every repo's gate in progress)
+- **Status:** open (partly done: `mirror check` and `mirror seed` built, approved set seeded from all 14 locks with requests 2.34.2, semgrep 1.188.0 (opentelemetry-api 1.45.3) and zod 4.6.7; mcp 1.29.0 and wcmatch 8.5.2 pulled on 2026-12-22 and replaced by mcp 1.30.0 and wcmatch 13.0.2 through a uv override over semgrep's pins (no advisory is ever accepted); rollout to every repo's gate in progress)
 - **PR:** none yet
 - **Eval:** `mirror/tests/test_mirror.py`; `mirror check` green on every repo's main
 - **Source:** David, voice call, 2026-12-13: "an internal package mirror of secure validated versions that have been approved, declared free of CVEs"
 
-### FR-4: A new version enters only through promotion
+### FR-4: A version enters when it is healthy, with no human step
 
-- **Outcome:** asking for a new package or version runs one command that approves it with its whole dependency closure only if every file is at least 7 days old, has no known advisory or malware report, is not yanked, and has a recorded sha256; anything that fails is refused with the reason.
+- **Outcome:** a lock uses the newest stable version its constraints allow that has no known advisory or malware report, is not yanked, and has a recorded sha256; promotion approves it with its whole dependency closure the moment those checks pass, and anything that fails is refused with the failed check named. No age hold, no override, no one approves by hand.
 - **Group:** mirror
-- **Workflow:** `mirror promote <name>==<version>` (Python or npm) → resolve the closure → per file: age, OSV and registry advisories (including `MAL-` malware entries), yanked flag, hash → pass: upload to the mirror (FR-5) and append to `approved.jsonl`, committed to development main → fail: one line per reason, nothing uploaded.
+- **Workflow:** change a dependency → `uv lock` / `bun install` resolve the newest stable version → `mirror promote <lock>` checks the closure: OSV and registry advisories (including `MAL-` malware entries), yanked flag, served by the registry, lock hash served → pass: recorded in the approved set → fail: one line per refused version, nothing written; exclude that version and relock.
 
 ```mermaid
 flowchart LR
-  P[mirror promote pkg==ver] --> Rz[resolve closure
-uv pip compile / bun]
-  Rz --> S{each file:
-age ≥ 7 days?
-no OSV advisory or MAL-?
+  L[uv lock / bun install
+newest stable version] --> P[mirror promote LOCK]
+  P --> S{each version:
+served?
 not yanked?
-sha256 recorded?}
-  S -->|all pass| U[upload to mirror repo]
-  U --> W[(approved.jsonl
-+ scan result)]
-  S -->|any fail| X[refused: reason per file]
+no advisory or MAL-?
+lock hash served?}
+  S -->|all pass| W[(approved set)]
+  S -->|any fail| X[refused: failed check named;
+exclude the version, relock]
 ```
 
-- **Why:** a cooldown plus advisory and malware checks stops a freshly hijacked release, which is how most registry compromises spread, before it reaches any repo.
+- **Why:** advisory, malware, yank and hash checks keep unhealthy versions out; the owner chose healthy over newest and dropped the 7-day age hold, which had held fixes back and asked him for approvals.
 - **Acceptance:**
-  - A version published less than 7 days ago is refused, naming its publish date; David can override one version with a recorded reason.
-  - A version with a known advisory or malware report is refused, naming the advisory.
+  - A version with a known advisory or malware report is refused, naming it; a yanked, pulled or hash-mismatched version is refused, naming the check.
+  - A version published today is approved once its checks pass.
+  - `mirror promote` takes no `--override` and no `--days`.
   - The closure is approved whole or not at all.
-  - Promotion runs as one service account that alone can write the mirror; developer and session identities can only read.
 - **Status:** open
 - **PR:** none yet
-- **Eval:** none yet (planned: promote a known-vulnerable version, a version under 7 days old and a clean one against the real registries and mirror; only the clean one lands)
-- **Source:** David, voice call, 2026-12-13
+- **Eval:** `mirror/tests/test_promote.py`
+- **Source:** David, voice call, 2026-12-22: "tear out the cooldown entirely and just replace it with ... the latest stable, scanned, approved, healthy ... package. So instead of trying to always hit the top of the latest packages, we just get whatever is ... last approved and healthy." (The 7-day cooldown this replaced was never his words: it was added under a Dec 13 source that did not say it.)
 
 ### FR-5: The mirror serves only approved files
 

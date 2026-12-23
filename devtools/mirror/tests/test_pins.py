@@ -245,7 +245,7 @@ def test_settings_flag_allow_rules_and_hook_commands_but_not_deny_or_ask() -> No
                     "hooks": [
                         {
                             "type": "command",
-                            "command": "uv tool run --from git+https://github.com/djdk-inc/development autonomy hook stop",
+                            "command": "uv tool run --from git+https://github.com/djdk-inc/development land --version",
                         }
                     ]
                 }
@@ -262,10 +262,6 @@ def test_a_repo_skips_a_path_only_with_a_reason_and_lock_files_are_left_to_mirro
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "cases.toml").write_text('command = "uvx ruff"\n')
     (tmp_path / "uv.lock").write_text('source = { git = "git+https://x/y" }\n')
-    (tmp_path / ".github").mkdir()
-    (tmp_path / ".github" / "dependabot.yml").write_text(
-        'version: 2\nupdates:\n  - package-ecosystem: "uv"\n    directory: "/"\n    cooldown:\n      default-days: 7\n'
-    )
     (tmp_path / "build.sh").write_text("bunx tsc\n")
     assert sorted(h.path for h in scan(tmp_path)) == ["build.sh", "tests/cases.toml"]
     (tmp_path / "pyproject.toml").write_text(

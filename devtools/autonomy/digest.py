@@ -6,13 +6,13 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from autonomy.hooks import load_decisions, replay
-from autonomy.transcript import is_correction, last_line, load_signals
+from autonomy.transcript import last_line
 from policy import Policy, RegistryError, load_registry
 
 Row = dict[str, Any]
 SAMPLES = 80
 INTERRUPT_KINDS = ("question", "closing_question", "permission", "interrupt")
+REPLIED_KINDS = ("question", "closing_question", "followup", "interrupt")
 
 
 def since(events: Iterable[Row], start: str) -> list[Row]:
@@ -52,34 +52,6 @@ def _samples(rows: list[Row], title: str, agent_of: Callable[[Row], object]) -> 
         if e["answer"]:
             lines.append(f"  - David: {_one_line(e['answer'])}")
     return [*lines, ""]
-
-
-def replay_section(rows: list[Row]) -> list[str]:
-    signals = load_signals()
-    decisions = load_decisions()
-    asks = [e for e in rows if e["kind"] in ("question", "closing_question")]
-    held = [(e, rule) for e in asks if (rule := replay(e, signals, decisions)) is not None]
-    by_rule = Counter(rule for _, rule in held)
-    risky = [e for e, _ in held if is_correction(str(e["answer"]), signals)]
-    lines = [
-        "## Hook replay",
-        "",
-        f"The stop and ask hooks would have held {len(held)} of {len(asks)} questions.",
-        "",
-        "| rule | held |",
-        "|---|---|",
-        *[f"| {rule} | {n} |" for rule, n in by_rule.most_common()],
-        "",
-        f"Held where David's reply was a correction ({len(risky)}): check the rule did not settle the wrong way.",
-        "",
-    ]
-    for e in risky[:SAMPLES]:
-        lines.append(f"- `{e['id']}` {_one_line(last_line(str(e['agent'])))}")
-        lines.append(f"  - David: {_one_line(e['answer'])}")
-    return [*lines, ""]
-
-
-REPLIED_KINDS = ("question", "closing_question", "followup", "interrupt")
 
 
 def _corrected(e: Row) -> bool:
@@ -172,7 +144,6 @@ def render(events: list[Row], start: str, registries: list[Path] | None = None) 
         ),
         "",
     ]
-    out += replay_section(rows)
     out += policy_section(rows, registries or [], start)
     out += _samples([e for e in rows if e["kind"] == "question"], "AskUserQuestion", lambda e: e["agent"])
     out += _samples(go_no_go, "Go/no-go closing questions", lambda e: last_line(str(e["agent"])))

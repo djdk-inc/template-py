@@ -26,4 +26,4 @@ directives_through = 26
 23 = { name = "Fast gate", enforced_by = ["scripts/gate.py", "tests/support/ports.py", "tests/conformance/test_gate_selection.py", "tests/conformance/test_ports.py"] }
 24 = { name = "In-flight board", prose_reason = "the board lives in the claude.ai artifact store, outside any repo" }
 25 = { name = "No CI: the pre-push gate is the merge gate", enforced_by = ["lefthook.toml", "scripts/pre-push", "scripts/gate", "scripts/gate.py", "scripts/setup.py", ".claude/settings.json", "tests/conformance/test_no_ci.py"] }
-26 = { name = "Decide, don't ask: interrupts are mined weekly and settled up front", prose_reason = "autonomy runs outside this repo; no Claude Code hook is wired here, by the owner's 2026-12-13 decision" }
+26 = { name = "Decide, don't ask: interrupts are mined weekly and settled up front", prose_reason = "the autonomy hook and its decisions ledger were removed on 2026-12-22 (owner, voice); settled answers go into a run's setup contract by tooling, never a hook" }

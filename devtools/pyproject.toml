@@ -27,6 +27,9 @@ lifecycle = "lifecycle:main"
 requires = ["uv_build>=0.9,<0.14"]
 build-backend = "uv_build"
 
+[tool.uv]
+override-dependencies = ["mcp>=1.30,<2", "wcmatch>=11.2"]
+
 [tool.uv.build-backend]
 module-root = ""
 module-name = ["land", "autonomy", "safe_async", "paved", "policy", "fanout", "preflight", "mirror", "frlint", "frgroup", "lease", "macjob", "toolversion", "landq", "frsetup", "lifecycle"]

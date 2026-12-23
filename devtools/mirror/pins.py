@@ -34,7 +34,6 @@ A repo skips a tracked file with a reason in `pyproject.toml` `[tool.pins.skip]`
 `"pins": {"skip": {...}}`: `"tests/fixtures/cases.toml" = "the scanner's own fixtures"`. An entry that is a glob, names
 no tracked file or gives no reason is itself a hit.
 
-Dependabot (security-infrastructure FR16): see `mirror.dependabot`.
 """
 
 from __future__ import annotations
@@ -50,8 +49,6 @@ from pathlib import Path
 from typing import Any, cast
 
 import yaml
-
-from mirror import dependabot
 
 LOCKS = {"uv.lock", "bun.lock", "bun.lockb", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock"}
 SKIPPED_DIRS = {".git", "node_modules", ".venv", "work", "__pycache__"}
@@ -873,6 +870,4 @@ def scan(root: Path) -> list[Hit]:
         except (UnicodeDecodeError, OSError):
             continue
         hits += scan_text(relative, text)
-    configs = {c: (root / c).read_text(encoding="utf-8") for c in dependabot.CONFIGS if c in tracked}
-    hits += [Hit(path, line, why) for path, line, why in dependabot.problems(tracked, configs)]
     return hits

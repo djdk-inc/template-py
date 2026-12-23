@@ -36,7 +36,6 @@ This repo is a GitHub template repository. It carries the reusable structure of 
 4. Write the first real code in `src/python/` (add `src/ts/` or another language folder only when the project actually gains that language), and the first end-to-end test in `tests/e2e/`.
 5. Commit on a branch and `git push`: the pre-push hook runs the gate (`scripts/gate.py`, see `AGENTS.md`). Never skip it; a pushed, green branch is ready to land.
 6. Land it on `main`. The owner lands with `land <branch...>` from this repo's `devtools/`, the owner's toolchain and optional: without it, merge the pushed, green branch yourself. Nothing waits on CI; there is none.
-   - The Claude Code hooks call `autonomy` and `land` from that toolchain only when they are installed, and print a `dev tools skipped:` line otherwise. `TEMPLATE_DEV_TOOLS=1` makes the SessionStart hook install them, pinned to one commit, for anyone with access.
 7. From then on, product work flows through `PRODUCT.md`: the owner publishes feature requests there, an agent picks one up by number and builds it end to end.
 
 For TypeScript / Bun / web projects, use [djdk-inc/template-ts](https://github.com/djdk-inc/template-ts) instead.

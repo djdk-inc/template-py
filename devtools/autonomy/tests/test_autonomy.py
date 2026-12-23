@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-import io
 import json
 from pathlib import Path
 from typing import Any
 
-from autonomy import hooks, main, store
+from autonomy import main, store
 from autonomy.transcript import load_signals
 
 SIGNALS = load_signals()
-DECISIONS = hooks.load_decisions()
 CWD = "/Users/someone/workspace/widget-worktrees/fix"
 
 
@@ -132,60 +130,6 @@ def test_a_question_answered_by_message_takes_the_message(tmp_path: Path) -> Non
     assert [(e["kind"], e["answer"]) for e in events] == [("question", "whatever is simplest")]
 
 
-def run_hook(event: str, payload: dict[str, Any]) -> dict[str, Any]:
-    out = io.StringIO()
-    hooks.run(event, json.dumps(payload), out)
-    return json.loads(out.getvalue()) if out.getvalue() else {}
-
-
-def test_stop_holds_a_go_no_go_ending_once() -> None:
-    held = run_hook("stop", {"last_assistant_message": "All green.\n\nWant me to open the PR?"})
-    assert held["decision"] == "block"
-    assert run_hook("stop", {"last_assistant_message": "Want me to open the PR?", "stop_hook_active": True}) == {}
-
-
-def test_stop_lets_real_blockers_and_plain_endings_through() -> None:
-    assert run_hook("stop", {"last_assistant_message": "NEEDS DAVID: approve the $40 charge?"}) == {}
-    assert run_hook("stop", {"last_assistant_message": "Done. Tests pass."}) == {}
-    assert run_hook("stop", {"last_assistant_message": "Which of the two layouts reads better to you?"}) == {}
-
-
-def test_stop_reads_the_transcript_when_no_message_is_given(tmp_path: Path) -> None:
-    path = write_session(tmp_path, [human("t0", "go"), say("t1", "Built.\n\nShould I merge it?")])
-    held = run_hook("stop", {"transcript_path": str(path)})
-    assert "ship-the-work" in held["reason"]
-
-
-def test_stop_answers_a_settled_question_with_the_ledger() -> None:
-    held = run_hook("stop", {"last_assistant_message": "Should I install it as a launchd job?"})
-    assert "no-launchd" in held["reason"]
-
-
-def test_ask_takes_the_recommended_option() -> None:
-    denied = run_hook("ask", {"tool_input": ASK})["hookSpecificOutput"]
-    assert denied["permissionDecision"] == "deny"
-    assert "JSONL file (Recommended)" in denied["permissionDecisionReason"]
-
-
-def test_ask_lets_an_open_question_through() -> None:
-    open_question = {
-        "questions": [{"question": "What should the app be called?", "options": [{"label": "A"}, {"label": "B"}]}]
-    }
-    assert run_hook("ask", {"tool_input": open_question}) == {}
-    marked = {
-        "questions": [{"question": "NEEDS DAVID: which card pays?", "options": [{"label": "Visa (Recommended)"}]}]
-    }
-    assert run_hook("ask", {"tool_input": marked}) == {}
-
-
-def test_every_decision_names_its_evidence() -> None:
-    import tomllib
-
-    raw = tomllib.loads(hooks.DECISIONS_PATH.read_text())
-    for decision in raw["decision"]:
-        assert decision["evidence"], decision["id"]
-
-
 def test_cli_extract_then_digest(tmp_path: Path, capsys: Any) -> None:
     write_session(tmp_path / "projects", SESSION)
     data = str(tmp_path / "data")
@@ -195,8 +139,8 @@ def test_cli_extract_then_digest(tmp_path: Path, capsys: Any) -> None:
     registry.write_text("")
     assert main(["--data", data, "digest", "--since", "2026-11-01", "--stdout", "--policy", str(registry)]) == 0
     text = capsys.readouterr().out
-    assert "Hook replay" in text
-    assert "would have held 2 of 2 questions" in text
+    assert "Hook replay" not in text
+    assert "## By project" in text
 
 
 POLICY_TOML = """

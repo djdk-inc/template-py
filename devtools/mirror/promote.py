@@ -1,15 +1,14 @@
-"""mirror promote: a new version enters the approved set only after its cooldown and checks (PRODUCT.md FR-4).
+"""mirror promote: a version enters the approved set when its checks pass, with no human step (PRODUCT.md FR-4).
 
-    mirror promote LOCK... [--override NAME==VERSION:REASON] [--dry-run] [--days N]
+    mirror promote LOCK... [--dry-run]
 
-Change a dependency in a repo, regenerate its lock, then promote the lock: every entry the approved set lacks, or
-whose hashes it lacks, is the closure to approve. Each one must be in its registry, not yanked, free of advisories and
-malware reports, served with exactly the hashes the lock records, and every file the lock names at least 7 days old.
-One failure refuses the whole closure and writes nothing; a dry run then still lists what would be approved, so a mixed
-lock shows both sides. `--override NAME==VERSION:REASON` lets David keep one version refused only for its cooldown or
-an advisory, with a reason that is not empty; the reason and what it overrode are recorded on the version. Malware, a
-yanked version, a version the registry no longer serves and a lock hash the registry does not serve are never lifted.
-The 7-day cooldown is policy: `--days` may only raise it.
+Change a dependency in a repo, regenerate its lock (uv and bun resolve to the newest stable version the constraints
+allow), then promote the lock: every entry the approved set lacks, or whose hashes it lacks, is the closure to approve.
+Each one must be in its registry, not yanked, free of advisories and malware reports, and served with exactly the hashes
+the lock records. There is no age hold and no override: a version that passes is approved, a version that fails is
+refused with the failed check named, and the lock is moved off it (exclude that version and relock). One failure
+refuses the whole closure and writes nothing; a dry run then still lists what would be approved, so a mixed lock shows
+both sides.
 
 Advisories: PyPI's JSON API (OSV data, `MAL-` ids are malware) and npm's bulk advisory endpoint (an advisory titled
 "Malware in" or "Malicious Package in", or tagged CWE-506, counts as malware). A version its registry no longer serves is refused, since registries pull malware.
@@ -23,14 +22,11 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
 from mirror import Approval, Key, advisory_id, entries_of, is_malware, npm_bulk, npm_matches
-
-COOLDOWN_DAYS = 7
-LIFTABLE = ("published ", "advisory ")
 
 
 @dataclass(frozen=True)
@@ -96,7 +92,7 @@ def registry(k: Key) -> Release:
     return pypi_release(k) if k[0] == "pypi" else npm_release(k)
 
 
-def refusals(hashes: frozenset[str], release: Release, now: datetime, days: int) -> list[str]:
+def refusals(hashes: frozenset[str], release: Release) -> list[str]:
     if not release.served:
         return ["not served by its registry (pulled or never published)"]
     found: list[str] = []
@@ -109,65 +105,30 @@ def refusals(hashes: frozenset[str], release: Release, now: datetime, days: int)
     unknown = sorted(hashes - set(release.uploaded))
     if unknown:
         found.append(f"lock hash not served by the registry: {', '.join(unknown)}")
-    times = [release.uploaded[h] for h in hashes if h in release.uploaded]
-    if times and now - max(times) < timedelta(days=days):
-        newest = max(times)
-        found.append(f"published {newest.date().isoformat()}, under the {days}-day cooldown")
     return found
 
 
 def promote(
     paths: Sequence[Path],
     approved: dict[Key, Approval],
-    overrides: Mapping[str, str],
     lookup: Registry,
-    now: datetime,
-    days: int = COOLDOWN_DAYS,
 ) -> tuple[list[str], list[Key], list[Key]]:
-    if days < COOLDOWN_DAYS:
-        return (
-            [f"--days {days} is under the {COOLDOWN_DAYS}-day cooldown, which is policy; --days only raises it"],
-            [],
-            [],
-        )
-    problems = [
-        f"override {name} gives no reason; say why it is kept" for name, why in overrides.items() if not why.strip()
-    ]
-    entries, found = entries_of(paths)
-    problems += found
+    entries, problems = entries_of(paths)
     closure: dict[Key, frozenset[str]] = {}
     for entry in entries:
         k = (entry.ecosystem, entry.name, entry.version)
         known = approved.get(k)
         if known is None or not entry.hashes <= known.hashes:
             closure[k] = closure.get(k, frozenset()) | entry.hashes
-    kept: dict[Key, dict[str, Any] | None] = {}
+    passing: list[Key] = []
     for k, hashes in sorted(closure.items()):
-        release = lookup(k)
-        reasons = refusals(hashes, release, now, days)
-        reason = overrides.get(f"{k[1]}=={k[2]}", "").strip()
-        fixed = [r for r in reasons if not r.startswith(LIFTABLE)]
-        if reasons and reason and fixed:
-            problems.append(
-                f"refused {k[1]} {k[2]} ({k[0]}): {'; '.join(reasons)}; an override cannot lift {'; '.join(fixed)}"
-            )
-        elif reasons and not reason:
+        reasons = refusals(hashes, lookup(k))
+        if reasons:
             problems.append(f"refused {k[1]} {k[2]} ({k[0]}): {'; '.join(reasons)}")
-        elif reasons:
-            ids = sorted([*release.advisories, *release.malware])
-            kept[k] = {"advisories": ids, "reason": reason, "overrode": reasons, "at": now.date().isoformat()}
         else:
-            kept[k] = None
-    passing = sorted(kept)
+            passing.append(k)
     if problems:
         return problems, [], passing
     for k, hashes in closure.items():
-        item = approved.setdefault(k, Approval(*k))
-        item.hashes |= hashes
-        if kept[k] is not None:
-            item.accepted = kept[k]
+        approved.setdefault(k, Approval(*k)).hashes |= hashes
     return [], sorted(closure), passing
-
-
-def now_utc() -> datetime:
-    return datetime.now(UTC)

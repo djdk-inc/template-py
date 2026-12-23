@@ -6,19 +6,20 @@
                                  its workspace members; every uv.lock file (sdist and each wheel) must come from
                                  files.pythonhosted.org with a hash, and a binary bun.lockb is refused
     mirror seed LOCK...          build approved.jsonl from these locks, refusing any version with a known advisory
-    mirror scan                  look up every approved version's advisories again; red on any not accepted
-    mirror promote LOCK...       approve what these locks add, after a 7-day cooldown and advisory, malware, yank
-                                 and hash checks, all or nothing (mirror/promote.py)
+    mirror scan                  look up every approved version's advisories again; red on any advisory
+    mirror promote LOCK...       approve what these locks add once advisory, malware, yank and hash checks pass,
+                                 all or nothing, with no age hold and no override (mirror/promote.py)
     mirror pins [ROOT]           no unlocked install, unpinned image or tag-only Action in any tracked file
                                  (mirror/pins.py)
 
 The approved set is `mirror/approved.jsonl`, shipped inside the installed tool, so a repo's gate checks against the
 set of the devtools version it has installed. One JSON record per package version:
 
-    {"ecosystem": "pypi", "name": "requests", "version": "2.34.2", "hashes": ["sha256:..."], "accepted": null}
+    {"ecosystem": "pypi", "name": "requests", "version": "2.34.2", "hashes": ["sha256:..."]}
 
-`accepted` is null, or {"advisories": [...], "reason": "..."}: advisories David's process reviewed and kept, with
-the reason. Advisories come from PyPI's JSON API (OSV data) and npm's bulk advisory endpoint.
+No advisory is ever accepted: a version with one is upgraded to the fixed stable version, and where no fix exists
+it is pulled from the approved set and the owner is told (decision 4, owner, voice, 2026-12-22). Advisories come
+from PyPI's JSON API (OSV data) and npm's bulk advisory endpoint.
 """
 
 from __future__ import annotations
@@ -55,7 +56,6 @@ class Approval:
     name: str
     version: str
     hashes: set[str] = field(default_factory=lambda: set[str]())
-    accepted: dict[str, Any] | None = None
 
     def record(self) -> dict[str, Any]:
         return {
@@ -63,7 +63,6 @@ class Approval:
             "name": self.name,
             "version": self.version,
             "hashes": sorted(self.hashes),
-            "accepted": self.accepted,
         }
 
 
@@ -234,7 +233,6 @@ def load(path: Path = APPROVED) -> dict[Key, Approval]:
             normalized(str(record["ecosystem"]), str(record["name"])),
             str(record["version"]),
             set(cast(list[str], record["hashes"])),
-            cast(dict[str, Any] | None, record.get("accepted")),
         )
         approved[(item.ecosystem, item.name, item.version)] = item
     return approved
@@ -341,20 +339,15 @@ def advisories(keys: Sequence[Key]) -> dict[Key, list[str]]:
     return found
 
 
-def seed(
-    paths: Sequence[Path], approved: dict[Key, Approval], accept: Mapping[str, str], lookup: Advisories
-) -> list[str]:
+def seed(paths: Sequence[Path], approved: dict[Key, Approval], lookup: Advisories) -> list[str]:
     entries, problems = entries_of(paths)
     fresh = {(e.ecosystem, e.name, e.version) for e in entries} - set(approved)
     found = lookup(sorted(fresh))
     for entry in entries:
         k = (entry.ecosystem, entry.name, entry.version)
         if k in fresh and found.get(k):
-            reason = accept.get(f"{entry.name}=={entry.version}")
-            if reason is None:
-                problems.append(f"refused {entry.name} {entry.version}: {', '.join(found[k])}")
-                continue
-            approved.setdefault(k, Approval(*k, accepted={"advisories": found[k], "reason": reason}))
+            problems.append(f"refused {entry.name} {entry.version}: {', '.join(found[k])}")
+            continue
         approved.setdefault(k, Approval(*k)).hashes |= entry.hashes
     return problems
 
@@ -363,10 +356,8 @@ def scan(approved: Mapping[Key, Approval], lookup: Advisories) -> list[str]:
     found = lookup(sorted(approved))
     problems: list[str] = []
     for k, ids in sorted(found.items()):
-        kept = set(cast(list[str], (approved[k].accepted or {}).get("advisories", [])))
-        new = [i for i in ids if i not in kept]
-        if new:
-            problems.append(f"{k[1]} {k[2]} ({k[0]}): {', '.join(new)}")
+        if ids:
+            problems.append(f"{k[1]} {k[2]} ({k[0]}): {', '.join(ids)}; upgrade to the fixed version, or pull it")
     return problems
 
 
@@ -385,15 +376,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     check_parser.add_argument("--approved", type=Path, default=APPROVED)
     seed_parser = commands.add_parser("seed")
     seed_parser.add_argument("locks", nargs="+", type=Path)
-    seed_parser.add_argument("--accept", action="append", default=[], metavar="NAME==VERSION:REASON")
     seed_parser.add_argument("--approved", type=Path, default=APPROVED)
     scan_parser = commands.add_parser("scan")
     scan_parser.add_argument("--approved", type=Path, default=APPROVED)
     promote_parser = commands.add_parser("promote")
     promote_parser.add_argument("locks", nargs="+", type=Path)
-    promote_parser.add_argument("--override", action="append", default=[], metavar="NAME==VERSION:REASON")
     promote_parser.add_argument("--dry-run", action="store_true")
-    promote_parser.add_argument("--days", type=int, default=7, help="raise the 7-day cooldown; it never goes lower")
     promote_parser.add_argument("--approved", type=Path, default=APPROVED)
     pins_parser = commands.add_parser("pins")
     pins_parser.add_argument("root", nargs="?", default=".")
@@ -411,19 +399,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return report(scan(approved, advisories), f"green, {len(approved)} approved version(s), no new advisory")
     if args.command == "promote":
         return run_promote(args, approved)
-    accept = dict(a.split(":", 1) for a in cast(list[str], args.accept))
-    problems = seed(cast(list[Path], args.locks), approved, accept, advisories)
+    problems = seed(cast(list[Path], args.locks), approved, advisories)
     save(approved, cast(Path, args.approved))
     return report(problems, f"green, {len(approved)} approved version(s)")
 
 
 def run_promote(args: argparse.Namespace, approved: dict[Key, Approval]) -> int:
-    from mirror.promote import now_utc, promote, registry
+    from mirror.promote import promote, registry
 
-    overrides = {name: reason for name, _, reason in (o.partition(":") for o in cast(list[str], args.override))}
-    problems, added, passing = promote(
-        cast(list[Path], args.locks), approved, overrides, registry, now_utc(), cast(int, args.days)
-    )
+    problems, added, passing = promote(cast(list[Path], args.locks), approved, registry)
     shown = added if not problems else (passing if args.dry_run else [])
     for k in shown:
         sys.stdout.write(f"mirror: {'would approve' if args.dry_run else 'approved'} {k[1]} {k[2]} ({k[0]})\n")

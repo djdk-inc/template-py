@@ -337,7 +337,7 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 
 - Supply chain round 2 (security-infrastructure FR-14, FR-15, FR-16, 2026-12-13): every install of djdk-inc/development, the SessionStart dev-tools hook included, names commit 12307245, whose `mirror` catches about 30 more unpinned forms.
 - `mirror check .` and `mirror pins .` now run on every push, documents-only and test-only included, like `frgroup`: a banned install in a README fence or a test no longer lands green.
-- `.github/dependabot.yml` gives every ecosystem (uv, github-actions) a 7-day cooldown and one patch-and-minor group, so a just-published release waits a week before it is proposed; the owner chose Dependabot over Renovate.
+- `.github/dependabot.yml` gave every ecosystem (uv, github-actions) a 7-day cooldown and one patch-and-minor group; the owner chose Dependabot over Renovate. The cooldown was removed on 2026-12-22 (see the last entry).
 
 ## FR workshop template (development directive 46, 2026-12-13)
 
@@ -424,3 +424,18 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 - Fork (decided): the replay is `scripts/permits.py` itself, linked into the package, so the gate's permission verdicts and the contract's cannot differ.
 - Fork (decided): secret and sign-in probes run the real read and discard its output unread; a metadata call would not prove the value can be read.
 - Fork (decided): wheels come from Artifact Registry unless the contract names another index and says why; the lock must name that one index and no other.\n\n## 2026-12-21: no deny rules in the repo settings\n\nOwner: cloud sessions are disposable, so nothing in them should stop a run. The deny list moved to `docs/mac-settings.json` for the Mac's user settings. `macjob` prompt jobs read main's repo settings, so on the Mac they are covered only once that list is in `~/.claude/settings.json`.\n
+
+## No package cooldown (2026-12-22)
+- Owner's words (voice, 2026-12-22): "tear out the cooldown entirely and just replace it with ... the latest stable, scanned, approved, healthy ... package. So instead of trying to always hit the top of the latest packages, we just get whatever is ... last approved and healthy."
+- Why: the 7-day hold was never his rule. It entered FR-4 under a Dec 13 source that did not say it, moved here with e99ccbd, and its `--override` made every hold a question for him (the speech and Playwright approvals).
+- Decided: `mirror promote` checks served, yanked, advisory, malware and lock hash only, and has no `--days` and no `--override`; the resolver (uv, bun) picks the newest stable version and a refused one is excluded and relocked. The Dependabot checker (`mirror/dependabot.py`) is gone with the cooldown it enforced. `.github/dependabot.yml` keeps no cooldown and sets `open-pull-requests-limit: 0`, so Dependabot opens no version-chasing PRs and only security updates come through.
+
+## No autonomy hook (2026-12-22)
+- Owner's words (voice, 2026-12-22): "Also get rid of the hook and anything to do with that."
+- Removed: `autonomy hook stop|ask` (`autonomy/hooks.py`), its ledger `autonomy/decisions.toml`, its case set `autonomy/cases.toml`, the weekly miner brief `autonomy/WEEKLY.md` that fed the ledger, and the digest's "Hook replay" section. `autonomy extract` and `autonomy digest` stay for the policy ladder (directive 28). The ledger's text is in git history only, as reference: it was never approved. Settled answers will go into a run's setup contract by tooling.
+
+## No accepted advisories (2026-12-22)
+- Owner's words (voice, 2026-12-22): "I want them fixed. So, upgraded to a stable version. That is. Secure, etc." His rule for every security finding: upgrade to the fixed stable version; if no fix exists and it is a real risk, pull the package at once and tell him. Never ignore or accept.
+- Removed: `accepted` on approved versions, `mirror seed --accept`, and the scan's accepted-advisory skip. `mirror scan` now names every advisory with "upgrade to the fixed version, or pull it".
+- mcp 1.29.0 and wcmatch 8.5.2 were pulled. semgrep 1.188.0 to 1.190.0 all pin `mcp==1.29.0` and `wcmatch~=8.3`, so devtools overrides them (`[tool.uv] override-dependencies`): mcp 1.30.0 (mcp 2 renames FastMCP, which semgrep imports) and wcmatch 13.0.2. semgrep 1.188.0 starts with both. `mirror promote` approved the new closure with no human step.
+

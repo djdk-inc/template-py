@@ -3,17 +3,15 @@
 autonomy extract            new transcript lines -> <data>/events.jsonl (--full rescans everything)
 autonomy digest --since D   the interrupts since date D as markdown -> <data>/digests/<today>.md, with
                             policy ladder proposals for each repo's policy.toml (directive 28; never edits)
-autonomy hook stop|ask      Claude Code hooks: hold go/no-go and settled questions
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
-import sys
 from pathlib import Path
 
-from autonomy import digest, hooks, store
+from autonomy import digest, store
 from autonomy.transcript import load_signals
 
 
@@ -41,14 +39,8 @@ def main(argv: list[str] | None = None) -> int:
         help="a repo's policy.toml to propose ladder moves for (repeatable; default: ~/workspace/*/policy.toml)",
     )
 
-    hk = sub.add_parser("hook")
-    hk.add_argument("event", choices=["stop", "ask"])
-
     args = parser.parse_args(argv)
     data: Path = args.data or store.data_home()
-
-    if args.command == "hook":
-        return hooks.run(args.event, sys.stdin.read(), sys.stdout)
 
     if args.command == "extract":
         scanned, added = store.extract(args.root, data, load_signals(), full=args.full)
