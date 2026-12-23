@@ -30,7 +30,16 @@ The agent brief for this repo. Rules that code can check live in code; this file
 
 ## A run's decisions and setup
 
-- `run-policy.toml` pre-answers a run's decisions: land on green without asking, take the default at a fork, and what is denied. Follow it; do not ask what it already answers.
+- `run-policy.toml` pre-answers a run's decisions: land on green without asking, the eight answers below, and what is denied. `just contract FR<n>` refuses a policy that lacks any of them and prints every answer into the run's contract. Follow them; never ask what they answer.
+  1. **Keep going:** always continue to the next step until the FR's own eval passes, then `land --auto`.
+  2. **Scope and order:** follow the FR's own order and drop anything outside its outcome. Scope is soft: no check refuses a merge for it.
+  3. **Cleanup:** always clean up what your own work made (branches, worktrees, temp files); leave alone what another live workstream owns.
+  4. **Security fix:** upgrade to the fixed stable version (`mirror promote` accepts no advisory). If no fix exists and it is a real risk, pull the package at once and tell DK.
+  5. **Settings and toolchain:** take the shared baseline from template-py (`baseline sync`).
+  6. **Scheduled work:** launchd on the Mac, written by `landq/launchd.py`. No Cloud Run.
+  7. **FR bookkeeping:** update FR status, PR links and the PRODUCT index (`frlint` writes it) without asking, straight to main through `land`.
+  8. **Design talk:** no pre-set answer; the FR is workshopped with DK before setup starts.
+  Package approval is a check result, never a question.
 - Before an FR's run, `just contract FR<n>` (no model call) prints the run's `/goal` line only when everything the run needs is there; `just eval FR<n>` is what that goal waits for. An FR folder holds `FR_<n>_CONTRACT.toml` and `FR_<n>_SETUP_EVAL.py` beside its outcome eval (`devtools/README.md` → frsetup, the shared toolchain's).
 
 ## Checked rules

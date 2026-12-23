@@ -29,6 +29,16 @@ from toolversion import banner
 
 GAR = "https://us-west1-python.pkg.dev/djdk-inc/python/simple"
 POLICY = "run-policy.toml"
+DECISIONS = (
+    "keep-going",
+    "scope-order",
+    "cleanup",
+    "security-fix",
+    "settings-toolchain",
+    "scheduled-work",
+    "fr-bookkeeping",
+    "design-talk",
+)
 SECRET = re.compile(r"^[A-Za-z0-9_-]+$")
 ADDRESS = re.compile(r"\S+@\S+")
 FR = re.compile(r"^FR-?([1-9][0-9]*)$")
@@ -156,15 +166,28 @@ def policy_denied(root: Path) -> list[str]:
         raise Refused(f"no {POLICY}")
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     land = cast(dict[str, object], data.get("land", {}))
-    forks = cast(dict[str, object], data.get("forks", {}))
+    decisions = cast(dict[str, object], data.get("decisions", {}))
     if land.get("when") != "green" or land.get("ask") is not False:
         raise Refused(f'{POLICY} [land] must say when = "green" and ask = false')
-    if forks.get("take") != "default" or forks.get("ask") is not False:
-        raise Refused(f'{POLICY} [forks] must say take = "default" and ask = false')
+    if decisions.get("take") != "default" or decisions.get("ask") is not False:
+        raise Refused(f'{POLICY} [decisions] must say take = "default" and ask = false')
+    answered = {str(row.get("id")) for row in policy_decisions(data) if row.get("answer")}
+    missing = [d for d in DECISIONS if d not in answered]
+    if missing:
+        raise Refused(f"{POLICY} gives no answer for decision(s): {', '.join(missing)}")
     denied = cast(list[dict[str, str]], data.get("denied", []))
     if not denied or not all(row.get("what") and row.get("command") for row in denied):
         raise Refused(f"{POLICY} lists what is denied: [[denied]] with what and command")
     return [row["command"] for row in denied]
+
+
+def policy_decisions(data: Mapping[str, object]) -> list[dict[str, str]]:
+    return cast(list[dict[str, str]], data.get("decision", []))
+
+
+def decision_lines(root: Path) -> list[str]:
+    data = tomllib.loads((root / POLICY).read_text(encoding="utf-8"))
+    return [f"decision {row['id']}: {row['answer']}" for row in policy_decisions(data)]
 
 
 def check_policy(root: Path, contract: Contract) -> list[str]:
@@ -366,6 +389,8 @@ def run_contract(root: Path, contract: Contract) -> int:
         say(f"contract {fr}: RED, {failed} problem(s)")
         return 1
     say(f"contract {fr}: green")
+    for line in decision_lines(root):
+        say(line)
     say(f"/goal loop until `just eval {fr}` passes, then land")
     return 0
 

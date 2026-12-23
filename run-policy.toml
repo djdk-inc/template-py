@@ -2,10 +2,42 @@
 when = "green"
 ask = false
 
-[forks]
+[decisions]
 take = "default"
 ask = false
-report = "every fork taken, in the final report"
+report = "every decision taken, in the final report"
+
+[[decision]]
+id = "keep-going"
+answer = "Always continue to the next step until the FR's own eval passes, then land."
+
+[[decision]]
+id = "scope-order"
+answer = "Follow the FR's own order; drop anything outside its outcome. Scope is soft: nothing refuses a merge for it."
+
+[[decision]]
+id = "cleanup"
+answer = "Always clean up what your own work made; leave alone what another live workstream owns."
+
+[[decision]]
+id = "security-fix"
+answer = "Upgrade to the fixed stable version. If no fix exists and it is a real risk, pull the package at once and tell DK. Never ignore or accept an advisory."
+
+[[decision]]
+id = "settings-toolchain"
+answer = "Take the shared baseline from template-py."
+
+[[decision]]
+id = "scheduled-work"
+answer = "Schedule with launchd on the Mac (landq/launchd.py writes the plist). No Cloud Run."
+
+[[decision]]
+id = "fr-bookkeeping"
+answer = "Update FR status, PR links and the PRODUCT index without asking, straight to main through land."
+
+[[decision]]
+id = "design-talk"
+answer = "No pre-set answer: the FR is workshopped with DK before setup starts."
 
 [offline]
 UV_OFFLINE = "1"

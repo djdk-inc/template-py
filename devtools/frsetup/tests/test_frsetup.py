@@ -29,9 +29,41 @@ POLICY = """[land]
 when = "green"
 ask = false
 
-[forks]
+[decisions]
 take = "default"
 ask = false
+
+[[decision]]
+id = "keep-going"
+answer = "answer for keep-going"
+
+[[decision]]
+id = "scope-order"
+answer = "answer for scope-order"
+
+[[decision]]
+id = "cleanup"
+answer = "answer for cleanup"
+
+[[decision]]
+id = "security-fix"
+answer = "answer for security-fix"
+
+[[decision]]
+id = "settings-toolchain"
+answer = "answer for settings-toolchain"
+
+[[decision]]
+id = "scheduled-work"
+answer = "answer for scheduled-work"
+
+[[decision]]
+id = "fr-bookkeeping"
+answer = "answer for fr-bookkeeping"
+
+[[decision]]
+id = "design-talk"
+answer = "answer for design-talk"
 
 [[denied]]
 what = "force push"
@@ -166,3 +198,12 @@ def test_the_prefetch_refills_a_cache_that_lost_a_wheel_the_venv_still_holds(
     assert frsetup.prefetch(root) == []
     offline = {**os.environ, "UV_OFFLINE": "1", "UV_PROJECT_ENVIRONMENT": str(tmp_path / "fresh")}
     assert subprocess.run([*frsetup.SYNC], cwd=root, env=offline, capture_output=True).returncode == 0
+
+
+def test_the_contract_carries_every_decision_answer_and_refuses_a_missing_one(repo: Path) -> None:
+    lines = frsetup.decision_lines(repo)
+    assert [line.split(":")[0] for line in lines] == [f"decision {d}" for d in frsetup.DECISIONS]
+    policy = repo / "run-policy.toml"
+    policy.write_text(policy.read_text().replace('id = "security-fix"', 'id = "other"'))
+    with pytest.raises(frsetup.Refused, match="security-fix"):
+        frsetup.policy_denied(repo)

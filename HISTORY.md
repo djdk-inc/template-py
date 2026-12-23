@@ -439,3 +439,8 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 - Removed: `accepted` on approved versions, `mirror seed --accept`, and the scan's accepted-advisory skip. `mirror scan` now names every advisory with "upgrade to the fixed version, or pull it".
 - mcp 1.29.0 and wcmatch 8.5.2 were pulled. semgrep 1.188.0 to 1.190.0 all pin `mcp==1.29.0` and `wcmatch~=8.3`, so devtools overrides them (`[tool.uv] override-dependencies`): mcp 1.30.0 (mcp 2 renames FastMCP, which semgrep imports) and wcmatch 13.0.2. semgrep 1.188.0 starts with both. `mirror promote` approved the new closure with no human step.
 
+## The eight decision answers, set at setup (2026-12-22)
+- Owner (voice, 2026-12-22) settled eight kinds of decision that sessions had stopped to ask him, and asked that each be written in prose and carried by the toolchain: "Okay. Build it."
+- `run-policy.toml` `[decisions]` replaces `[forks]` (he asked for "decisions", never "forks"); its `[[decision]]` rows hold the eight answers. `frsetup` refuses a policy missing any of the eight and prints each into the run's contract. AGENTS.md states the same eight. No Claude hook carries them.
+- Kept as written for later builds: deleting the landed branch on GitHub (FR43 fix 1), soft scope in `land` (auto mode refused the change on 2026-12-22, pending the owner's yes), `land` calling `frlint` for the index.
+
