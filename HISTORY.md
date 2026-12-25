@@ -478,3 +478,12 @@ The owner's call: development is prose only (AGENTS.md and directives), and ever
 - Why: the cloud script installed a sha256-pinned 0.2.7 over whatever setup had installed. David: devtools always floats on latest.
 - It installs from template-py main. The last published wheel is the fallback when GitHub is unreachable, and that run is named red.
 - Only devtools lost its pin; it runs whatever main holds. Its dependency `pyyaml` stays pinned, installed first, and devtools installs with `--no-deps`.
+
+## A flagged package is fixed, not reported (2026-12-22)
+
+- Owner's call: a security warning that reaches a person means the automation failed. `devtools/remedy` upgrades to a fixed stable version, overriding a parent's pin, and with no fix removes the package or the tool that pulls it in and records it in `security-escalations.toml`.
+- It runs where work already passes, so no repo adds a step: `land` on the tree it is about to gate, and `mirror check` in every gate. The gate commits the fix on a work branch; `land` carries it to main.
+- A removed tool keeps the gate red while the code or gate files still name it, because `uv run <tool>` would otherwise find a copy on PATH and pass.
+- `scripts/audit.py` runs `remedy` over the whole lock. It replaces pip-audit, which read runtime dependencies only, so a flagged dev tool went unseen.
+- pillow 13.0.0 (GHSA-rr9w-vmjp-9cg9) left the approved set.
+- One limit: in a gate whose own audit step reads the lock while `mirror check` is rewriting it, that run can be red once; the next is green.

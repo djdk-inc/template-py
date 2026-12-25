@@ -12,7 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WANT = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
-TOOLS = ["preflight", "land", "fanout", "lease", "macjob", "landq", "frsetup", "lifecycle"]
+TOOLS = ["preflight", "land", "fanout", "lease", "macjob", "landq", "frsetup", "lifecycle", "remedy"]
 
 
 @pytest.mark.parametrize("tool", TOOLS)

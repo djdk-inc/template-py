@@ -16,7 +16,6 @@ dev = [
     "ast-grep-cli",
     "zizmor",
     "lefthook",
-    "pip-audit",
     "pygit2>=1.21.0",
     "ruamel.yaml==0.19.1",
 ]

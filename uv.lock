@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.12.*"
 
 [[package]]
@@ -36,42 +36,6 @@ wheels = [
 ]
 
 [[package]]
-name = "boolean-py"
-version = "5.0"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/boolean-py/boolean_py-5.0.tar.gz", hash = "sha256:60cbc4bad079753721d32649545505362c754e121570ada4658b852a3a318d95" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/boolean-py/boolean_py-5.0-py3-none-any.whl", hash = "sha256:ef28a70bd43115208441b53a045d1549e2f0ec6e3d08a9d142cbc41c1938e8d9" },
-]
-
-[[package]]
-name = "cachecontrol"
-version = "0.15.0"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-dependencies = [
-    { name = "msgpack" },
-    { name = "requests" },
-]
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/cachecontrol/cachecontrol-0.15.0.tar.gz", hash = "sha256:52157b539eb64d85c8c793660e86cf05cf95fad7b98c8ef6846e4a0ddffdb193" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/cachecontrol/cachecontrol-0.15.0-py3-none-any.whl", hash = "sha256:10b7ab4387355ad9361d5b89bc0f6758e48099017be173241c4e0f20d9e1dad2" },
-]
-
-[package.optional-dependencies]
-filecache = [
-    { name = "filelock" },
-]
-
-[[package]]
-name = "certifi"
-version = "2026.11.20"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/certifi/certifi-2026.11.20.tar.gz", hash = "sha256:af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/certifi/certifi-2026.11.20-py3-none-any.whl", hash = "sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f" },
-]
-
-[[package]]
 name = "cffi"
 version = "2.1.1"
 source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
@@ -95,47 +59,6 @@ wheels = [
 ]
 
 [[package]]
-name = "charset-normalizer"
-version = "3.5.3"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3.tar.gz", hash = "sha256:a250888753faa289e2997962fbb17c4960cbdb58575533ca6fceee68c224bdff" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-macosx_10_13_universal2.whl", hash = "sha256:92bf85ecec3ad6374ae50d870bd1deb34de12bc1158b5fd09036d4c435c6f58c" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:e5e4785d8a0adeadfbdf75f4efc357911842674651cbafd7e97f69b11ec3cbc6" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:70f65dd0c2ed79ea2d9776096e9c7d25e398c2c03eb31877753598d201d91784" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-manylinux2014_armv7l.manylinux_2_17_armv7l.manylinux_2_31_armv7l.whl", hash = "sha256:6b702d36c565f6c650f4b479488f475b2982132ab8d0840d42b1442462c21056" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-manylinux2014_ppc64le.manylinux_2_17_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:dbdd407104ebf2360464ce02c7933c6ffac58bd5b64cdf6ef7dc0e787e782aaf" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-manylinux2014_s390x.manylinux_2_17_s390x.manylinux_2_28_s390x.whl", hash = "sha256:61f3258f700412c68fde407e7c749ed6930e795ea8f5ead9a40afddefbec12c4" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-manylinux_2_31_riscv64.manylinux_2_39_riscv64.whl", hash = "sha256:aa2476abf8669be493689634bdb79f468a6fe57b005a5126db7e9f61d1954fe2" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:1b2704f4651539eab50ba104a975b96c3cd5246011aa0755d2dd71ac12546644" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-musllinux_1_2_armv7l.whl", hash = "sha256:2c4e0050b732ee3dca3676a5f5cf7fbd0c131761c194f1bb1d24c055fad071cf" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-musllinux_1_2_ppc64le.whl", hash = "sha256:f06e257ee0cc85a7e4ec44f171ae2595fd901c34212f3c9e7ab8fd8621401e99" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-musllinux_1_2_riscv64.whl", hash = "sha256:396fdf2d4367674531a7c8d54ecabbc8e5131e3a1a06270285eb99f3140143df" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-musllinux_1_2_s390x.whl", hash = "sha256:b6ea5bf7e3c39f6e56957d82274ac7cfab469590085883fdbc86e754cde76b11" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:366f5efe95a6149ecbcebf779c2594a6a4ff6fc116402826c72ed0eccd6aabe9" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-win32.whl", hash = "sha256:020cabbb90926b2d8b022a5e057ab349f28844b61f34117323fc08c2971915e3" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-win_amd64.whl", hash = "sha256:40b2ba91f0851aa864994b3c7022e4d96d09026717e6a72e44410d6fb3a74a13" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp312-cp312-win_arm64.whl", hash = "sha256:948fb3649416a70bcdbb267d79c7048e8aa16e989ab9da09f416e67cdd3d6b8c" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-macosx_10_9_universal2.whl", hash = "sha256:84356c7b7ddf090e3e4692cb99fc820e6189b5f6662ca7e8589f41095cc8efca" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:26c6ad87bb79628954b52f8f7b9e18ab5cd9667546712ded9689fb7677e630d6" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:d4e7ecaa25f0dae672ac783c2e5aa9054a62e011749d64ff47b887af360a3e82" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-manylinux2014_armv7l.manylinux_2_17_armv7l.manylinux_2_31_armv7l.whl", hash = "sha256:ba26e4d073a4f7f2594676f2ff20ab80a7f03332b81c3f9964e9e53bf2305329" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-manylinux2014_ppc64le.manylinux_2_17_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:4831fb33e98e92140fa17d4d673a9f49f9c0ddd056115b722858793e4b86b0c5" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-manylinux2014_s390x.manylinux_2_17_s390x.manylinux_2_28_s390x.whl", hash = "sha256:1714ff1ba001da5241a585fbd17a7742a61ad34efb4be8404aca5679f51e53ea" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-manylinux_2_31_riscv64.manylinux_2_39_riscv64.whl", hash = "sha256:8c4dfcd3269f13dff7f29f9c332d54a4a21f17be818b49e769e111befd4d39e6" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:87f7d6c595465a25d33fa3d5215a571a98c4cad00ead3ad18ebfb62adb3d3e6e" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-musllinux_1_2_armv7l.whl", hash = "sha256:7c313b46730b4a68bb31450973467313b2c496fefa42ae316b86c186cba74613" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-musllinux_1_2_ppc64le.whl", hash = "sha256:d313494077f849d8199f36166947785da1eeb36335fda15fde2e8f801ef271b6" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-musllinux_1_2_riscv64.whl", hash = "sha256:c08e06fc69750827d7ccebba63ebc97a85e479cd5c9dbdb80f5e08a77b774fdb" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-musllinux_1_2_s390x.whl", hash = "sha256:29ac44f5878142128ffe4fa7e041ddc4cc5fafe43983245b9a141908c40b515d" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:3e8da696ef1935a019c10ec16555a062183ddf6d5901e296edeca4b2a8f84e1d" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-win32.whl", hash = "sha256:4ff5e27478681ef1b13b036baaf9beaf9b4c6990e903c752ad3b8764692c6d6c" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-win_amd64.whl", hash = "sha256:a5a7e0326566759f9a7bc44f4b9a179cc40a297e09e759b0bc7c848c06347527" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-cp37-abi3-win_arm64.whl", hash = "sha256:e4f85c34f9be32ec5568a0668fb8bc029d3e729285fb8fccc38695e185379a9b" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/charset-normalizer/charset_normalizer-3.5.3-py3-none-any.whl", hash = "sha256:96e268b0cbda016ac519513294fcd17032264085b600abaac58b93049477e132" },
-]
-
-[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
@@ -145,55 +68,12 @@ wheels = [
 ]
 
 [[package]]
-name = "cyclonedx-python-lib"
-version = "11.14.0"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-dependencies = [
-    { name = "license-expression" },
-    { name = "packageurl-python" },
-    { name = "py-serializable" },
-    { name = "sortedcontainers" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/cyclonedx-python-lib/cyclonedx_python_lib-11.14.0.tar.gz", hash = "sha256:c8b4bf9c27c560e501b2070bb3f2513b653d65351e8516ae88fe3788efda30b9" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/cyclonedx-python-lib/cyclonedx_python_lib-11.14.0-py3-none-any.whl", hash = "sha256:c0ead422aba6888b749fa167e05fb08914d08eca54e68790099efd68637263f6" },
-]
-
-[[package]]
-name = "defusedxml"
-version = "0.7.1"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/defusedxml/defusedxml-0.7.1.tar.gz", hash = "sha256:1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/defusedxml/defusedxml-0.7.1-py2.py3-none-any.whl", hash = "sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61" },
-]
-
-[[package]]
 name = "execnet"
 version = "2.1.2"
 source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
 sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/execnet/execnet-2.1.2.tar.gz", hash = "sha256:63d83bfdd9a23e35b9c6a3261412324f964c2ec8dcd8d3c6916ee9373e0befcd" }
 wheels = [
     { url = "https://us-west1-python.pkg.dev/djdk-inc/python/execnet/execnet-2.1.2-py3-none-any.whl", hash = "sha256:67fba928dd5a544b783f6056f449e5e3931a5c378b128bc18501f7ea79e296ec" },
-]
-
-[[package]]
-name = "filelock"
-version = "4.3.2"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/filelock/filelock-4.3.2.tar.gz", hash = "sha256:4f0a21c70447782453c06bb20a9863ee385ead1abaef22049af79289496851b3" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/filelock/filelock-4.3.2-py3-none-any.whl", hash = "sha256:02a8801bc6b2a80921bf3d7895c63084d53bae2a3c86783adce5ae2b89a1825b" },
-]
-
-[[package]]
-name = "idna"
-version = "3.20"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/idna/idna-3.20.tar.gz", hash = "sha256:a7db850025b95ded1eae8a46181a1a6c56c92c96f0e2b005d9ff8dc0210cab44" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/idna/idna-3.20-py3-none-any.whl", hash = "sha256:ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c" },
 ]
 
 [[package]]
@@ -219,18 +99,6 @@ wheels = [
 ]
 
 [[package]]
-name = "license-expression"
-version = "30.4.4"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-dependencies = [
-    { name = "boolean-py" },
-]
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/license-expression/license_expression-30.4.4.tar.gz", hash = "sha256:73448f0aacd8d0808895bdc4b2c8e01a8d67646e4188f887375398c761f340fd" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/license-expression/license_expression-30.4.4-py3-none-any.whl", hash = "sha256:421788fdcadb41f049d2dc934ce666626265aeccefddd25e162a26f23bcbf8a4" },
-]
-
-[[package]]
 name = "markdown-it-py"
 version = "4.3.0"
 source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
@@ -252,40 +120,12 @@ wheels = [
 ]
 
 [[package]]
-name = "msgpack"
-version = "1.2.4"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4.tar.gz", hash = "sha256:475c44e12f2a5de766a8448783f149c9b33f3f49b88953c6cd739a77d93c732c" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:90cba4996b18ec1201fcaabd01ec48ff4b9755416bcd52105ded2f89fe145c49" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:112933726919f4239646cca9572e2c2fa5626358c670da8440aac09403100a48" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:9ca1e78106675f2aed07dc37b842ce19be70010ab22c5c5c04688f0840d48539" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:c4d5bbdbea8f5669b3a734d6c226772804fb120848f99cbe63a0ddee63b049c9" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-manylinux_2_31_riscv64.manylinux_2_39_riscv64.whl", hash = "sha256:0d9ff7f3aaffd84010f1c501b05406a497584f5cab2f732eb9d89bf960e12f6f" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:aa10dc04c03408f31948ac1896a942141fd8d7a954b3612edac79f19663e4076" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-musllinux_1_2_riscv64.whl", hash = "sha256:472a25463678f2795143a7cb42e88a1b59cc2375e9881917e69a9323bde42114" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:cbb8a677da3e845713925e9a203b8a120b1e9da9989836890ba4a4a187902701" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-win32.whl", hash = "sha256:2b0b7dff5beddc10f16ecea6b28c6b98014d1135d7015bd83adff5037f35848d" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-win_amd64.whl", hash = "sha256:6e38b123681df22373d545520f54bbeddc4706d9235a1161061f12bd6648497d" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/msgpack/msgpack-1.2.4-cp312-cp312-win_arm64.whl", hash = "sha256:6795c588b210b2f13d62c8fcc23bf779b509b839ec5c197a7ab4f5191459e126" },
-]
-
-[[package]]
 name = "nodeenv"
 version = "1.12.0"
 source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
 sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/nodeenv/nodeenv-1.12.0.tar.gz", hash = "sha256:4ea7f88339310afebc3253f2c7a91b94bacf97d73a36a5c108962abdfaca501e" }
 wheels = [
     { url = "https://us-west1-python.pkg.dev/djdk-inc/python/nodeenv/nodeenv-1.12.0-py3-none-any.whl", hash = "sha256:80644d65c10cc2be12e3e4b54b3367ff288c7ad24ae75c2dcc65454fc7449d4d" },
-]
-
-[[package]]
-name = "packageurl-python"
-version = "0.17.6"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/packageurl-python/packageurl_python-0.17.6.tar.gz", hash = "sha256:1252ce3a102372ca6f86eb968e16f9014c4ba511c5c37d95a7f023e2ca6e5c25" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/packageurl-python/packageurl_python-0.17.6-py3-none-any.whl", hash = "sha256:31a85c2717bc41dd818f3c62908685ff9eebcb68588213745b14a6ee9e7df7c9" },
 ]
 
 [[package]]
@@ -298,87 +138,12 @@ wheels = [
 ]
 
 [[package]]
-name = "pip"
-version = "26.3"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pip/pip-26.3.tar.gz", hash = "sha256:6c36ae7da8695be67e3cd9f7d87919667ced53f57ce2ede75d89b5912ed2bc4c" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pip/pip-26.3-py3-none-any.whl", hash = "sha256:f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13" },
-]
-
-[[package]]
-name = "pip-api"
-version = "0.0.35"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-dependencies = [
-    { name = "pip" },
-]
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pip-api/pip_api-0.0.35.tar.gz", hash = "sha256:14dea05d7b3b68f4c7582213e3ae8932bbba8e1f754bf06b95263d5fa6ab4363" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pip-api/pip_api-0.0.35-py3-none-any.whl", hash = "sha256:66990d0da25378555cbb538db79384bab92d4617c6350dfd7a2126ba2a3a9894" },
-]
-
-[[package]]
-name = "pip-audit"
-version = "2.10.1"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-dependencies = [
-    { name = "cachecontrol", extra = ["filecache"] },
-    { name = "cyclonedx-python-lib" },
-    { name = "packaging" },
-    { name = "pip-api" },
-    { name = "pip-requirements-parser" },
-    { name = "platformdirs" },
-    { name = "requests" },
-    { name = "rich" },
-    { name = "tomli" },
-    { name = "tomli-w" },
-]
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pip-audit/pip_audit-2.10.1.tar.gz", hash = "sha256:1eb4565d19ebe5d48996f4b770b4d2b32887e12cb12cfa637f1a064011b55ffc" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pip-audit/pip_audit-2.10.1-py3-none-any.whl", hash = "sha256:99ef3f600a317c1945f1e89e227ef26e1c2d618429b8bd3fa6f4f7c440c4611a" },
-]
-
-[[package]]
-name = "pip-requirements-parser"
-version = "32.0.1"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-dependencies = [
-    { name = "packaging" },
-    { name = "pyparsing" },
-]
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pip-requirements-parser/pip_requirements_parser-32.0.1-py3-none-any.whl", hash = "sha256:4659bc2a667783e7a15d190f6fccf8b2486685b6dba4c19c3876314769c57526" },
-]
-
-[[package]]
-name = "platformdirs"
-version = "4.14.9"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/platformdirs/platformdirs-4.14.9.tar.gz", hash = "sha256:c6b188e03ffd4dfe1bf8c4bcb47cd94711af244a9852dbff60297bd753684d5d" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/platformdirs/platformdirs-4.14.9-py3-none-any.whl", hash = "sha256:d0d3a23e7ff282cfa94b77f5a22b81030dcb68ba0430f90c74f4bd8d090782ea" },
-]
-
-[[package]]
 name = "pluggy"
 version = "1.7.0"
 source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
 sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pluggy/pluggy-1.7.0.tar.gz", hash = "sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8" }
 wheels = [
     { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pluggy/pluggy-1.7.0-py3-none-any.whl", hash = "sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec" },
-]
-
-[[package]]
-name = "py-serializable"
-version = "2.2.0"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-dependencies = [
-    { name = "defusedxml" },
-]
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/py-serializable/py_serializable-2.2.0.tar.gz", hash = "sha256:8e4fa02e8de819c0488ccdb69c2d3109274adcf224c02357fd8729cb12727aab" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/py-serializable/py_serializable-2.2.0-py3-none-any.whl", hash = "sha256:2cce775abc5aac12115f9ff572a145c7276d04a770090334bd4e51ed9c782415" },
 ]
 
 [[package]]
@@ -473,15 +238,6 @@ wheels = [
 ]
 
 [[package]]
-name = "pyparsing"
-version = "3.3.3"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pyparsing/pyparsing-3.3.3.tar.gz", hash = "sha256:928ae7e20211f3b6f3915a72f06a0cfd29ab9d24279dd6346b6b1a7146397d36" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pyparsing/pyparsing-3.3.3-py3-none-any.whl", hash = "sha256:ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4" },
-]
-
-[[package]]
 name = "pyright"
 version = "1.1.414"
 source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
@@ -521,21 +277,6 @@ dependencies = [
 sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pytest-xdist/pytest_xdist-3.8.0.tar.gz", hash = "sha256:7e578125ec9bc6050861aa93f2d59f1d8d085595d6551c2c90b6f4fad8d3a9f1" }
 wheels = [
     { url = "https://us-west1-python.pkg.dev/djdk-inc/python/pytest-xdist/pytest_xdist-3.8.0-py3-none-any.whl", hash = "sha256:202ca578cfeb7370784a8c33d6d05bc6e13b4f25b5053c30a152269fd10f0b88" },
-]
-
-[[package]]
-name = "requests"
-version = "2.34.2"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-dependencies = [
-    { name = "certifi" },
-    { name = "charset-normalizer" },
-    { name = "idna" },
-    { name = "urllib3" },
-]
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/requests/requests-2.34.2.tar.gz", hash = "sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/requests/requests-2.34.2-py3-none-any.whl", hash = "sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0" },
 ]
 
 [[package]]
@@ -595,15 +336,6 @@ wheels = [
 ]
 
 [[package]]
-name = "sortedcontainers"
-version = "2.4.0"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/sortedcontainers/sortedcontainers-2.4.0.tar.gz", hash = "sha256:25caa5a06cc30b6b83d11423433f65d1f9d76c4c6a0c90e3379eaa43b9bfdb88" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/sortedcontainers/sortedcontainers-2.4.0-py2.py3-none-any.whl", hash = "sha256:a163dcaede0f1c021485e957a39245190e74249897e2ae4b2aa38595db237ee0" },
-]
-
-[[package]]
 name = "template-py"
 version = "0.1.2"
 source = { virtual = "." }
@@ -615,7 +347,6 @@ dependencies = [
 dev = [
     { name = "ast-grep-cli" },
     { name = "lefthook" },
-    { name = "pip-audit" },
     { name = "pygit2" },
     { name = "pyright" },
     { name = "pytest" },
@@ -632,7 +363,6 @@ requires-dist = [{ name = "typer", specifier = "==0.29.3" }]
 dev = [
     { name = "ast-grep-cli" },
     { name = "lefthook" },
-    { name = "pip-audit" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pyright" },
     { name = "pytest" },
@@ -640,33 +370,6 @@ dev = [
     { name = "ruamel-yaml", specifier = "==0.19.1" },
     { name = "ruff" },
     { name = "zizmor" },
-]
-
-[[package]]
-name = "tomli"
-version = "2.4.1"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1.tar.gz", hash = "sha256:7c7e1a961a0b2f2472c1ac5b69affa0ae1132c39adcb67aba98568702b9cc23f" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:c742f741d58a28940ce01d58f0ab2ea3ced8b12402f162f4d534dfe18ba1cd6a" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:7f86fd587c4ed9dd76f318225e7d9b29cfc5a9d43de44e5754db8d1128487085" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:ff18e6a727ee0ab0388507b89d1bc6a22b138d1e2fa56d1ad494586d61d2eae9" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:136443dbd7e1dee43c68ac2694fde36b2849865fa258d39bf822c10e8068eac5" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:5e262d41726bc187e69af7825504c933b6794dc3fbd5945e41a79bb14c31f585" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:5cb41aa38891e073ee49d55fbc7839cfdb2bc0e600add13874d048c94aadddd1" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1-cp312-cp312-win32.whl", hash = "sha256:da25dc3563bff5965356133435b757a795a17b17d01dbc0f42fb32447ddfd917" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1-cp312-cp312-win_amd64.whl", hash = "sha256:52c8ef851d9a240f11a88c003eacb03c31fc1c9c4ec64a99a0f922b93874fda9" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1-cp312-cp312-win_arm64.whl", hash = "sha256:f758f1b9299d059cc3f6546ae2af89670cb1c4d48ea29c3cacc4fe7de3058257" },
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli/tomli-2.4.1-py3-none-any.whl", hash = "sha256:0d85819802132122da43cb86656f8d1f8c6587d54ae7dcaf30e90533028b49fe" },
-]
-
-[[package]]
-name = "tomli-w"
-version = "1.2.0"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli-w/tomli_w-1.2.0.tar.gz", hash = "sha256:2dd14fac5a47c27be9cd4c976af5a12d87fb1f0b4512f81d69cce3b35ae25021" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/tomli-w/tomli_w-1.2.0-py3-none-any.whl", hash = "sha256:188306098d013b691fcadc011abd66727d3c414c571bb01b1a174ba8c983cf90" },
 ]
 
 [[package]]
@@ -704,15 +407,6 @@ dependencies = [
 sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/typing-inspection/typing_inspection-0.4.5.tar.gz", hash = "sha256:7f16c411e7930dc79596d42ab44672a3fe5f60eb34b781a1647e7872363120c7" }
 wheels = [
     { url = "https://us-west1-python.pkg.dev/djdk-inc/python/typing-inspection/typing_inspection-0.4.5-py3-none-any.whl", hash = "sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39" },
-]
-
-[[package]]
-name = "urllib3"
-version = "2.8.0"
-source = { registry = "https://us-west1-python.pkg.dev/djdk-inc/python/simple/" }
-sdist = { url = "https://us-west1-python.pkg.dev/djdk-inc/python/urllib3/urllib3-2.8.0.tar.gz", hash = "sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63" }
-wheels = [
-    { url = "https://us-west1-python.pkg.dev/djdk-inc/python/urllib3/urllib3-2.8.0-py3-none-any.whl", hash = "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3" },
 ]
 
 [[package]]

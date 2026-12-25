@@ -1,6 +1,6 @@
 """mirror: every dependency comes from one approved set (PRODUCT.md FR-3).
 
-    mirror check [ROOT]          every uv.lock, bun.lock and package-lock.json under ROOT names only approved
+    mirror check [ROOT]          first fixes any flagged package (remedy, FR-32); then every uv.lock, bun.lock and package-lock.json under ROOT names only approved
                                  versions and hashes from an approved registry; an entry from a path, directory,
                                  URL, file:, link:, tarball or git source is refused, except the project itself and
                                  its workspace members; every uv.lock file (sdist and each wheel) must come from
@@ -397,8 +397,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "check":
         root = Path(cast(str, args.root)).resolve()
         given = cast(Path | None, args.approved)
+        unfixed = [] if given else run_remedy(root)
         approved = load(given) if given else with_repo(root)
-        return report(check(root, approved), f"green, {len(locks(root))} lock(s) all approved")
+        return report(unfixed + check(root, approved), f"green, {len(locks(root))} lock(s) all approved")
     if args.command == "promote" and args.approved is None:
         return run_promote_into_repo(args)
     approved = load(cast(Path, args.approved or APPROVED))
@@ -418,6 +419,15 @@ def with_repo(root: Path) -> dict[Key, Approval]:
         for k, item in load(local).items():
             approved.setdefault(k, Approval(*k)).hashes |= item.hashes
     return approved
+
+
+def run_remedy(root: Path) -> list[str]:
+    import remedy
+
+    outcome = remedy.in_place(root)
+    for line in remedy.lines(outcome):
+        sys.stdout.write(f"mirror: {line}\n")
+    return outcome.problems
 
 
 def run_promote_into_repo(args: argparse.Namespace) -> int:

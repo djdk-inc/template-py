@@ -21,7 +21,7 @@ answer = "Always clean up what your own work made; leave alone what another live
 
 [[decision]]
 id = "security-fix"
-answer = "Upgrade to the fixed stable version. If no fix exists and it is a real risk, pull the package at once and tell DK. Never ignore or accept an advisory."
+answer = "Nothing to decide: remedy upgrades to the fixed stable version, and where none exists removes the package or the tool that pulls it in and records it in security-escalations.toml for DK. No advisory is ignored or accepted."
 
 [[decision]]
 id = "settings-toolchain"

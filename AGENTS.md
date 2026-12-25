@@ -34,7 +34,7 @@ The agent brief for this repo. Rules that code can check live in code; this file
   1. **Keep going:** always continue to the next step until the FR's own eval passes, then `land --auto`.
   2. **Scope and order:** follow the FR's own order and drop anything outside its outcome. Scope is soft: no check refuses a merge for it.
   3. **Cleanup:** always clean up what your own work made (branches, worktrees, temp files); leave alone what another live workstream owns.
-  4. **Security fix:** upgrade to the fixed stable version (`mirror promote` accepts no advisory). If no fix exists and it is a real risk, pull the package at once and tell DK.
+  4. **Security fix:** `remedy` does it, in `land` and in the gate: it upgrades to the fixed stable version, overriding a parent's pin; with no fix it removes the package or the tool that pulls it in, records it in `security-escalations.toml` for DK, and stays red while anything still uses it. No advisory is accepted.
   5. **Settings and toolchain:** take the shared baseline from template-py (`baseline sync`).
   6. **Scheduled work:** launchd on the Mac, written by `landq/launchd.py`. No Cloud Run.
   7. **FR bookkeeping:** update FR status, PR links and the PRODUCT index (`frlint` writes it) without asking, straight to main through `land`.

@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+import remedy
 from land import main as land
 from land.auto import CHECKER_SHA256
 
@@ -820,3 +821,29 @@ def test_fr_allocation_skips_numbers_main_gained_while_the_branch_waited(world: 
     assert land(["old"]) == 0
 
     assert "| FR-10 | next |" in world.main_files()["PRODUCT.md"]
+
+
+def test_a_fix_for_a_flagged_package_lands_with_the_branch(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fix(tree: Path) -> remedy.Outcome:
+        (tree / "uv.lock").write_text("fixed\n")
+        return remedy.Outcome(fixed=["lib 1 -> 2"])
+
+    monkeypatch.setattr(remedy, "fix", fix)
+    world.branch("work/a", {"a.txt": "a\n"})
+    assert land(["work/a"]) == 0
+    assert world.main_files()["uv.lock"] == "fixed"
+
+
+def test_an_unresolved_flagged_package_lands_nothing_and_keeps_its_escalation(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fix(tree: Path) -> remedy.Outcome:
+        (tree / remedy.ESCALATIONS).write_text("[[escalation]]\n")
+        return remedy.Outcome(removed=["tool"], problems=["gate still uses tool"])
+
+    monkeypatch.setattr(remedy, "fix", fix)
+    world.branch("work/a", {"a.txt": "a\n"})
+    before = world.remote("main")
+    assert land(["work/a"]) == 1
+    assert world.remote("main") == before
+    assert world.remote("security-escalation") not in ("", before)

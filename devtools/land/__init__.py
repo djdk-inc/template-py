@@ -4,7 +4,7 @@ Directive 25. One landing per clone at a time (a lock in the git common dir). Ea
 
 1. fetch, and start a scratch worktree at origin/main;
 2. cherry-pick each branch in order; a branch that conflicts is ejected and the rest go on;
-3. run the repo's pre-push hook (`git hook run pre-push`, main's ref on stdin) on the combined tree, unless the
+3. fix any flagged package on the combined tree and commit it (remedy, FR-32), then run the repo's pre-push hook (`git hook run pre-push`, main's ref on stdin) on the combined tree, unless the
    pre-push gate already passed on that exact commit: every branch fast-forwarded (no cherry-pick, no land-stacked
    or allocation commit) and the hook's record `<git common dir>/land/gate/<sha>` exists for the batch head;
    red with several branches bisects the batch prefixes, ejects the first red branch, and retries the rest;
@@ -40,6 +40,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import frgroup
+import remedy
 from toolversion import banner
 
 PUSH_ATTEMPTS = 5
@@ -311,6 +312,27 @@ class Lander:
         say(f"allocated {', '.join(labels)} in {PRODUCT}")
         return git(["rev-parse", "HEAD"], self.tree)
 
+    # advisories -------------------------------------------------------------
+    def mend(self, head: str) -> str:
+        # An advisory is fixed here, on the tree about to be gated, so main takes the fix with the landing (FR-32).
+        self.checkout(head)
+        outcome = remedy.fix(self.tree)
+        for line in remedy.lines(outcome):
+            say(f"remedy: {line}")
+        try:
+            fixed = remedy.commit(self.tree)
+        except remedy.Broken as error:
+            raise Abort(str(error)) from None
+        if outcome.problems:
+            if outcome.removed and fixed:
+                git(["push", "--no-verify", "--force", self.remote, f"{fixed}:refs/heads/{ESCALATION}"], self.tree)
+                say(f"the removal and its escalation are on {self.remote}/{ESCALATION}")
+            raise Abort("a flagged package is not resolved (above); nothing lands until it is")
+        return fixed or head
+
+    def prepared(self, sha: str) -> str:
+        return self.mend(self.allocate(sha))
+
     # gate -------------------------------------------------------------------
     def hook_file(self) -> Path:
         if self.hooks_path is None:
@@ -374,7 +396,7 @@ class Lander:
         lo, hi = 0, len(tips) - 1
         while lo < hi:
             mid = (lo + hi) // 2
-            if self.gate(self.allocate(tips[mid].sha), base):
+            if self.gate(self.prepared(tips[mid].sha), base):
                 lo = mid + 1
             else:
                 hi = mid
@@ -452,7 +474,7 @@ class Lander:
             active = [tip.branch for tip in tips]
             if not tips:
                 break
-            head = self.allocate(tips[-1].sha)
+            head = self.prepared(tips[-1].sha)
             if not self.pushed_green(head, tips):
                 green = self.gate(head, base)
             else:
@@ -492,6 +514,7 @@ class Lander:
 # Directive 29: every landing starts the FRs it made ready. Its report goes to stderr (land --auto's last stdout
 # line stays LANDED <sha>), and a fanout failure is reported, never undoes the landing.
 GATE_BRANCH = "land-gate"
+ESCALATION = "security-escalation"
 NOTHING_RAN = re.compile(r"no matching push files", re.IGNORECASE)
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 FANOUT = [sys.executable, "-m", "fanout"]

@@ -779,3 +779,22 @@ in the gate] --> S[(.claude/settings.json)]
 - **Eval:** `landq/tests/test_landq.py`
 - **Live eval:** none yet
 - **Source:** David, 2026-12-15: "Run the landing queue under launchd (or similar), not as a background job of this Claude process, so it survives restarts. Have it log loudly when adb loses the device." and 2026-12-16: make device waits fail fast and report once
+
+### FR-32: A flagged package is fixed by the tooling
+
+- **Outcome:** when a lock holds a package with an advisory, the owner and the session end up with a tree on a fixed stable version, or without the package and with the removal recorded for the owner, and nobody was asked to decide anything.
+- **Workflow:** change a dependency
+- **Substrate:** cloud
+- **Owner inputs:** none
+- **Why:** David, 2026-12-22 (voice): "every single time this happens, that means the rule failed. That means the automation failed." and, the same evening: "a path that is built into the system seamlessly, so that the system chooses the correct path by default... it has to be seamless, it has to be built in, it has to be thoughtless."
+- **Acceptance:**
+  - A flagged package moves to a fixed stable version, overriding a parent's pin, and the fix is committed (`test_a_flagged_package_moves_to_the_fixed_version_overriding_its_parents_pin`, `test_a_direct_exact_pin_is_rewritten_within_its_major_without_an_override`).
+  - With no fix, the direct dependency that pulls it in is removed and `security-escalations.toml` records it (`test_with_no_fix_the_tool_that_pulls_it_in_is_removed_and_escalated`).
+  - While the gate or the code still names a removed tool the run stays red (`test_removing_a_tool_the_gate_needs_stays_red_until_a_replacement_exists`).
+  - `land` commits the fix with the landing, and lands nothing while a flagged package is unresolved (`test_a_fix_for_a_flagged_package_lands_with_the_branch`, `test_an_unresolved_flagged_package_lands_nothing_and_keeps_its_escalation`).
+  - No argument or setting accepts or ignores an advisory (`test_there_is_no_argument_that_accepts_an_advisory`).
+- **Status:** open (built; the PR link is what is left)
+- **PR:** none yet
+- **Eval:** `remedy/tests/test_remedy.py`, `land/tests/test_land.py`
+- **Live eval:** none yet
+- **Source:** David, 2026-12-22 (above)
