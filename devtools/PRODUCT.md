@@ -793,7 +793,7 @@ in the gate] --> S[(.claude/settings.json)]
   - While the gate or the code still names a removed tool the run stays red (`test_removing_a_tool_the_gate_needs_stays_red_until_a_replacement_exists`).
   - `land` commits the fix with the landing, and lands nothing while a flagged package is unresolved (`test_a_fix_for_a_flagged_package_lands_with_the_branch`, `test_an_unresolved_flagged_package_lands_nothing_and_keeps_its_escalation`).
   - No argument or setting accepts or ignores an advisory (`test_there_is_no_argument_that_accepts_an_advisory`).
-- **Status:** open (built; the PR link is what is left)
+- **Status:** open (built and landed through `land`, with no PR)
 - **PR:** none yet
 - **Eval:** `remedy/tests/test_remedy.py`, `land/tests/test_land.py`
 - **Live eval:** none yet

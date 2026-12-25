@@ -325,8 +325,9 @@ class Lander:
             raise Abort(str(error)) from None
         if outcome.problems:
             if outcome.removed and fixed:
-                git(["push", "--no-verify", "--force", self.remote, f"{fixed}:refs/heads/{ESCALATION}"], self.tree)
-                say(f"the removal and its escalation are on {self.remote}/{ESCALATION}")
+                branch = f"{ESCALATION}-{fixed[:10]}"
+                git(["push", "--no-verify", self.remote, f"{fixed}:refs/heads/{branch}"], self.tree)
+                say(f"the removal and its escalation are on {self.remote}/{branch}")
             raise Abort("a flagged package is not resolved (above); nothing lands until it is")
         return fixed or head
 

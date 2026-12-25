@@ -846,4 +846,5 @@ def test_an_unresolved_flagged_package_lands_nothing_and_keeps_its_escalation(
     before = world.remote("main")
     assert land(["work/a"]) == 1
     assert world.remote("main") == before
-    assert world.remote("security-escalation") not in ("", before)
+    [kept] = sh(["git", "ls-remote", str(world.bare), "refs/heads/security-escalation-*"], world.root).splitlines()
+    assert kept.split()[0] != before
