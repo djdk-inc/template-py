@@ -43,7 +43,7 @@ dev = [
     "pytest-xdist>=3.8.0",
     "ruff>=0.17.6",
     "semgrep>=1.188.0",
-    "types-pyyaml>=6.0.12.20261206",
+    "types-pyyaml>=6.0.12.20261217",
 ]
 
 [tool.pytest.ini_options]
